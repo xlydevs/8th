@@ -54,7 +54,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
@@ -67,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.xly.u_8th.domain.Song
 import com.xly.u_8th.ui.theme.EighthTheme
+import com.xly.u_8th.ui.theme.lerpColor
 import com.xly.u_8th.ui.theme.animatedAura
 import kotlin.math.ceil
 
@@ -315,7 +315,7 @@ private fun NormalCell(
     val cellShape = RoundedCornerShape(cellRadius)
     val cellClipShape = RoundedCornerShape(cellRadius - 1.dp)
     val fill by animateColorAsState(
-        targetValue = if (isSelected) EighthTheme.SelectedCard.copy(alpha = 0.92f)
+        targetValue = if (isSelected) lerpColor(EighthTheme.GlassSurface, EighthTheme.accent(aura), 0.22f)
         else EighthTheme.GlassSurface.copy(alpha = 0.54f),
         animationSpec = tween(420, easing = EighthTheme.EasingStandard),
         label = "albumCellFill",
@@ -343,14 +343,9 @@ private fun NormalCell(
                 scaleX = pressScale
                 scaleY = pressScale
             }
-            .shadow(
-                if (isPlaying) 14.dp else 8.dp, cellShape,
-                spotColor = if (isPlaying) aura.copy(alpha = 0.55f) else Color.Black.copy(alpha = 0.18f),
-                ambientColor = Color.Transparent,
-            )
             .background(fill, cellShape)
             .border(
-                BorderStroke(if (isSelected || isPlaying) 1.5.dp else 0.7.dp, borderColor),
+                BorderStroke(if (isSelected || isPlaying) 1.5.dp else EighthTheme.GlassStrokeWidth, borderColor),
                 cellShape,
             )
             .semantics {

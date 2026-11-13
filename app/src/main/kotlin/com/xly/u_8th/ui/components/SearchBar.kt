@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -34,7 +35,7 @@ import com.xly.u_8th.ui.theme.animatedAura
 
 /**
  * Barra de búsqueda. El hint es
- * "Buscar canciones, artistas o álbumes" según la spec nativa.
+ * "Canciones, artistas o álbumes" (cabe entero en pantallas estrechas).
  */
 @Composable
 fun SearchBarWidget(
@@ -76,10 +77,11 @@ fun SearchBarWidget(
                 Box(contentAlignment = Alignment.CenterStart, modifier = Modifier.padding(vertical = 6.dp)) {
                     if (query.isEmpty()) {
                         Text(
-                            "Buscar canciones, artistas o álbumes",
+                            "Canciones, artistas o álbumes",
                             fontSize = 14.sp,
                             color = EighthTheme.TextTertiary,
                             maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                     inner()

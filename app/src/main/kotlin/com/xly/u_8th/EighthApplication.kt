@@ -40,7 +40,10 @@ class EighthApplication : Application() {
         // Carga el XML de preferencias en IO desde el arranque: la primera
         // lectura de SharedPreferences bloquea hasta tenerlo en memoria, y
         // si la hacía la UI ocurría en el hilo principal.
-        appScope.launch(Dispatchers.IO) { prefs.getTreeUri() }
+        appScope.launch(Dispatchers.IO) {
+            prefs.getTreeUri()
+            com.xly.u_8th.playback.PlaybackOutput.setCrossfadeMs(prefs.getCrossfadeSec() * 1000L)
+        }
         // Car "Aleatorio total" on a cold start: the service shuffles whatever
         // the persisted library source provides.
         PlaybackGraph.shuffleAllLibrary = {

@@ -4,7 +4,6 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
@@ -42,6 +41,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -52,7 +52,6 @@ import com.xly.u_8th.ui.components.AnimatedPlayPauseIcon
 import com.xly.u_8th.ui.components.pressClickable
 import com.xly.u_8th.ui.components.rememberArtBitmap
 import com.xly.u_8th.ui.theme.EighthTheme
-import com.xly.u_8th.ui.theme.lerpColor
 import com.xly.u_8th.util.AppStrings
 
 /** Prev/next: icono grande sin caja, solo con la escala al pulsar. */
@@ -95,10 +94,10 @@ internal fun SongShowcase(
                     scaleX = artScale
                     scaleY = artScale
                 }
-                .shadow(if (playing) 28.dp else 10.dp, artShape, clip = false, ambientColor = aura, spotColor = aura)
+                .shadow(if (playing) 24.dp else 10.dp, artShape, clip = false, ambientColor = aura, spotColor = aura)
                 .clip(artShape)
                 .background(EighthTheme.GlassSurface)
-                .border(BorderStroke(0.9.dp, EighthTheme.GlassBorderStrong), artShape),
+                .border(BorderStroke(EighthTheme.GlassStrokeWidth, EighthTheme.GlassBorderStrong), artShape),
         ) {
             if (art != null) {
                 Image(
@@ -131,18 +130,6 @@ internal fun SongShowcase(
                     )
                 }
             }
-            // Diagonal gloss overlay.
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.linearGradient(
-                            listOf(Color.White.copy(alpha = 0.08f), Color.Transparent),
-                            start = Offset.Zero,
-                            end = Offset.Infinite,
-                        ),
-                    ),
-            )
         }
         Spacer(Modifier.height(30.dp))
         // Una línea con marquee: el ellipsis a dos líneas desplazaba los
@@ -163,7 +150,39 @@ internal fun SongShowcase(
         // Sin artista no hay panel que abrir: antes se pasaba el nombre del
         // álbum como si fuera el artista y el panel salía vacío.
         val artistName = Artists.primaryArtist(song.artist)
-        Row(
+        val segments = androidx.compose.runtime.remember(song.artist) { Artists.segments(song.artist) }
+        if (segments.count { it.second != null } > 1) {
+            // Varios artistas: cada nombre abre su propio panel.
+            val accentColor = EighthTheme.accent(aura)
+            val linked = androidx.compose.ui.text.buildAnnotatedString {
+                for ((text, name) in segments) {
+                    if (name == null) {
+                        append(text)
+                    } else {
+                        withLink(
+                            androidx.compose.ui.text.LinkAnnotation.Clickable(
+                                tag = name,
+                                styles = androidx.compose.ui.text.TextLinkStyles(
+                                    style = androidx.compose.ui.text.SpanStyle(color = accentColor, fontWeight = FontWeight.SemiBold),
+                                    pressedStyle = androidx.compose.ui.text.SpanStyle(color = accentColor.copy(alpha = 0.6f)),
+                                ),
+                            ) { onArtistTap(name) },
+                        ) { append(text) }
+                    }
+                }
+            }
+            Text(
+                linked,
+                color = accentColor.copy(alpha = 0.75f),
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium,
+                letterSpacing = 0.1.sp,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+            )
+        } else Row(
             Modifier
                 .clip(RoundedCornerShape(8.dp))
                 .then(
@@ -196,41 +215,21 @@ internal fun SongShowcase(
     }
 }
 
-/** Big 72dp gradient play/pause button with an aura glow and animated icon. */
+/** Botón principal de 72 dp: disco claro con el icono animado, sin degradado ni halo. */
 @Composable
 internal fun PlayPauseButton(
     playing: Boolean,
     aura: Color,
     onClick: () -> Unit,
 ) {
-    val shape = CircleShape
-    Box(Modifier.size(72.dp), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(112.dp)) {
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(aura.copy(alpha = if (playing) 0.38f else 0.22f), Color.Transparent),
-                    center = center,
-                    radius = size.minDimension / 2f,
-                ),
-                radius = size.minDimension / 2f,
-            )
-        }
-        Box(
-            Modifier
-                .size(72.dp)
-                .pressClickable(pressedScale = 0.88f, onClick = onClick)
-                .clip(shape)
-                .background(
-                    Brush.linearGradient(
-                        listOf(EighthTheme.accent(aura), lerpColor(EighthTheme.accent(aura), Color.Black, 0.25f)),
-                        start = Offset.Zero,
-                        end = Offset.Infinite,
-                    ),
-                )
-                .border(BorderStroke(0.8.dp, Color.White.copy(alpha = 0.18f)), shape),
-            contentAlignment = Alignment.Center,
-        ) {
-            AnimatedPlayPauseIcon(playing, tint = Color.White, size = 38.dp)
-        }
+    Box(
+        Modifier
+            .size(72.dp)
+            .pressClickable(pressedScale = 0.88f, onClick = onClick)
+            .clip(CircleShape)
+            .background(EighthTheme.Solid),
+        contentAlignment = Alignment.Center,
+    ) {
+        AnimatedPlayPauseIcon(playing, tint = EighthTheme.OnSolid, size = 38.dp)
     }
 }

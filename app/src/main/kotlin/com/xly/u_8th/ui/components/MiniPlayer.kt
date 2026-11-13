@@ -3,9 +3,7 @@ package com.xly.u_8th.ui.components
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -16,7 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.SkipNext
@@ -42,7 +39,6 @@ import androidx.compose.ui.unit.dp
 import com.xly.u_8th.domain.Song
 import com.xly.u_8th.ui.screens.fullplayer.playerPanDetector
 import com.xly.u_8th.ui.theme.EighthTheme
-import com.xly.u_8th.ui.theme.animatedAura
 import kotlin.math.abs
 
 /**
@@ -92,8 +88,8 @@ fun MiniPlayer(
                     // Se desvanece en el primer tramo de la subida del reproductor.
                     alpha = (1f - expandedFraction() * 2.5f).coerceIn(0f, 1f)
                 }
-                .shadow(28.dp, cardShape, spotColor = Color.Black.copy(alpha = 0.55f), ambientColor = Color.Transparent)
-                .background(EighthTheme.PopupSurface.copy(alpha = 0.94f), cardShape)
+                .shadow(18.dp, cardShape, spotColor = Color.Black.copy(alpha = 0.5f), ambientColor = Color.Transparent)
+                .background(EighthTheme.PopupSurface, cardShape)
                 .glass(cardShape)
                 .semantics(mergeDescendants = true) {
                     onClick(label = "Abrir reproductor") {
@@ -166,14 +162,14 @@ fun MiniPlayer(
                         }
                     }
                     MiniIconButton(Icons.Rounded.SkipPrevious, "Anterior", onPrevious)
+                    // Sin caja: los tres controles son iconos del mismo peso.
                     Box(
                         Modifier
                             .size(44.dp)
-                            .pressClickable(pressedScale = 0.86f, onClick = onTogglePlay)
-                            .glass(),
+                            .pressClickable(pressedScale = 0.8f, onClick = onTogglePlay),
                         contentAlignment = Alignment.Center,
                     ) {
-                        AnimatedPlayPauseIcon(playing, tint = Color.White, size = 24.dp)
+                        AnimatedPlayPauseIcon(playing, tint = EighthTheme.TextPrimary, size = 30.dp)
                     }
                     MiniIconButton(Icons.Rounded.SkipNext, "Siguiente", onNext)
                     Spacer(Modifier.width(2.dp))

@@ -15,6 +15,8 @@ data class ArtistHit(
     val songCount: Int,
     val albumCount: Int = 0,
     val looseSongCount: Int = songCount,
+    /** Álbum cuya portada hace de foto: el primero de su menú o el de su primera canción. */
+    val coverAlbumKey: String? = null,
 )
 
 /** Canción cuya letra en caché contiene la búsqueda; [line] es la línea que coincide. */
@@ -120,6 +122,7 @@ class LibrarySearch {
             val counts = HashMap<String, Int>()
             val loose = HashMap<String, Int>()
             val artistAlbums = HashMap<String, Set<String>>()
+            val firstAlbumOfSong = HashMap<String, String>()
             for (song in songs) {
                 for (name in Artists.parseArtists(song.artist)) {
                     val key = normSearch(name)
@@ -132,6 +135,7 @@ class LibrarySearch {
                             .toSet()
                     }
                     val albumKey = albumOfPath[song.path]
+                    if (albumKey != null) firstAlbumOfSong.putIfAbsent(key, albumKey)
                     if (albumKey == null || albumKey !in albums) loose[key] = (loose[key] ?: 0) + 1
                 }
             }
@@ -142,6 +146,8 @@ class LibrarySearch {
                     songCount = counts[key] ?: 0,
                     albumCount = artistAlbums[key]?.size ?: 0,
                     looseSongCount = loose[key] ?: 0,
+                    coverAlbumKey = artistAlbums[key]?.let { own -> grouped.keys.firstOrNull { it in own } }
+                        ?: firstAlbumOfSong[key],
                 )
             }
         }

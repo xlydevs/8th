@@ -197,8 +197,11 @@ fun SongTile(
             Box {
                 GlassIconButton(
                     icon = Icons.Rounded.MoreHoriz,
-                    contentDescription = null,
+                    contentDescription = "Opciones de la canción",
                     onClick = { menuOpen = true },
+                    iconSize = 22.dp,
+                    tint = EighthTheme.TextSecondary,
+                    plain = true,
                 )
                 GlassDropdownMenu(
                     expanded = menuOpen,

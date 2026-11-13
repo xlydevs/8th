@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import com.xly.u_8th.remote.RemoteAccess
 import com.xly.u_8th.ui.EighthApp
 
 class MainActivity : ComponentActivity() {
@@ -15,6 +16,8 @@ class MainActivity : ComponentActivity() {
         // última cola guardada nunca se restauraba (y ese primer comando
         // cancelaba la restauración). Conectar no reproduce nada.
         EighthApplication.get(this).playerConnection.launch { awaitController() }
+        // Acceso desde el ordenador: si se dejó activado, vuelve con la app.
+        RemoteAccess.restoreIfEnabled(this)
         setContent {
             EighthApp()
         }

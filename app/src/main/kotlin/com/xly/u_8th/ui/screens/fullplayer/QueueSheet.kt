@@ -165,7 +165,7 @@ fun QueueSheetForFullPlayer(onDismiss: () -> Unit) {
                 if (queueLabel.isNotBlank()) {
                     Text(
                         queueLabel,
-                        color = EighthTheme.softAura(aura, 0.8f),
+                        color = EighthTheme.accent(aura),
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
@@ -187,7 +187,7 @@ fun QueueSheetForFullPlayer(onDismiss: () -> Unit) {
             }
         }
         Spacer(Modifier.height(14.dp))
-        // Misma fila de pastillas que PlaylistDetailsSheet; encendida = relleno de acento.
+        // Misma fila de pastillas que PlaylistDetailsSheet; encendida = tinte de acento.
         Row {
             PillButton(
                 label = "Aleatorio",
@@ -195,6 +195,7 @@ fun QueueSheetForFullPlayer(onDismiss: () -> Unit) {
                 modifier = Modifier.weight(1f),
                 icon = Icons.Rounded.Shuffle,
                 primary = shuffleEnabled,
+                color = EighthTheme.accent(aura),
                 enabled = queue.isNotEmpty(),
             )
         }
@@ -350,6 +351,9 @@ private fun QueueRow(
                     icon = Icons.Rounded.MoreHoriz,
                     contentDescription = "Opciones de la canción",
                     onClick = { menuOpen = true },
+                    iconSize = 22.dp,
+                    tint = EighthTheme.TextSecondary,
+                    plain = true,
                 )
                 GlassDropdownMenu(
                     expanded = menuOpen,

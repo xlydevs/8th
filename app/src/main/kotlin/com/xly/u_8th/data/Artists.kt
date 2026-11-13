@@ -68,6 +68,32 @@ object Artists {
     /** Primary artist: the first one ("A, B & C feat. D" -> "A"). */
     fun primaryArtist(raw: String?): String? = parseArtists(raw).firstOrNull()
 
+    /**
+     * Trozos de [raw] para mostrar cada artista como enlace propio: pares
+     * (texto, artista) donde el artista es null en los separadores
+     * ("A feat. B" -> [A→A, " feat. "→null, B→B]). Si algún nombre no
+     * aparece literal en [raw], se muestran los nombres separados por comas.
+     */
+    fun segments(raw: String?): List<Pair<String, String?>> {
+        val text = raw?.trim().orEmpty()
+        if (text.isEmpty()) return emptyList()
+        val names = parseArtists(text)
+        if (names.isEmpty()) return listOf(text to null)
+        val out = ArrayList<Pair<String, String?>>()
+        var cur = 0
+        for (n in names) {
+            val i = text.indexOf(n, cur, ignoreCase = true)
+            if (i < 0) {
+                return names.flatMapIndexed { k, x -> if (k == 0) listOf(x to x) else listOf(", " to null, x to x) }
+            }
+            if (i > cur) out.add(text.substring(cur, i) to null)
+            out.add(text.substring(i, i + n.length) to n)
+            cur = i + n.length
+        }
+        if (cur < text.length) out.add(text.substring(cur) to null)
+        return out
+    }
+
     /** Does [song] include [artist] among its artists? */
     fun songHasArtist(song: Song, artist: String): Boolean {
         val want = normalize(artist)

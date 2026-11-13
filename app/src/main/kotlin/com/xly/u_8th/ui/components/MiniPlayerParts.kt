@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -55,7 +54,7 @@ internal fun TitleColumn(song: Song) {
         Text(
             song.displayTitle,
             fontWeight = FontWeight.SemiBold,
-            fontSize = 14.5.sp,
+            fontSize = 15.sp,
             letterSpacing = (-0.2).sp,
             color = EighthTheme.TextPrimary,
             maxLines = 1,
@@ -65,7 +64,7 @@ internal fun TitleColumn(song: Song) {
         Text(
             song.artist ?: song.album ?: AppStrings.UNKNOWN,
             color = EighthTheme.TextSecondary,
-            fontSize = 12.5.sp,
+            fontSize = 13.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

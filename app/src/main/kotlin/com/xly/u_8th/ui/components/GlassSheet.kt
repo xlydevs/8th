@@ -1,8 +1,6 @@
 package com.xly.u_8th.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -145,8 +143,7 @@ fun TintedIconBadge(icon: ImageVector, tint: Color, modifier: Modifier = Modifie
     Box(
         modifier
             .size(36.dp)
-            .background(tint.copy(alpha = 0.14f), RoundedCornerShape(10.dp))
-            .border(BorderStroke(0.8.dp, tint.copy(alpha = 0.16f)), RoundedCornerShape(10.dp)),
+            .background(tint.copy(alpha = 0.14f), RoundedCornerShape(EighthTheme.RadiusS)),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))

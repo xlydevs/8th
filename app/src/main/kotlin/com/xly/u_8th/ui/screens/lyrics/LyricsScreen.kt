@@ -2,9 +2,7 @@ package com.xly.u_8th.ui.screens.lyrics
 
 import com.xly.u_8th.ui.components.rememberWithCatalogArt
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,8 +33,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -58,7 +54,6 @@ import com.xly.u_8th.ui.screens.fullplayer.playerPanDetector
 import com.xly.u_8th.ui.screens.fullplayer.rememberDragDismissState
 import com.xly.u_8th.ui.screens.fullplayer.rememberPlayerConnection
 import com.xly.u_8th.ui.theme.EighthTheme
-import com.xly.u_8th.ui.theme.lerpColor
 import com.xly.u_8th.ui.theme.animatedAura
 import com.xly.u_8th.util.AppStrings
 import kotlin.math.abs
@@ -167,11 +162,10 @@ fun LyricsScreen(nav: NavController) {
                             .size(56.dp)
                             .pressClickable(pressedScale = 0.86f) { connection.launch { togglePlay() } }
                             .clip(CircleShape)
-                            .background(Brush.linearGradient(listOf(EighthTheme.accent(aura), lerpColor(EighthTheme.accent(aura), Color.Black, 0.25f))))
-                            .border(BorderStroke(0.8.dp, Color.White.copy(alpha = 0.18f)), CircleShape),
+                            .background(EighthTheme.Solid),
                         contentAlignment = Alignment.Center,
                     ) {
-                        AnimatedPlayPauseIcon(playing, tint = Color.White, size = 30.dp)
+                        AnimatedPlayPauseIcon(playing, tint = EighthTheme.OnSolid, size = 30.dp)
                     }
                     Spacer(Modifier.width(20.dp))
                     PlainControl(Icons.Rounded.SkipNext, "Siguiente") {
