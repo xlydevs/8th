@@ -10,6 +10,16 @@ import org.junit.Test
 class ArtistsTest {
 
     @Test
+    fun segmentsKeepSeparatorsAndLinkEachArtist() {
+        assertEquals(
+            listOf("Kanye West" to "Kanye West", " (feat. " to null, "Bon Iver" to "Bon Iver", ")" to null),
+            Artists.segments("Kanye West (feat. Bon Iver)"),
+        )
+        assertEquals(listOf("Solo" to "Solo"), Artists.segments("Solo"))
+        assertEquals(emptyList<Pair<String, String?>>(), Artists.segments("  "))
+    }
+
+    @Test
     fun bracketedFeatDoesNotLeaveParenthesis() {
         assertEquals(listOf("Kanye West", "Bon Iver"), Artists.parseArtists("Kanye West (feat. Bon Iver)"))
         assertEquals(listOf("Kanye West", "Bon Iver", "Chance"), Artists.parseArtists("Kanye West (feat. Bon Iver & Chance)"))

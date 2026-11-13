@@ -24,6 +24,7 @@ import com.xly.u_8th.domain.ViewTab
 import com.xly.u_8th.playback.PlaybackCatalog
 import com.xly.u_8th.playback.PlayerBus
 import com.xly.u_8th.playback.PlayerConnection
+import com.xly.u_8th.remote.RemoteLibrary
 import com.xly.u_8th.ui.theme.AuraPalette
 import com.xly.u_8th.ui.theme.EighthTheme
 import kotlinx.coroutines.Dispatchers
@@ -351,6 +352,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // Catálogo = biblioteca actual: el panel de artista del reproductor
         // agrupa desde aquí y antes solo veía las canciones ya reproducidas.
         PlaybackCatalog.replaceAll(_state.value.grouped.values.flatten())
+        // La web del ordenador ve la misma biblioteca que la pantalla.
+        RemoteLibrary.publish(newSongs, grouped)
         restoreCachedArt(gen)
         // Antes de extraer: el enriquecimiento salta los álbumes que ya
         // tienen portada en `grouped`.

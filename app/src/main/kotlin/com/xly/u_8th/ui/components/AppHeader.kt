@@ -1,10 +1,10 @@
 package com.xly.u_8th.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -23,7 +23,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -36,8 +35,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.MoreHoriz
@@ -55,8 +56,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -90,6 +89,7 @@ fun AppHeader(
     onSyncLyrics: () -> Unit,
     gridColumns: Int?,
     onSetGridColumns: (Int?) -> Unit,
+    onRemoteAccess: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val aura = animatedAura()
@@ -104,16 +104,7 @@ fun AppHeader(
             Box(
                 Modifier
                     .size(38.dp)
-                    .shadow(14.dp, RoundedCornerShape(12.dp), spotColor = aura.copy(alpha = 0.32f), ambientColor = Color.Transparent)
-                    .shadow(10.dp, RoundedCornerShape(12.dp), spotColor = Color.Black.copy(alpha = 0.18f), ambientColor = Color.Transparent)
-                    .background(
-                        Brush.linearGradient(listOf(aura, aura.copy(alpha = 0.85f))),
-                        RoundedCornerShape(12.dp),
-                    )
-                    .border(
-                        BorderStroke(0.8.dp, Color.White.copy(alpha = 0.12f)),
-                        RoundedCornerShape(12.dp),
-                    ),
+                    .background(aura, RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center,
             ) {
                 Image(
@@ -122,14 +113,14 @@ fun AppHeader(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .size(38.dp)
-                        .clip(RoundedCornerShape(11.2.dp)),
+                        .clip(RoundedCornerShape(12.dp)),
                 )
             }
             Spacer(Modifier.width(12.dp))
             Text(
                 "8th",
                 fontSize = 24.sp,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 letterSpacing = (-0.8).sp,
                 color = EighthTheme.TextPrimary,
             )
@@ -139,17 +130,15 @@ fun AppHeader(
                 Box(
                     Modifier
                         .size(HeaderButtonSize)
-                        .shadow(14.dp, CircleShape, spotColor = aura.copy(alpha = 0.45f), ambientColor = Color.Transparent)
                         .clip(CircleShape)
-                        .background(Brush.verticalGradient(listOf(aura, aura.copy(alpha = 0.78f))))
-                        .border(BorderStroke(0.8.dp, Color.White.copy(alpha = 0.22f)), CircleShape)
+                        .background(EighthTheme.Solid)
                         .pressClickable(pressedScale = 0.88f, onClick = onPlaySelected),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         Icons.Rounded.Shuffle,
                         contentDescription = "Aleatorio de $selectedAlbumCount álbumes",
-                        tint = Color.White,
+                        tint = EighthTheme.OnSolid,
                         modifier = Modifier.size(HeaderIconSize),
                     )
                 }
@@ -167,7 +156,7 @@ fun AppHeader(
                 ToolbarButton(
                     index = 1,
                     icon = Icons.Rounded.Shuffle,
-                    contentDescription = "Aleatorio Todo",
+                    contentDescription = "Aleatorio todo",
                     enabled = hasSongs,
                     onClick = onShuffle,
                 )
@@ -184,6 +173,7 @@ fun AppHeader(
                     onSyncLyrics = onSyncLyrics,
                     gridColumns = gridColumns,
                     onSetGridColumns = onSetGridColumns,
+                    onRemoteAccess = onRemoteAccess,
                 )
             }
         }
@@ -210,9 +200,8 @@ private class ToolbarFocus {
 private val LocalToolbarFocus = compositionLocalOf { ToolbarFocus() }
 
 /**
- * Cápsula de cristal que agrupa las acciones de la cabecera: degradado
- * vertical con brillo arriba, borde fino y sombra suave, como las barras
- * flotantes de iOS.
+ * Cápsula de cristal que agrupa las acciones de la cabecera: el mismo
+ * cristal que el resto de controles, sin sombra.
  */
 @Composable
 private fun HeaderToolbar(content: @Composable RowScope.() -> Unit) {
@@ -221,7 +210,6 @@ private fun HeaderToolbar(content: @Composable RowScope.() -> Unit) {
         Row(
             Modifier
                 .height(HeaderButtonSize + 4.dp)
-                .shadow(18.dp, CircleShape, spotColor = Color.Black.copy(alpha = 0.4f), ambientColor = Color.Transparent)
                 .glass()
                 .padding(horizontal = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -275,7 +263,7 @@ private fun ToolbarButton(
     val halo by animateColorAsState(
         when {
             pressed -> EighthTheme.GlassPressed
-            active -> EighthTheme.accent(aura).copy(alpha = 0.2f)
+            active -> EighthTheme.SelectedFill
             focused == index -> Color.White.copy(alpha = 0.08f)
             else -> Color.Transparent
         },
@@ -341,10 +329,12 @@ private fun OverflowMenuButton(
     onSyncLyrics: () -> Unit,
     gridColumns: Int?,
     onSetGridColumns: (Int?) -> Unit,
+    onRemoteAccess: () -> Unit,
 ) {
     val aura = animatedAura()
     var open by remember { mutableStateOf(false) }
     var showColumnsDialog by remember { mutableStateOf(false) }
+    var showCrossfadeDialog by remember { mutableStateOf(false) }
     Box {
         ToolbarButton(
             index = 2,
@@ -399,7 +389,7 @@ private fun OverflowMenuButton(
             if (hasSongs) {
                 // Un solo punto: abre el mini-menú centrado para elegir.
                 GlassMenuItem(
-                    label = "Columnas del grid",
+                    label = "Columnas de la cuadrícula",
                     icon = Icons.Rounded.GridView,
                     onClick = {
                         open = false
@@ -407,6 +397,22 @@ private fun OverflowMenuButton(
                     },
                 )
             }
+            GlassMenuItem(
+                label = "Crossfade",
+                icon = Icons.Rounded.GraphicEq,
+                onClick = {
+                    open = false
+                    showCrossfadeDialog = true
+                },
+            )
+            GlassMenuItem(
+                label = "Usar desde el ordenador",
+                icon = Icons.Rounded.Computer,
+                onClick = {
+                    open = false
+                    onRemoteAccess()
+                },
+            )
             GlassMenuItem(
                 label = "Información",
                 icon = Icons.Rounded.Info,
@@ -421,6 +427,22 @@ private fun OverflowMenuButton(
                 current = gridColumns,
                 onSelect = onSetGridColumns,
                 onDismiss = { showColumnsDialog = false },
+            )
+        }
+        if (showCrossfadeDialog) {
+            val app = com.xly.u_8th.EighthApplication.get(androidx.compose.ui.platform.LocalContext.current)
+            val ms by com.xly.u_8th.playback.PlaybackOutput.crossfadeMs.collectAsState()
+            val scope = rememberCoroutineScope()
+            CrossfadeDialog(
+                seconds = (ms / 1000).toInt(),
+                max = com.xly.u_8th.data.Prefs.MAX_CROSSFADE_SEC,
+                onChange = { sec ->
+                    if (sec * 1000L != ms) {
+                        com.xly.u_8th.playback.PlaybackOutput.setCrossfadeMs(sec * 1000L)
+                        scope.launch { app.prefs.setCrossfadeSec(sec) }
+                    }
+                },
+                onDismiss = { showCrossfadeDialog = false },
             )
         }
     }

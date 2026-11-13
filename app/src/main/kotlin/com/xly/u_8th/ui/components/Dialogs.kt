@@ -1,8 +1,6 @@
 package com.xly.u_8th.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -61,8 +59,7 @@ fun InfoDialog(
                     Modifier
                         .size(34.dp)
                         .clip(RoundedCornerShape(10.dp))
-                        .background(aura.copy(alpha = 0.14f))
-                        .border(BorderStroke(0.8.dp, aura.copy(alpha = 0.16f)), RoundedCornerShape(10.dp)),
+                        .background(aura.copy(alpha = 0.14f)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(Icons.Rounded.MusicNote, null, tint = aura, modifier = Modifier.size(18.dp))
@@ -84,9 +81,9 @@ fun InfoDialog(
             // Explica QUÉ borra exactamente (antes era un botón misterioso).
             Text(
                 "«Limpiar caché» borra las portadas guardadas en disco; se vuelven a generar solas al navegar. No borra canciones ni letras.",
-                fontSize = 11.5.sp,
+                fontSize = 12.sp,
                 color = EighthTheme.TextTertiary,
-                lineHeight = 15.5.sp,
+                lineHeight = 16.sp,
             )
             Spacer(Modifier.height(10.dp))
             Row(
@@ -187,7 +184,7 @@ fun GridColumnsDialog(
                     .padding(vertical = 8.dp),
             ) {
                 Text(
-                    "Columnas del grid",
+                    "Columnas de la cuadrícula",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = 0.3.sp,
@@ -223,6 +220,75 @@ fun GridColumnsDialog(
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * Mini-diálogo del crossfade: segundos de fundido entre canciones (0 = no).
+ * Aplica el valor al instante mientras se arrastra.
+ */
+@Composable
+fun CrossfadeDialog(
+    seconds: Int,
+    max: Int,
+    onChange: (Int) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val aura = animatedAura()
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.32f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                ) { onDismiss() },
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
+                Modifier
+                    .padding(horizontal = 40.dp)
+                    .fillMaxWidth()
+                    .glassPopup()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) { /* consume el toque dentro de la tarjeta */ }
+                    .padding(horizontal = 18.dp, vertical = 14.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "Crossfade",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 0.3.sp,
+                        color = EighthTheme.TextTertiary,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        if (seconds == 0) "No" else "$seconds s",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (seconds == 0) EighthTheme.TextSecondary else aura,
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "Funde el final de cada canción con el principio de la siguiente.",
+                    fontSize = 13.sp,
+                    color = EighthTheme.TextSecondary,
+                )
+                Spacer(Modifier.height(6.dp))
+                AquaSlider(
+                    progress = seconds / max.toFloat(),
+                    onSeek = { v -> onChange(Math.round(v * max).coerceIn(0, max)) },
+                )
             }
         }
     }

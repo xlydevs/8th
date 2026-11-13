@@ -42,7 +42,6 @@ object EighthTheme {
     val TextSecondary = Color(0xFF8E8E93) // iOS secondary label
     val TextTertiary = Color(0xFF636366) // iOS tertiary
 
-    val SelectedCard = Color(0xFF2A1D1E)
     val Danger = Color(0xFFFF6B6B)
 
     val RadiusXL = 26.dp
@@ -72,12 +71,27 @@ object EighthTheme {
     // --- Un único "cristal" para toda la app -------------------------------
     // Relleno en degradado vertical (brillo arriba) y filo fino que se
     // desvanece hacia abajo. Lo usan botones, cápsulas, pastillas y menús.
-    val GlassFillTop = Color.White.copy(alpha = 0.12f)
+    val GlassFillTop = Color.White.copy(alpha = 0.09f)
     val GlassFillBottom = Color.White.copy(alpha = 0.05f)
-    val GlassStrokeTop = Color.White.copy(alpha = 0.20f)
-    val GlassStrokeBottom = Color.White.copy(alpha = 0.05f)
+    val GlassStrokeTop = Color.White.copy(alpha = 0.13f)
+    val GlassStrokeBottom = Color.White.copy(alpha = 0.04f)
     val GlassPressed = Color.White.copy(alpha = 0.14f)
-    val GlassStrokeWidth = 0.8.dp
+    val GlassStrokeWidth = 0.6.dp
+
+    /** Relleno plano de filas y tarjetas de lista (sin filo). */
+    val RowFill = Color.White.copy(alpha = 0.05f)
+
+    /** Selección neutra: pestaña activa, opción elegida. */
+    val SelectedFill = Color.White.copy(alpha = 0.12f)
+
+    /**
+     * Acción principal (reproducir, confirmar): relleno claro con tinta
+     * oscura. El acento sale de la portada y a veces es amarillo o cian,
+     * donde un texto blanco no se leía; el claro contrasta siempre y deja
+     * el acento para lo que está activo.
+     */
+    val Solid = TextPrimary
+    val OnSolid = Color(0xFF0B0B0D)
 
     /** Fondo opaco de menús, diálogos y hojas. */
     val PopupSurface = Color(0xFF202023)

@@ -29,14 +29,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xly.u_8th.domain.ViewTab
 import com.xly.u_8th.ui.theme.EighthTheme
-import com.xly.u_8th.ui.theme.animatedAura
 
 /**
  * Control segmentado Listas/Álbumes/Cola. El indicador sigue al pager en
@@ -49,7 +50,6 @@ fun TabSelector(
     onTabSelected: (ViewTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val aura = animatedAura()
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
@@ -63,7 +63,8 @@ fun TabSelector(
                 .matchParentSize()
                 .padding(end = maxWidth - slot)
                 .offset { IntOffset((slot.toPx() * pagerPosition()).roundToInt(), 0) }
-                .glass(accent = EighthTheme.accent(aura)),
+                .clip(CircleShape)
+                .background(EighthTheme.SelectedFill),
         )
         Row(Modifier.fillMaxWidth()) {
             for (tab in ViewTab.entries) {
@@ -84,7 +85,7 @@ private fun TabPill(
     val amount by remember(tab) {
         derivedStateOf { (1f - abs(pagerPosition() - tab.ordinal)).coerceIn(0f, 1f) }
     }
-    val fg = lerp(EighthTheme.TextSecondary, Color.White, amount)
+    val fg = lerp(EighthTheme.TextSecondary, EighthTheme.TextPrimary, amount)
     Box(
         modifier
             .selectable(
@@ -118,7 +119,7 @@ private fun TabPill(
                     ViewTab.ALBUMS -> "Álbumes"
                     ViewTab.QUEUE -> "Cola"
                 },
-                fontSize = 13.5.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 letterSpacing = 0.sp,
                 color = fg,

@@ -65,6 +65,15 @@ class Prefs(context: Context) {
         prefs.edit { putString(KEY_ALBUM_ORDER, order.encodeListValue()) }
     }
 
+    // ---- crossfade ----
+
+    /** Segundos de crossfade entre canciones (0 = sin fundido). */
+    fun getCrossfadeSec(): Int = prefs.getInt(KEY_CROSSFADE_SEC, 0).coerceIn(0, MAX_CROSSFADE_SEC)
+
+    suspend fun setCrossfadeSec(sec: Int) = withContext(Dispatchers.IO) {
+        prefs.edit { putInt(KEY_CROSSFADE_SEC, sec.coerceIn(0, MAX_CROSSFADE_SEC)) }
+    }
+
     // ---- grid_columns ----
 
     /** Columnas fijas del grid de álbumes (5/6/7); null = "pantalla" (auto). */
@@ -149,6 +158,8 @@ class Prefs(context: Context) {
         private const val KEY_FILE_PATHS = "file_paths"
         private const val KEY_ALBUM_ORDER = "album_order"
         private const val KEY_GRID_COLUMNS = "grid_columns"
+        private const val KEY_CROSSFADE_SEC = "crossfade_sec"
+        const val MAX_CROSSFADE_SEC = 12
         private const val KEY_PLAYLISTS = "playlists"
         private const val KEY_MIGRATED = "migrated_v1"
     }

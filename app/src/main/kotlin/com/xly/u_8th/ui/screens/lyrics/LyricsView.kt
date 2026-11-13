@@ -17,7 +17,6 @@ import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.Icon
 import com.xly.u_8th.ui.components.GlassIconButton
 import com.xly.u_8th.ui.components.GlassDropdownMenu
 import com.xly.u_8th.ui.components.GlassMenuItem
@@ -26,9 +25,14 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.TextButton
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
+import com.xly.u_8th.ui.components.DialogButtons
+import com.xly.u_8th.ui.components.DialogTitle
+import com.xly.u_8th.ui.components.GlassDialog
+import com.xly.u_8th.ui.theme.animatedAura
 import androidx.compose.runtime.key
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -44,7 +48,6 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -288,14 +291,14 @@ private fun SongLyrics(song: Song, modifier: Modifier) {
         AnimatedVisibility(error != null && !editing, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
             Text(
                 error.orEmpty(),
-                color = EighthTheme.PrimarySoft,
+                color = EighthTheme.Danger,
                 fontSize = 13.sp,
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 4.dp)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(EighthTheme.PrimarySoft.copy(alpha = 0.10f))
+                    .background(EighthTheme.Danger.copy(alpha = 0.10f))
                     .padding(horizontal = 12.dp, vertical = 8.dp)
                     .semantics { liveRegion = LiveRegionMode.Polite },
             )
@@ -334,31 +337,55 @@ private fun SongLyrics(song: Song, modifier: Modifier) {
         }
     }
     if (editing) {
-        AlertDialog(
-            onDismissRequest = { if (!busy) editing = false },
-            containerColor = EighthTheme.PopupSurface,
-            shape = RoundedCornerShape(EighthTheme.RadiusXL),
-            title = { Text("Editar otra versión (.lrc)") },
-            text = {
-                Column {
-                    OutlinedTextField(
-                        value = draft,
-                        onValueChange = {
-                            // Bytes UTF-8, igual que validateLrcImport: contar
-                            // caracteres dejaba escribir textos que luego fallaban.
-                            if (it.encodeToByteArray().size <= MAX_LRC_IMPORT_BYTES) draft = it
-                            else error = "La letra supera el límite de 256 KiB"
-                        },
-                        enabled = !busy,
-                        label = { Text("[mm:ss.xxx] Texto") },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp, max = 320.dp),
-                    )
-                    error?.let { Text(it, color = EighthTheme.PrimarySoft) }
-                }
-            },
-            confirmButton = { TextButton(enabled = !busy, onClick = { action = LyricsAction.Save(draft) }) { Text("Guardar") } },
-            dismissButton = { TextButton(enabled = !busy, onClick = { editing = false }) { Text("Cancelar") } },
-        )
+        // Mismo diálogo que el resto de la app (antes, el AlertDialog de
+        // Material con sus botones de texto y su campo con contorno).
+        GlassDialog(onDismiss = { if (!busy) editing = false }) {
+            DialogTitle("Editar letra (.lrc)")
+            BasicTextField(
+                value = draft,
+                onValueChange = {
+                    // Bytes UTF-8, igual que validateLrcImport: contar
+                    // caracteres dejaba escribir textos que luego fallaban.
+                    if (it.encodeToByteArray().size <= MAX_LRC_IMPORT_BYTES) draft = it
+                    else error = "La letra supera el límite de 256 KiB"
+                },
+                enabled = !busy,
+                textStyle = TextStyle(color = EighthTheme.TextPrimary, fontSize = 14.sp, lineHeight = 20.sp),
+                cursorBrush = SolidColor(EighthTheme.accent(animatedAura())),
+                modifier = Modifier
+                    .padding(horizontal = 14.dp, vertical = 4.dp)
+                    .fillMaxWidth()
+                    .heightIn(min = 160.dp, max = 320.dp),
+                decorationBox = { inner ->
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(EighthTheme.RadiusM))
+                            .background(Color.White.copy(alpha = 0.06f))
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                    ) {
+                        if (draft.isEmpty()) {
+                            Text("[mm:ss.xx] Texto de la línea", color = EighthTheme.TextTertiary, fontSize = 14.sp)
+                        }
+                        inner()
+                    }
+                },
+            )
+            error?.let {
+                Text(
+                    it,
+                    color = EighthTheme.Danger,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
+                )
+            }
+            DialogButtons(
+                confirmLabel = "Guardar",
+                confirmEnabled = !busy,
+                onConfirm = { action = LyricsAction.Save(draft) },
+                onDismiss = { if (!busy) editing = false },
+            )
+        }
     }
 }
 

@@ -54,10 +54,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -76,7 +74,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.ui.unit.sp
 import com.xly.u_8th.ui.theme.EighthTheme
 import com.xly.u_8th.ui.theme.animatedAura
-import com.xly.u_8th.ui.theme.lerpColor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -109,12 +106,12 @@ fun Modifier.glass(
 ): Modifier = this
     .clip(shape)
     .background(Brush.verticalGradient(listOf(EighthTheme.GlassFillTop, EighthTheme.GlassFillBottom)))
-    .then(if (accent != null) Modifier.background(accent.copy(alpha = 0.18f)) else Modifier)
+    .then(if (accent != null) Modifier.background(accent.copy(alpha = 0.14f)) else Modifier)
     .border(
         BorderStroke(
             EighthTheme.GlassStrokeWidth,
             if (accent != null) {
-                SolidColor(accent.copy(alpha = 0.38f))
+                SolidColor(accent.copy(alpha = 0.22f))
             } else {
                 Brush.verticalGradient(listOf(EighthTheme.GlassStrokeTop, EighthTheme.GlassStrokeBottom))
             },
@@ -123,8 +120,9 @@ fun Modifier.glass(
     )
 
 /**
- * Tarjeta/fila de lista común (canciones, cola, playlists, álbumes). La
- * activa (sonando, seleccionada) se tiñe con el acento y gana un filo.
+ * Tarjeta/fila de lista común (canciones, cola, playlists, álbumes): un
+ * relleno plano sin filo. La activa (sonando, seleccionada) se tiñe con el
+ * acento.
  */
 fun Modifier.glassCard(
     active: Boolean = false,
@@ -132,12 +130,7 @@ fun Modifier.glassCard(
     shape: Shape = RoundedCornerShape(EighthTheme.RadiusM),
 ): Modifier = this
     .clip(shape)
-    .background(EighthTheme.GlassSurface.copy(alpha = 0.88f))
-    .then(if (active) Modifier.background(accent.copy(alpha = 0.14f)) else Modifier)
-    .border(
-        if (active) BorderStroke(1.dp, accent.copy(alpha = 0.6f)) else BorderStroke(0.7.dp, EighthTheme.GlassBorder),
-        shape,
-    )
+    .background(if (active) accent.copy(alpha = 0.15f) else EighthTheme.RowFill)
 
 /** Superficie opaca de diálogos y tarjetas flotantes. */
 fun Modifier.glassPopup(shape: Shape = RoundedCornerShape(EighthTheme.RadiusXL)): Modifier = this
@@ -168,18 +161,18 @@ fun GlassDropdownMenu(
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismissRequest,
-        modifier = modifier.widthIn(min = 230.dp).padding(horizontal = 6.dp),
+        modifier = modifier.widthIn(min = 216.dp).padding(horizontal = 6.dp),
         offset = DpOffset(0.dp, 8.dp),
         shape = GlassMenu.shape,
         containerColor = GlassMenu.color,
         tonalElevation = 0.dp,
-        shadowElevation = 18.dp,
+        shadowElevation = 12.dp,
         border = GlassMenu.border,
         content = content,
     )
 }
 
-/** Fila de [GlassDropdownMenu]: icono en un círculo suave y texto. */
+/** Fila de [GlassDropdownMenu]: icono y texto, sin adornos. */
 @Composable
 fun GlassMenuItem(
     label: String,
@@ -199,27 +192,28 @@ fun GlassMenuItem(
     Row(
         Modifier
             .fillMaxWidth()
-            .height(48.dp)
-            .clip(RoundedCornerShape(EighthTheme.RadiusM))
+            .height(44.dp)
+            .clip(RoundedCornerShape(EighthTheme.RadiusS))
             .background(bg)
             .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 9.dp),
+            .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            Modifier.size(32.dp).clip(CircleShape).background(fg.copy(alpha = 0.1f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(17.dp))
-        }
-        Spacer(Modifier.width(12.dp))
-        Text(label, color = fg, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Icon(
+            icon,
+            contentDescription = null,
+            tint = if (enabled && !destructive) EighthTheme.TextSecondary else fg,
+            modifier = Modifier.size(20.dp),
+        )
+        Spacer(Modifier.width(14.dp))
+        Text(label, color = fg, fontSize = 15.sp, fontWeight = FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
 /**
- * Botón de texto en cápsula. [primary]: relleno de acento (o [color], por
- * ejemplo rojo para borrar). Si no, cristal como el resto de controles.
+ * Botón de texto en cápsula. [primary]: relleno claro con tinta oscura; con
+ * [color] (rojo para borrar) pasa a un tinte de ese color. Si no, cristal
+ * como el resto de controles. Todo plano: sin degradado, brillo ni sombra.
  */
 @Composable
 fun PillButton(
@@ -231,8 +225,11 @@ fun PillButton(
     enabled: Boolean = true,
     color: Color? = null,
 ) {
-    val fill = color ?: EighthTheme.accent(animatedAura())
-    val fg = if (primary) Color.White else EighthTheme.TextPrimary
+    val fg = when {
+        !primary -> EighthTheme.TextPrimary
+        color != null -> color
+        else -> EighthTheme.OnSolid
+    }
     Row(
         modifier
             .pressClickable(enabled = enabled, pressedScale = 0.95f, onClick = onClick)
@@ -240,14 +237,8 @@ fun PillButton(
             .then(
                 if (primary) {
                     Modifier
-                        .shadow(12.dp, CircleShape, spotColor = fill.copy(alpha = 0.35f), ambientColor = Color.Transparent)
                         .clip(CircleShape)
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(lerpColor(fill, Color.Black, 0.12f), lerpColor(fill, Color.Black, 0.32f)),
-                            ),
-                        )
-                        .border(BorderStroke(EighthTheme.GlassStrokeWidth, Color.White.copy(alpha = 0.22f)), CircleShape)
+                        .background(color?.copy(alpha = 0.16f) ?: EighthTheme.Solid)
                 } else {
                     Modifier.glass()
                 },
@@ -263,15 +254,6 @@ fun PillButton(
         Text(label, color = fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
-
-/** Selected/playing card: warm tinted fill with an aura border. */
-fun Modifier.glassCardActive(
-    aura: Color,
-    radius: Dp = EighthTheme.RadiusM,
-): Modifier = this
-    .shadow(10.dp, RoundedCornerShape(radius))
-    .background(EighthTheme.SelectedCard.copy(alpha = 0.92f), RoundedCornerShape(radius))
-    .border(BorderStroke(1.dp, aura.copy(alpha = 0.88f)), RoundedCornerShape(radius))
 
 // ---------------------------------------------------------------------------
 // Press feedback: the app draws no ripples (glass look), so tappable chrome
@@ -324,6 +306,8 @@ fun GlassIconButton(
     active: Boolean = false,
     enabled: Boolean = true,
     tint: Color = EighthTheme.TextPrimary.copy(alpha = 0.9f),
+    // Sin círculo de cristal: para acciones secundarias dentro de una fila.
+    plain: Boolean = false,
 ) {
     val accent = EighthTheme.accent(animatedAura())
     val iconColor by animateColorAsState(
@@ -339,7 +323,7 @@ fun GlassIconButton(
             .size(size)
             .pressClickable(enabled = enabled, pressedScale = 0.86f, onClick = onClick)
             .graphicsLayer { alpha = if (enabled) 1f else 0.55f }
-            .glass(accent = if (active) accent else null),
+            .then(if (plain) Modifier else Modifier.glass(accent = if (active) accent else null)),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
@@ -352,8 +336,8 @@ fun GlassIconButton(
 }
 
 // ---------------------------------------------------------------------------
-// Custom seek bar: 3.5dp track, aura played portion with glow, white thumb.
-// Tap to seek; drag to scrub.
+// Barra de progreso: pista fina sin pulgar que engorda al agarrarla.
+// Toque para saltar; arrastre para buscar.
 // ---------------------------------------------------------------------------
 
 @Composable
@@ -438,9 +422,9 @@ fun AquaSlider(
         // y el tramo reproducido se ilumina (estilo reproductores actuales).
         val thickness by animateDpAsState(
             when {
-                compact -> 3.dp
-                scrubbing -> 12.dp
-                else -> 6.dp
+                compact -> 2.dp
+                scrubbing -> 9.dp
+                else -> 4.dp
             },
             spring(dampingRatio = 0.7f, stiffness = 600f),
             label = "sliderThickness",
@@ -472,8 +456,8 @@ fun AquaSlider(
 }
 
 // ---------------------------------------------------------------------------
-// Glass notification (custom toast): icon chip + message + close glyph,
-// slide-up + fade entrance, auto-hide, tap to dismiss.
+// Aviso propio (toast): icono + mensaje; entra subiendo, se oculta solo y
+// se cierra al tocarlo.
 // ---------------------------------------------------------------------------
 
 /**
@@ -539,26 +523,17 @@ fun GlassNotification(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                 ) { state.dismiss() }
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 13.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val tint = state.iconTint ?: EighthTheme.TextSecondary
-                Box(
-                    Modifier
-                        .size(28.dp)
-                        .clip(CircleShape)
-                        .background(tint.copy(alpha = 0.14f))
-                        .border(BorderStroke(0.7.dp, tint.copy(alpha = 0.22f)), CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        state.icon ?: Icons.Rounded.Close,
-                        null,
-                        tint = tint,
-                        modifier = Modifier.size(16.dp),
-                    )
-                }
-                Spacer(Modifier.width(10.dp))
+                Icon(
+                    state.icon ?: Icons.Rounded.Close,
+                    null,
+                    tint = tint,
+                    modifier = Modifier.size(20.dp),
+                )
+                Spacer(Modifier.width(12.dp))
                 Text(
                     state.message ?: "",
                     color = EighthTheme.TextPrimary,
@@ -569,8 +544,6 @@ fun GlassNotification(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                Spacer(Modifier.width(8.dp))
-                Icon(Icons.Rounded.Close, null, tint = EighthTheme.TextTertiary, modifier = Modifier.size(14.dp))
             }
         }
     }

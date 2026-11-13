@@ -70,6 +70,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -105,6 +106,7 @@ import com.xly.u_8th.ui.components.PlaylistsTab
 import com.xly.u_8th.ui.components.QueueTab
 import com.xly.u_8th.ui.components.resolve
 import com.xly.u_8th.ui.components.SHEET_PLAY_DELAY_MS
+import com.xly.u_8th.ui.components.RemoteAccessDialog
 import com.xly.u_8th.ui.components.SearchBarWidget
 import com.xly.u_8th.ui.components.SongTile
 import com.xly.u_8th.ui.components.TabSelector
@@ -194,6 +196,7 @@ fun MainScreen(nav: NavController) {
         pendingArtist = null
     }
     var showInfo by remember { mutableStateOf(false) }
+    var showRemoteAccess by remember { mutableStateOf(false) }
     // Playlists: ficha abierta (por id, para ver los cambios en vivo),
     // canciones pendientes de añadir y diálogos de nombre/borrado.
     var playlistSheetId by remember { mutableStateOf<String?>(null) }
@@ -329,6 +332,7 @@ fun MainScreen(nav: NavController) {
                 onPlaySelected = { vm.playSelectedShuffle() },
                 onPickFolder = { requestFolderPick() },
                 onShowInfo = { showInfo = true },
+                onRemoteAccess = { showRemoteAccess = true },
                 gridColumns = state.gridColumns,
                 onSetGridColumns = { vm.setGridColumns(it) },
                 onToggleReorder = {
@@ -379,6 +383,7 @@ fun MainScreen(nav: NavController) {
                         query = searchText.trim(),
                         bottomContentPadding = contentBottomPadding,
                         results = state.searchResults,
+                        artFor = { key -> state.grouped[key]?.firstOrNull { it.albumArt != null }?.albumArt },
                         currentSongUri = currentSongUri,
                         onOpenArtist = { artist ->
                             focusManager.clearFocus(force = true)
@@ -628,6 +633,9 @@ fun MainScreen(nav: NavController) {
                 onDismiss = { artistSheet = null },
             )
         }
+        if (showRemoteAccess) {
+            RemoteAccessDialog(onDismiss = { showRemoteAccess = false })
+        }
         if (showInfo) {
             // `remember(songs)`: countUniqueArtists() recorre la biblioteca
             // entera con dos regex por canción. Invocado en el cuerpo de la
@@ -680,6 +688,7 @@ fun MainScreen(nav: NavController) {
 private fun SearchResultsView(
     query: String,
     results: SearchResults,
+    artFor: (String?) -> ByteArray?,
     bottomContentPadding: Dp,
     currentSongUri: String?,
     onOpenArtist: (String) -> Unit,
@@ -723,7 +732,7 @@ private fun SearchResultsView(
                 key = { index -> "a:" + results.artists[index].key },
             ) { index ->
                 val hit = results.artists[index]
-                ArtistResultRow(hit, onClick = { onOpenArtist(hit.name) })
+                ArtistResultRow(hit, art = artFor(hit.coverAlbumKey), onClick = { onOpenArtist(hit.name) })
             }
             if (songs.isNotEmpty()) item(key = "h:songs") { SearchSectionHeader("Canciones") }
         }
@@ -774,7 +783,7 @@ private fun SearchSectionHeader(title: String) {
 }
 
 @Composable
-private fun ArtistResultRow(hit: ArtistHit, onClick: () -> Unit) {
+private fun ArtistResultRow(hit: ArtistHit, art: ByteArray?, onClick: () -> Unit) {
     val aura = animatedAura()
     Row(
         Modifier
@@ -785,7 +794,19 @@ private fun ArtistResultRow(hit: ArtistHit, onClick: () -> Unit) {
             .padding(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        TintedIconBadge(Icons.Rounded.Person, aura)
+        val photo = com.xly.u_8th.ui.components.rememberArtBitmap(art, 36.dp)
+        if (photo != null) {
+            androidx.compose.foundation.Image(
+                bitmap = photo,
+                contentDescription = null,
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(androidx.compose.foundation.shape.CircleShape),
+            )
+        } else {
+            TintedIconBadge(Icons.Rounded.Person, aura)
+        }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(

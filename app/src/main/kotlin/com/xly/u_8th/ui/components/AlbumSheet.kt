@@ -212,19 +212,38 @@ fun ArtistAlbumsSheet(
     onDismiss: () -> Unit,
 ) {
     val artistSongs = remember(albums, looseSongs) { albums.flatMap { it.second } + looseSongs }
+    // Foto del artista: portada de su primer álbum (o de una canción suelta).
+    val photoArt = remember(albums, looseSongs) {
+        albums.firstNotNullOfOrNull { (_, s) -> s.firstOrNull { it.albumArt != null }?.albumArt }
+            ?: looseSongs.firstOrNull { it.albumArt != null }?.albumArt
+    }
+    val photo = rememberArtBitmap(photoArt, 64.dp)
     GlassBottomSheet(onDismiss = onDismiss, heightFraction = 1f) {
-        Text(
-            artist,
-            fontSize = 26.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = (-0.5).sp,
-            color = EighthTheme.TextPrimary,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        val summary = LibrarySearch.artistCountLabel(albums.size, looseSongs.size)
-        if (summary.isNotEmpty()) {
-            Text(summary, fontSize = 12.sp, color = EighthTheme.TextTertiary)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (photo != null) {
+                Image(
+                    bitmap = photo,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(64.dp).clip(androidx.compose.foundation.shape.CircleShape),
+                )
+                Spacer(Modifier.width(14.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    artist,
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.5).sp,
+                    color = EighthTheme.TextPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                val summary = LibrarySearch.artistCountLabel(albums.size, looseSongs.size)
+                if (summary.isNotEmpty()) {
+                    Text(summary, fontSize = 12.sp, color = EighthTheme.TextTertiary)
+                }
+            }
         }
         Spacer(Modifier.height(14.dp))
         Row {

@@ -52,6 +52,9 @@ class PlaybackService : MediaSessionService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private lateinit var player: ExoPlayer
+    private lateinit var audioAttributes: AudioAttributes
+    /** Crossfade en curso: el final de la canción anterior suena en un segundo player. */
+    private var fadeJob: Job? = null
     private lateinit var ops: ExoPlayerOps
     private lateinit var queueManager: QueueManager
     private lateinit var session: MediaSession
@@ -82,14 +85,12 @@ class PlaybackService : MediaSessionService() {
                 manager.createNotificationChannel(channel)
             }
         }
+        audioAttributes = AudioAttributes.Builder()
+            .setUsage(C.USAGE_MEDIA)
+            .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+            .build()
         player = ExoPlayer.Builder(this)
-            .setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(C.USAGE_MEDIA)
-                    .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
-                    .build(),
-                /* handleAudioFocus = */ true,
-            )
+            .setAudioAttributes(audioAttributes, /* handleAudioFocus = */ true)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .build()
@@ -105,6 +106,15 @@ class PlaybackService : MediaSessionService() {
             .setCallback(sessionCallback)
             .build()
         player.addListener(playerListener)
+        // Vinculado con un ordenador: sigue la cola mudo y sin foco de audio.
+        scope.launch {
+            PlaybackOutput.silent.collect { silent ->
+                if (silent) fadeJob?.cancel()
+                player.volume = if (silent) 0f else 1f
+                player.setAudioAttributes(audioAttributes, /* handleAudioFocus = */ !silent)
+                player.setHandleAudioBecomingNoisy(!silent)
+            }
+        }
         autoSync = AutoStateSync(scope, player, queueManager)
         sessionStore = EighthApplication.get(this).playbackSessionStore
         sessionSaver = EighthApplication.get(this).playbackSessionSaver
@@ -274,7 +284,69 @@ class PlaybackService : MediaSessionService() {
                 delay(500)
                 PlayerBus.updatePosition(ops.positionMs)
                 if (++ticks % 10 == 0) saveSession()
+                maybeCrossfade()
             }
+        }
+    }
+
+    // ---- Crossfade ----
+
+    /**
+     * Cerca del final prepara un player auxiliar con la canción actual. Cuando
+     * el principal llega al punto de fundido, el auxiliar sigue el final
+     * apagándose y el principal salta a la siguiente subiendo de volumen.
+     */
+    private fun maybeCrossfade() {
+        val x = PlaybackOutput.crossfadeMs.value
+        if (x <= 0 || fadeJob?.isActive == true || PlaybackOutput.silent.value) return
+        if (!player.isPlaying || queueManager.loopMode == LoopMode.ONE || !player.hasNextMediaItem()) return
+        val dur = player.duration
+        if (dur == C.TIME_UNSET || dur < x * 2 + 2_000) return
+        val left = dur - player.currentPosition
+        // Con el tick de 500 ms empieza a prepararse entre 300 y 800 ms antes.
+        if (left > x + 800 || left < 1_500) return
+        val item = player.currentMediaItem ?: return
+        val index = player.currentMediaItemIndex
+        fadeJob = scope.launch { runCrossfade(item, index, dur, x) }
+    }
+
+    private suspend fun runCrossfade(item: MediaItem, index: Int, dur: Long, fadeMs: Long) {
+        val tail = ExoPlayer.Builder(this)
+            .setAudioAttributes(audioAttributes, /* handleAudioFocus = */ false)
+            .build()
+        try {
+            val startAt = (dur - fadeMs).coerceAtLeast(player.currentPosition + 300)
+            tail.setMediaItem(item)
+            tail.seekTo(startAt)
+            tail.prepare()
+            fun stillOn() = player.playWhenReady && player.currentMediaItemIndex == index &&
+                !PlaybackOutput.silent.value && PlaybackOutput.crossfadeMs.value > 0
+            while (player.currentPosition < startAt || tail.playbackState != Player.STATE_READY) {
+                if (!stillOn() || player.currentPosition > dur - 700) return
+                delay(10)
+            }
+            val from = player.currentPosition
+            // Si el auxiliar tardó en cargar, que no repita lo ya sonado.
+            if (from - startAt > 250) tail.seekTo(from)
+            tail.volume = 1f
+            tail.play()
+            player.volume = 0f
+            player.seekToNextMediaItem()
+            val target = player.currentMediaItemIndex
+            val length = (dur - from).coerceAtLeast(500).toFloat()
+            val t0 = android.os.SystemClock.elapsedRealtime()
+            while (true) {
+                if (!player.playWhenReady || player.currentMediaItemIndex != target || PlaybackOutput.silent.value) break
+                val f = ((android.os.SystemClock.elapsedRealtime() - t0) / length).coerceIn(0f, 1f)
+                // Potencia constante: la suma no baja de volumen a mitad.
+                tail.volume = kotlin.math.cos(f * Math.PI / 2).toFloat()
+                player.volume = kotlin.math.sin(f * Math.PI / 2).toFloat()
+                if (f >= 1f) break
+                delay(30)
+            }
+        } finally {
+            tail.release()
+            if (!destroying) player.volume = if (PlaybackOutput.silent.value) 0f else 1f
         }
     }
 

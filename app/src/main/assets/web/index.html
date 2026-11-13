@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#09090B">
+<title>8th</title>
+<link rel="icon" href="logo.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="backdrop" aria-hidden="true"><div id="backdrop-art"></div><div id="backdrop-aura"></div></div>
+
+<div id="login" class="hidden">
+  <div class="login-card glass-popup">
+    <img src="logo.png" alt="" class="login-logo">
+    <h1>8th</h1>
+    <p>Introduce el PIN que aparece en el móvil<br><span class="muted">Menú ⋯ → Usar desde el ordenador</span></p>
+    <form id="pin-form" autocomplete="off">
+      <div class="pin-boxes" id="pin-boxes"></div>
+      <div id="pin-error" class="pin-error" role="alert"></div>
+      <button type="submit" class="pill primary" id="pin-submit">Emparejar</button>
+    </form>
+  </div>
+</div>
+
+<div id="app" class="hidden">
+  <aside id="sidebar">
+    <a class="brand" href="#/albums" title="Álbumes"><img src="logo.png" alt=""><span>8th</span></a>
+    <label class="search glass">
+      <svg class="icon"><use href="#i-search"/></svg>
+      <input id="search" type="search" placeholder="Buscar" spellcheck="false" autocomplete="off">
+      <kbd>/</kbd>
+    </label>
+    <nav class="nav">
+      <a href="#/albums" data-nav="albums"><svg class="icon"><use href="#i-album"/></svg>Álbumes</a>
+      <a href="#/now" data-nav="now"><svg class="icon"><use href="#i-now"/></svg>Reproduciendo</a>
+    </nav>
+    <div class="nav-section">Playlists</div>
+    <nav class="nav playlists" id="playlist-nav"></nav>
+    <div class="sidebar-foot">
+      <button class="nav-btn" id="settings-btn" title="Ajustes (,)"><svg class="icon"><use href="#i-settings"/></svg>Ajustes</button>
+    </div>
+  </aside>
+
+  <main id="main" tabindex="-1"><div id="view"></div></main>
+
+  <aside id="queue-panel" class="hidden" aria-label="Cola">
+    <header>
+      <h2>Cola</h2>
+      <button class="icon-btn" id="queue-close" title="Cerrar (Q)"><svg class="icon"><use href="#i-close"/></svg></button>
+    </header>
+    <div id="queue-list"></div>
+  </aside>
+
+  <footer id="player" class="glass-card">
+    <div class="p-now">
+      <button class="p-art" id="p-art" title="Reproduciendo"><div class="art-ph"></div></button>
+      <div class="p-titles">
+        <div class="p-title" id="p-title">Nada sonando</div>
+        <div class="p-artist" id="p-artist"></div>
+      </div>
+    </div>
+    <div class="p-center">
+      <div class="p-controls">
+        <button class="icon-btn" id="btn-shuffle" title="Aleatorio (S)"><svg class="icon"><use href="#i-shuffle"/></svg></button>
+        <button class="icon-btn" id="btn-prev" title="Anterior (⇧←)"><svg class="icon lg"><use href="#i-prev"/></svg></button>
+        <button class="play-btn" id="btn-play" title="Reproducir (espacio)"><svg class="icon"><use href="#i-play"/></svg></button>
+        <button class="icon-btn" id="btn-next" title="Siguiente (⇧→)"><svg class="icon lg"><use href="#i-next"/></svg></button>
+        <button class="icon-btn" id="btn-loop" title="Repetir (R)"><svg class="icon"><use href="#i-repeat"/></svg></button>
+      </div>
+      <div class="p-progress">
+        <span id="t-cur">0:00</span>
+        <input type="range" id="seek" class="slider" min="0" max="1000" value="0" step="1" aria-label="Posición">
+        <span id="t-dur">0:00</span>
+      </div>
+    </div>
+    <div class="p-right">
+      <button class="icon-btn hidden" id="btn-sync" title="Vinculado con el móvil"><svg class="icon"><use href="#i-phone"/></svg></button>
+      <button class="icon-btn" id="btn-lyrics" title="Letra (L)"><svg class="icon"><use href="#i-lyrics"/></svg></button>
+      <button class="icon-btn" id="btn-queue" title="Cola (Q)"><svg class="icon"><use href="#i-queue"/></svg></button>
+      <button class="icon-btn" id="btn-mute" title="Silenciar (M)"><svg class="icon"><use href="#i-vol"/></svg></button>
+      <input type="range" id="volume" class="slider vol" min="0" max="100" value="100" aria-label="Volumen">
+    </div>
+  </footer>
+</div>
+
+<div id="settings" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+  <div class="modal-card glass-popup">
+    <header>
+      <h2 id="settings-title">Ajustes</h2>
+      <button class="icon-btn" id="settings-close" title="Cerrar (Esc)"><svg class="icon"><use href="#i-close"/></svg></button>
+    </header>
+    <section>
+      <h3>Cuadrícula de álbumes</h3>
+      <p class="muted">Álbumes por fila.</p>
+      <div class="segmented" id="grid-options"></div>
+    </section>
+    <section>
+      <h3>Reproducción</h3>
+      <label class="switch-row">
+        <span><b>Vincular con el móvil</b><span class="muted">Pausar, pasar de canción o saltar en uno lo hace también en el otro.</span></span>
+        <input type="checkbox" id="sync-toggle" class="switch">
+      </label>
+      <div class="xfade-row">
+        <span><b>Crossfade</b><span class="muted">Funde el final de una canción con el principio de la siguiente.</span></span>
+        <span class="xfade-val" id="xfade-val">No</span>
+      </div>
+      <input type="range" class="slider xfade-slider" id="xfade" min="0" max="12" step="1" value="0" aria-label="Segundos de crossfade">
+    </section>
+    <section>
+      <h3>Biblioteca</h3>
+      <div class="lib-stats" id="lib-stats"></div>
+      <button class="pill" id="reload-btn" title="Volver a leer la biblioteca del móvil"><svg class="icon"><use href="#i-refresh"/></svg>Recargar biblioteca</button>
+    </section>
+  </div>
+</div>
+
+<div id="menu" class="ctx-menu glass-popup hidden" role="menu"></div>
+<div id="toast" class="toast hidden" role="status"></div>
+<audio id="audio" preload="auto"></audio>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l10.6-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M6 6.9v10.2a.9.9 0 0 0 1.4.75l7.2-5.1a.9.9 0 0 0 0-1.5L7.4 6.15A.9.9 0 0 0 6 6.9z"/><rect x="16" y="6" width="2.2" height="12" rx="1.1"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M18 6.9v10.2a.9.9 0 0 1-1.4.75l-7.2-5.1a.9.9 0 0 1 0-1.5l7.2-5.1A.9.9 0 0 1 18 6.9z"/><rect x="5.8" y="6" width="2.2" height="12" rx="1.1"/></symbol>
+  <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M10.59 9.17 5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z"/></symbol>
+  <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/></symbol>
+  <symbol id="i-repeat-one" viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4zm-4-2V9h-1l-2 1v1h1.5v4H13z"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></symbol>
+  <symbol id="i-album" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 14.5a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9zm0-5.5a1 1 0 1 0 0 2 1 1 0 0 0 0-2z"/></symbol>
+  <symbol id="i-person" viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-2.67 0-8 1.34-8 4v1a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-1c0-2.66-5.33-4-8-4z"/></symbol>
+  <symbol id="i-note" viewBox="0 0 24 24"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></symbol>
+  <symbol id="i-lyrics" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M6 3h12a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-7.6l-4.5 3.6A.8.8 0 0 1 4.6 21v-3.3A3 3 0 0 1 3 15V6a3 3 0 0 1 3-3zm1.5 4.6v1.8h9V7.6h-9zm0 3.8v1.8h6v-1.8h-6z"/></symbol>
+  <symbol id="i-now" viewBox="0 0 24 24"><rect x="4" y="10" width="3" height="10" rx="1.5"/><rect x="10.5" y="4" width="3" height="16" rx="1.5"/><rect x="17" y="13" width="3" height="7" rx="1.5"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M19.14 12.94a7.07 7.07 0 0 0 0-1.88l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7.03 7.03 0 0 0-1.62-.94l-.36-2.54A.48.48 0 0 0 13.93 2h-3.84a.48.48 0 0 0-.48.41l-.36 2.54c-.59.24-1.13.56-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.73 8.47a.48.48 0 0 0 .12.61l2.03 1.58a7.07 7.07 0 0 0 0 1.88l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.01-1.58zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><path d="M16 1H8a3 3 0 0 0-3 3v16a3 3 0 0 0 3 3h8a3 3 0 0 0 3-3V4a3 3 0 0 0-3-3zm-4 20.2a1.2 1.2 0 1 1 0-2.4 1.2 1.2 0 0 1 0 2.4zM17 17H7V4h10v13z"/></symbol>
+  <symbol id="i-queue" viewBox="0 0 24 24"><path d="M15 6H3v2h12V6zm0 4H3v2h12v-2zM3 16h8v-2H3v2zM17 6v8.18A3 3 0 1 0 19 17V8h3V6h-5z"/></symbol>
+  <symbol id="i-vol" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05A4.47 4.47 0 0 0 16.5 12zM14 3.23v2.06a7 7 0 0 1 0 13.42v2.06A9 9 0 0 0 14 3.23z"/></symbol>
+  <symbol id="i-vol-off" viewBox="0 0 24 24"><path d="M16.5 12A4.5 4.5 0 0 0 14 7.97v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51A8.8 8.8 0 0 0 21 12a9 9 0 0 0-7-8.77v2.06A7 7 0 0 1 19 12zM4.27 3 3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06a9 9 0 0 0 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4 9.91 6.09 12 8.18V4z"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></symbol>
+  <symbol id="i-playlist" viewBox="0 0 24 24"><path d="M3 10h11v2H3zm0-4h11v2H3zm0 8h7v2H3zm13-1v8l6-4z"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></symbol>
+  <symbol id="i-drag" viewBox="0 0 24 24"><path d="M9 6a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0zm0 6a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0zm-1.5 7.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM18 6a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0zm-1.5 7.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM18 18a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0z"/></symbol>
+</svg>
+<script src="app.js"></script>
+</body>
+</html>

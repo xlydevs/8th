@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -136,25 +135,24 @@ fun PlaylistsTab(
 
 @Composable
 private fun NewPlaylistRow(onClick: () -> Unit) {
-    val aura = animatedAura()
-    val accent = EighthTheme.accent(aura)
     Row(
         Modifier
-            .padding(bottom = 10.dp)
+            .padding(bottom = 7.dp)
             .fillMaxWidth()
-            .glassCard(active = true, accent = accent)
+            .glassCard()
             .pressClickable(pressedScale = 0.97f, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // Mismo hueco que la carátula de una playlist (52 dp): las filas alinean.
         Box(
             Modifier
-                .size(44.dp)
-                .clip(CircleShape)
-                .background(accent.copy(alpha = 0.9f)),
+                .size(52.dp)
+                .clip(RoundedCornerShape(EighthTheme.RadiusS))
+                .background(Color.White.copy(alpha = 0.06f)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Rounded.Add, null, tint = Color.White, modifier = Modifier.size(24.dp))
+            Icon(Icons.Rounded.Add, null, tint = EighthTheme.TextPrimary, modifier = Modifier.size(24.dp))
         }
         Spacer(Modifier.width(12.dp))
         Text(
@@ -255,7 +253,7 @@ fun PlaylistDetailsSheet(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Text("Playlist", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = EighthTheme.softAura(aura, 0.8f))
+                Text("Playlist", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = EighthTheme.accent(aura))
                 Text(summaryOf(songs), fontSize = 12.sp, color = EighthTheme.TextTertiary)
             }
             var menuOpen by remember { mutableStateOf(false) }
@@ -265,6 +263,9 @@ fun PlaylistDetailsSheet(
                     contentDescription = "Opciones de la playlist",
                     onClick = { menuOpen = true },
                     size = EighthTheme.IconButtonM,
+                    iconSize = 22.dp,
+                    tint = EighthTheme.TextSecondary,
+                    plain = true,
                 )
                 GlassDropdownMenu(
                     expanded = menuOpen,
