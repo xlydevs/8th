@@ -1,21 +1,21 @@
 <p align="center">
-  <img src="8th.jpeg" width="160" alt="Logo de 8th">
+  <img src="8th.jpeg" width="160" alt="8th logo">
 </p>
 
 <h1 align="center">8th</h1>
 
 <p align="center">
-  Reproductor de música local para Android, escrito 100% en Kotlin.<br>
-  Sin streaming, sin cuentas: tu música, tal cual está en tu teléfono.
+  Local music player for Android, written 100% in Kotlin.<br>
+  No streaming, no accounts: your music, just as it is on your phone.
 </p>
 
 <p align="center">
-  <a href="https://github.com/not-xly/8th/releases/latest/download/8th.apk">
-    <img src="https://img.shields.io/badge/Descargar-APK-red?style=for-the-badge&logo=android&logoColor=white" alt="Descargar APK">
+  <a href="https://github.com/xlydevs/8th/releases/latest/download/8th.apk">
+    <img src="https://img.shields.io/badge/Download-APK-red?style=for-the-badge&logo=android&logoColor=white" alt="Download APK">
   </a>
 </p>
 
-<p align="center"><sub>Al instalar, Android pedirá permiso para "instalar apps desconocidas" (desde el navegador o el gestor de archivos). Es normal: la APK va firmada por el autor y se distribuye fuera de Google Play.</sub></p>
+<p align="center"><sub>When you install it, Android will ask for permission to "install unknown apps" (from your browser or file manager). That is normal: the APK is signed by its author and distributed outside Google Play.</sub></p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Android-API%2024%2B-green" alt="Android API 24+">
@@ -23,88 +23,94 @@
   <img src="https://img.shields.io/badge/License-MIT-yellow" alt="MIT">
 </p>
 
+<p align="center"><sub>Spanish version: <a href="README.es.md">README.es.md</a></sub></p>
+
 ---
 
-## Características
+## Features
 
-**Biblioteca**
-- Vista por álbumes con portadas extraídas de los metadatos, con caché en disco.
-- Artistas, incluidas las colaboraciones (`feat.`, `&`, etc.).
-- Rejilla adaptativa: 5 columnas en móvil y hasta 16 en tablet o en horizontal. El orden se guarda.
-- Carpeta de música (SAF) o archivos sueltos, recordados entre sesiones.
+**Library**
+- Album view with covers taken from the metadata, cached on disk.
+- Artists, including features (`feat.`, `&`, etc.).
+- Adaptive grid: 5 columns on a phone and up to 16 on a tablet or in landscape. The order is saved.
+- Music folder (SAF) or loose files, remembered between sessions.
 
-**Búsqueda**
-- Canciones, artistas y álbumes en una sola pantalla, insensible a mayúsculas y tildes.
-- Los artistas aparecen primero, con su recuento: `X álbumes + N canciones` (N son las canciones fuera de esos álbumes).
-- Búsqueda dentro de las letras ya descargadas: escribe una frase y encuentra la canción.
+**Search**
+- Songs, artists and albums on one screen, case and accent insensitive.
+- Artists appear first, with their count: `X albums + N songs` (N are the songs outside those albums).
+- Search inside the lyrics you have already downloaded: type a phrase and find the song.
 
-**Artista**
-- Ficha con todos sus álbumes y una fila "Fuera de álbumes" para las canciones sueltas.
-- Reproducir o reproducir en aleatorio todo lo del artista.
+**Artist**
+- Page with all their albums and an "Outside albums" row for loose songs.
+- Play or shuffle everything by the artist.
 
-**Reproducción y cola**
-- Reproducción en segundo plano con notificación multimedia (Media3 + `MediaSessionService`).
-- Cola editable: añadir a continuación o al final, quitar, reordenar y aleatorizar sin cortar la reproducción.
-- Playlists propias.
+**Playback and queue**
+- Background playback with a media notification (Media3 + `MediaSessionService`).
+- Editable queue: add next or last, remove, reorder and shuffle without stopping playback.
+- Custom playlists.
 
-**Letras**
-- Sincronizadas, con resaltado de la línea actual y desplazamiento automático.
-- Ajuste fino de sincronía (±60 s), importar `.lrc` y edición manual.
-- Caché local en `8th_lrc/`: una vez descargadas, funcionan sin conexión.
+**Lyrics**
+- Synced, with the current line highlighted and automatic scrolling.
+- Fine sync adjustment (±60 s), `.lrc` import and manual editing.
+- Local cache in `8th_lrc/`: once downloaded, they work offline.
 
-**Aspecto**
-- Tema oscuro con color dinámico tomado de la portada de la canción en reproducción.
+**Look**
+- Dark theme with dynamic colour taken from the cover of the song that is playing.
 
 **Android Auto**
-- Biblioteca, álbumes con carátulas, todas las canciones, cola y "aleatorio total" (`androidx.car.app`).
+- Library, albums with covers, all songs, queue and "shuffle all" (`androidx.car.app`).
 
-## Privacidad
+**Remote from a computer** (in development)
+- The phone serves a web player over WiFi, with PIN pairing. From a computer you can browse the library and lyrics and control playback.
 
-- Tu música no sale del dispositivo. No hay cuentas ni analítica propia.
-- Para buscar letras, la app envía artista y título a [lrclib.net](https://lrclib.net), `music.163.com` y [lyrics.ovh](https://lyrics.ovh). Puedes trabajar sin ellas: las letras guardadas siguen disponibles.
+## Privacy
+
+- Your music does not leave the device. There are no accounts and no analytics of our own.
+- To search lyrics, the app sends artist and title to [lrclib.net](https://lrclib.net), `music.163.com` and [lyrics.ovh](https://lyrics.ovh). You can work without them: lyrics you have saved stay available.
 
 ## Stack
 
 `Kotlin` · `Jetpack Compose` · `Media3 (ExoPlayer + MediaSession)` · `androidx.car.app` · `Coroutines` · `OkHttp`
 
-## Estructura
+## Structure
 
 ```
 app/src/main/kotlin/com/xly/u_8th/
-├── data/        # Biblioteca (MediaStore/SAF), artistas, preferencias,
-│                # caché de portadas, letras (.lrc) y su búsqueda
-├── domain/      # Modelos (Song, Playlist, LoopMode)
-├── playback/    # Servicio Media3, cola, conexión del reproductor,
-│                # estado compartido con Android Auto
-├── auto/        # Android Auto: CarAppService y pantallas de plantillas
-├── ui/          # Compose: tema, componentes, pantallas y ViewModel
-└── util/        # Normalización de búsqueda, formato, hash estable
+├── data/        # Library (MediaStore/SAF), artists, preferences,
+│                # cover cache, lyrics (.lrc) and their search
+├── domain/      # Models (Song, Playlist, LoopMode)
+├── playback/    # Media3 service, queue, player connection,
+│                # state shared with Android Auto
+├── auto/        # Android Auto: CarAppService and template screens
+├── ui/          # Compose: theme, components, screens and ViewModel
+└── util/        # Search normalisation, formatting, stable hash
 ```
 
-## Requisitos
+## Requirements
 
-- Android 7.0 (API 24) o superior.
-- JDK 17 y el Android SDK.
+- Android 7.0 (API 24) or higher.
+- JDK 17 and the Android SDK.
 
-## Compilar
+## Build
 
 ```sh
-./gradlew :app:installDebug       # compilar e instalar en el dispositivo
-./gradlew :app:testDebugUnitTest  # pruebas unitarias
+./gradlew :app:installDebug       # build and install on the device
+./gradlew :app:testDebugUnitTest  # unit tests
+./gradlew :app:lintDebug          # lint
 ```
 
-### Probar Android Auto (Desktop Head Unit)
+### Testing Android Auto (Desktop Head Unit)
 
-1. En el teléfono, activa el modo desarrollador de Android Auto (toca 10 veces "Versión").
-2. En Android Auto: ⋮ › Ajustes de desarrollador › activa "Fuentes desconocidas".
-3. ⋮ › "Iniciar servidor de unidad principal".
-4. En el equipo:
+1. On the phone, turn on Android Auto developer mode (tap "Version" 10 times).
+2. In Android Auto: ⋮ › Developer settings › turn on "Unknown sources".
+3. ⋮ › "Start head unit server".
+4. On your computer:
 
 ```sh
 adb forward tcp:5277 tcp:5277
 "$ANDROID_HOME/extras/google/auto/desktop-head-unit"
 ```
 
-## Licencia
+## License
 
-MIT. Ver [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).
