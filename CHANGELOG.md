@@ -1,0 +1,51 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- Desktop web remote: the phone serves a web player over WiFi (HTTP server
+  with PIN pairing) for browsing the library, album art, lyrics and playback
+  sync from a computer.
+
+### Changed
+
+- UI pass on the Android app and the web UI, towards a flatter, quieter look:
+  solid primary actions, fewer borders and shadows, flat rows, and lyrics
+  editing in the app's own dialog.
+
+### Fixed
+
+- The file picker no longer opens when a folder is empty; a message is shown
+  instead.
+- Mini player let the list show through.
+- Low-contrast subtitles in the queue sheet.
+- Search hint was cut off.
+- Web layout lost its sidebar and overflowed the player bar under 720 px.
+- Lint error in the remote logo.
+
+## [1.0.0] - 2026-10-19
+
+First public release.
+
+### Added
+
+- Local music library grouped by albums (cover art from tags, cached on disk)
+  and artists, including features (`feat.`, `&`).
+- Adaptive album grid and saved sort order.
+- Search across songs, artists and albums, insensitive to case and accents,
+  with search inside downloaded lyrics.
+- Artist pages with "Outside albums" for loose songs.
+- Background playback with a media notification (Media3 `MediaSessionService`).
+- Editable queue: add next or last, remove, reorder and shuffle.
+- Custom playlists.
+- Synced lyrics with the current line highlighted, fine sync adjustment
+  (±60 s), `.lrc` import and manual editing, and an offline lyrics cache.
+- Dark theme with dynamic colour taken from the playing song's cover.
+- Android Auto: library, albums, all songs, queue and "shuffle all".
+- Signed release workflow that publishes the APK to GitHub Releases.
