@@ -73,7 +73,7 @@ class AndroidRemoteBackend(
 
     override fun asset(path: String): ByteArray? = try {
         if (path == "logo.png") {
-            context.resources.openRawResource(R.drawable.logo_disc).use { it.readBytes() }
+            context.resources.openRawResource(R.raw.logo_disc).use { it.readBytes() }
         } else {
             context.assets.open("web/$path").use { it.readBytes() }
         }
