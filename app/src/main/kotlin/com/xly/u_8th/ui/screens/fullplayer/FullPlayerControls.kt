@@ -75,6 +75,7 @@ internal fun SongShowcase(
     aura: Color,
     playing: Boolean,
     onArtistTap: (String) -> Unit,
+    onTitleTap: () -> Unit,
 ) {
     val art = rememberArtBitmap(song.albumArt, targetSize = 320.dp)
     val artShape = RoundedCornerShape(EighthTheme.RadiusXL)
@@ -144,6 +145,7 @@ internal fun SongShowcase(
             maxLines = 1,
             modifier = Modifier
                 .fillMaxWidth()
+                .pressClickable(pressedScale = 0.97f, onClick = onTitleTap)
                 .basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 2000, repeatDelayMillis = 2500),
         )
         Spacer(Modifier.height(4.dp))

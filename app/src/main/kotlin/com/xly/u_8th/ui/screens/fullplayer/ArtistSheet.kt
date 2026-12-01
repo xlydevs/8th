@@ -85,3 +85,50 @@ fun ArtistSheetForFullPlayer(
         )
     }
 }
+
+/**
+ * Ficha del álbum de [song] desde el reproductor (tocar el título o el
+ * nombre del álbum). El álbum sale del mismo agrupado que la biblioteca,
+ * buscando el grupo que contiene la canción; tocar el artista abre su panel.
+ */
+@Composable
+fun AlbumSheetForFullPlayer(
+    song: Song,
+    onArtistTap: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val connection = rememberPlayerConnection()
+    val catalogRevision by PlaybackCatalog.revision.collectAsStateWithLifecycle()
+    val album by produceState<Pair<String, List<Song>>?>(
+        initialValue = null,
+        key1 = song.playUri,
+        key2 = catalogRevision,
+    ) {
+        value = withContext(Dispatchers.Default) {
+            AlbumGrouper.groupByAlbum(PlaybackCatalog.contents()).entries
+                .firstOrNull { (_, songs) -> songs.any { it.playUri == song.playUri } }
+                ?.toPair()
+        }
+    }
+    val queue by PlayerBus.queue.collectAsStateWithLifecycle()
+    val queueIndex by PlayerBus.queueIndex.collectAsStateWithLifecycle()
+    val (albumName, albumSongs) = album ?: return
+    AlbumDetailsSheet(
+        albumName = albumName,
+        albumSongs = albumSongs,
+        currentSongPath = queue.getOrNull(queueIndex)?.playUri,
+        artistName = Artists.albumArtistFor(albumSongs),
+        onArtistTap = onArtistTap,
+        onPlayAlbum = { name, songs, idx ->
+            onDismiss()
+            connection.launch { playQueue(songs, initialIndex = idx, label = name) }
+        },
+        onPlayAlbumShuffled = { name, songs ->
+            onDismiss()
+            connection.launch { playQueue(songs, initialIndex = songs.indices.random(), label = "$name (Aleatorio)", shuffled = true) }
+        },
+        onAddToNext = { s -> connection.launch { addNext(s) } },
+        onAddToEnd = { s -> connection.launch { addEnd(s) } },
+        onDismiss = onDismiss,
+    )
+}

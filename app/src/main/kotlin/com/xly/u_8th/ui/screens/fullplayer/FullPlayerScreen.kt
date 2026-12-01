@@ -33,6 +33,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.padding
+import com.xly.u_8th.ui.components.pressClickable
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.xly.u_8th.domain.LoopMode
@@ -68,6 +72,7 @@ fun FullPlayerScreen(nav: NavController) {
 
     var showQueueSheet by remember { mutableStateOf(false) }
     var artistSheetName by remember { mutableStateOf<String?>(null) }
+    var showAlbumSheet by remember { mutableStateOf(false) }
 
     if (queue.isEmpty()) {
         GradientBackdrop {
@@ -132,7 +137,13 @@ fun FullPlayerScreen(nav: NavController) {
                     GlassIconButton(Icons.Rounded.KeyboardArrowDown, "Minimizar reproductor", onClick = { nav.pop() }, size = EighthTheme.IconButtonM)
                 },
                 title = {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .pressClickable(pressedScale = 0.97f) { showAlbumSheet = true }
+                            .padding(horizontal = 10.dp, vertical = 2.dp),
+                    ) {
                         Text(
                             "REPRODUCIENDO",
                             color = EighthTheme.TextTertiary,
@@ -173,6 +184,7 @@ fun FullPlayerScreen(nav: NavController) {
                         aura = aura,
                         playing = playing && isCurrent,
                         onArtistTap = { artistSheetName = it },
+                        onTitleTap = { showAlbumSheet = true },
                     )
                 }
                 Spacer(Modifier.height(28.dp))
@@ -236,6 +248,16 @@ fun FullPlayerScreen(nav: NavController) {
 
     if (showQueueSheet) {
         QueueSheetForFullPlayer(onDismiss = { showQueueSheet = false })
+    }
+    if (showAlbumSheet) {
+        AlbumSheetForFullPlayer(
+            song = song,
+            onArtistTap = { name ->
+                showAlbumSheet = false
+                artistSheetName = name
+            },
+            onDismiss = { showAlbumSheet = false },
+        )
     }
     artistSheetName?.let { name ->
         ArtistSheetForFullPlayer(artist = name, onDismiss = { artistSheetName = null })
