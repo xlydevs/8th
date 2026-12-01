@@ -29,6 +29,9 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - UI pass on the Android app and the web UI, towards a flatter, quieter look:
   solid primary actions, fewer borders and shadows, flat rows, and lyrics
   editing in the app's own dialog.
+- Modern row menu button (⋯) across songs, queue and playlists.
+- Redesigned album sheet: large cover that shrinks into a compact bar as
+  you scroll, track numbers and durations, and the album's colour behind.
 
 ### Fixed
 
@@ -39,6 +42,13 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Search hint was cut off.
 - Web layout lost its sidebar and overflowed the player bar under 720 px.
 - Lint error in the remote logo.
+- Lock screen showed 16:9 YouTube thumbnails with side bands, and covers
+  lost resolution; the session now uses the file's embedded art cropped
+  square at up to 1200 px.
+- Double-tapping a menu button made the menu flicker open and closed.
+- Dynamic colour often fell back to the same orange; it now picks the most
+  common vivid colour of the cover, or a neutral one for grey covers.
+- Stutter when opening the full player while the colour changes.
 
 ## [1.0.0] - 2026-10-19
 
