@@ -32,7 +32,7 @@ jobs:
           EIGHTH_KEY_PASSWORD: ${{ secrets.EIGHTH_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew :app:assembleRelease
+          ./gradlew :app:assembleRelease -PappVersion="${GITHUB_REF_NAME#v}"
           cp app/build/outputs/apk/release/app-arm64-v8a-release.apk 8th.apk
 
       - name: Publicar en GitHub Releases

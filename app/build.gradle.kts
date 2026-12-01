@@ -5,6 +5,13 @@ plugins {
     id("org.jetbrains.kotlin.plugin.parcelize")
 }
 
+// Versión: el CI la pasa desde el tag (-PappVersion=1.2.3); en local vale
+// la de por defecto. versionCode sale de ella para que siempre crezca.
+val appVersion: String = (project.findProperty("appVersion") as String?) ?: "1.0.1"
+val appVersionCode: Int = appVersion.split(".").map { it.toIntOrNull() ?: 0 }
+    .let { (it + listOf(0, 0, 0)).take(3) }
+    .let { (major, minor, patch) -> major * 10_000 + minor * 100 + patch }
+
 android {
     namespace = "com.xly.u_8th"
     compileSdk = 36
@@ -22,8 +29,16 @@ android {
         applicationId = "com.xly.u_8th.v2"
         minSdk = 24
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = appVersionCode
+        versionName = appVersion
+        // Aviso de actualización: solo en release (una debug no puede
+        // instalar encima la APK firmada). -PforceUpdateCheck para probarlo.
+        buildConfigField("String", "UPDATE_REPO", "\"xlydevs/8th\"")
+        buildConfigField(
+            "boolean",
+            "FORCE_UPDATE_CHECK",
+            (project.findProperty("forceUpdateCheck") != null).toString(),
+        )
     }
 
     // yt-dlp/ffmpeg traen binarios nativos (~60 MB por ABI): una APK por
@@ -110,5 +125,7 @@ dependencies {
     implementation("io.github.junkfood02.youtubedl-android:aria2c:0.18.1")
 
     testImplementation("junit:junit:4.13.2")
+    // org.json real en los tests de JVM (el de Android es un stub).
+    testImplementation("org.json:json:20240303")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
 }
