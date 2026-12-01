@@ -12,6 +12,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import com.xly.u_8th.util.fnv1aBytesSampled
 import kotlinx.coroutines.CancellationException
@@ -102,10 +103,16 @@ object EighthTheme {
     val IconButtonM = 40.dp
     val IconButtonL = 44.dp
 
+    /** Acento de portadas sin color (blanco y negro, grises): gris claro neutro. */
+    val NeutralAccent = Color(0xFFD1D1D6)
+    private val SoftWhite = Color(0xFFE5E5EA)
+
     /**
-     * Acento legible sobre fondo oscuro. El aura sale de la portada y a
-     * veces es gris o muy oscura: entonces se mezcla con el rojo de la marca
-     * y se le sube el brillo, para que "activo" siempre se distinga.
+     * Acento legible sobre fondo oscuro, manteniendo el tono de la portada.
+     * Antes las portadas grises se mezclaban con el rojo de la marca y se
+     * forzaba saturación mínima, así que grises y marrones acababan en el
+     * mismo salmón/naranja. Ahora: sin color -> gris neutro; con color, solo
+     * se sube el brillo (y se limita la saturación arriba).
      */
     fun accent(aura: Color): Color {
         val hsv = FloatArray(3)
@@ -113,18 +120,14 @@ object EighthTheme {
             android.graphics.Color.rgb((aura.red * 255).toInt(), (aura.green * 255).toInt(), (aura.blue * 255).toInt()),
             hsv,
         )
-        val base = if (hsv[1] < 0.28f) lerpColor(aura, PrimarySoft, 0.7f) else aura
-        android.graphics.Color.colorToHSV(
-            android.graphics.Color.rgb((base.red * 255).toInt(), (base.green * 255).toInt(), (base.blue * 255).toInt()),
-            hsv,
-        )
-        hsv[1] = hsv[1].coerceIn(0.35f, 0.75f)
+        if (hsv[1] < 0.18f) return NeutralAccent
+        hsv[1] = hsv[1].coerceAtMost(0.75f)
         hsv[2] = hsv[2].coerceAtLeast(0.85f)
         return Color(android.graphics.Color.HSVToColor(hsv))
     }
 
-    /** Blend of soft primary and aura (0 = primarySoft, 1 = aura). */
-    fun softAura(aura: Color, t: Float = 0.6f): Color = lerpColor(PrimarySoft, aura, t)
+    /** Aura suavizada hacia blanco (0 = blanco suave, 1 = aura); conserva el tono. */
+    fun softAura(aura: Color, t: Float = 0.6f): Color = lerpColor(SoftWhite, aura, t)
 }
 
 fun lerpColor(from: Color, to: Color, t: Float): Color = Color(
@@ -221,10 +224,9 @@ object AuraPalette {
                 while (maxSide / sample > AURA_TARGET_PX * 2) sample *= 2
                 opts.inSampleSize = sample
                 val bmp = BitmapFactory.decodeByteArray(art, 0, art.size, opts) ?: return@withContext null
-                val palette = Palette.from(bmp).maximumColorCount(8).clearFilters().generate()
+                val picked = pickCoverColor(bmp)
                 bmp.recycle()
-                palette.vibrantSwatch?.rgb
-                    ?: palette.dominantSwatch?.rgb?.let { soften(it) }
+                picked
             } ?: return setAuraTarget(Color(FALLBACK))
             val c = Color(color).copy(alpha = 1f)
             cachePut(hash, c)
@@ -236,15 +238,6 @@ object AuraPalette {
         } catch (_: Exception) {
             setAuraTarget(Color(FALLBACK))
         }
-    }
-
-    /** Dominant swatches tend to be muddy; lift saturation slightly. */
-    private fun soften(rgb: Int): Int {
-        val hsv = FloatArray(3)
-        android.graphics.Color.colorToHSV(rgb, hsv)
-        hsv[1] = (hsv[1] * 1.25f).coerceIn(0f, 1f)
-        hsv[2] = (hsv[2] * 1.05f).coerceIn(0f, 1f)
-        return android.graphics.Color.HSVToColor(hsv)
     }
 
     /** Lado máximo en píxeles que necesita el extractor de paleta. */
@@ -261,6 +254,25 @@ object AuraPalette {
 @Composable
 fun animatedAura(): Color = LocalAnimatedAura.current.value
 
+/**
+ * El aura animada solo si [needed]; si no, un color fijo sin leer el estado.
+ * Leer [animatedAura] suscribe a la animación del color (440 ms al cambiar
+ * de canción): en elementos repetidos (celdas del grid, filas, botones)
+ * recomponía cientos de ellos en cada fotograma y daba tirones, p. ej. al
+ * abrir el reproductor mientras cambiaba el color. Con esto solo se
+ * recomponen los que usan el color (el que suena, el seleccionado…).
+ */
+/**
+ * El estado del aura animada SIN leerlo: para leerlo en la fase de dibujo
+ * (`{ state.value }` en un Canvas o graphicsLayer) y que la animación del
+ * color solo redibuje, sin recomponer la pantalla entera.
+ */
+@Composable
+fun auraState(): State<Color> = LocalAnimatedAura.current
+
+@Composable
+fun auraIf(needed: Boolean): Color = if (needed) LocalAnimatedAura.current.value else EighthTheme.Primary
+
 private val LocalAnimatedAura = compositionLocalOf<State<Color>> { mutableStateOf(EighthTheme.Primary) }
 
 @Composable
@@ -272,4 +284,27 @@ fun AuraProvider(content: @Composable () -> Unit) {
         label = "aura",
     )
     CompositionLocalProvider(LocalAnimatedAura provides animated, content = content)
+}
+
+/**
+ * Color representativo de una portada (miniatura ~128 px), compartido por
+ * el aura y la ficha de álbum:
+ * - entre los colores vivos (vibrant, light/dark vibrant) gana el que más
+ *   superficie ocupa, si ocupa algo apreciable (≥ 4 %);
+ * - si no, el dominante; si apenas tiene color (gris, blanco y negro),
+ *   un gris neutro en vez de inventar un tono.
+ */
+fun pickCoverColor(bitmap: android.graphics.Bitmap): Int {
+    val palette = Palette.from(bitmap).maximumColorCount(16).clearFilters().generate()
+    val total = palette.swatches.sumOf { it.population }.coerceAtLeast(1)
+    val vivid = listOfNotNull(palette.vibrantSwatch, palette.lightVibrantSwatch, palette.darkVibrantSwatch)
+        .filter { it.population.toFloat() / total >= 0.04f }
+        .maxByOrNull { it.population }
+    if (vivid != null) return vivid.rgb
+    val dominant = palette.dominantSwatch ?: return EighthTheme.NeutralAccent.toArgb()
+    return if (dominant.hsl[1] < 0.18f || dominant.hsl[2] < 0.08f || dominant.hsl[2] > 0.92f) {
+        EighthTheme.NeutralAccent.toArgb()
+    } else {
+        dominant.rgb
+    }
 }
