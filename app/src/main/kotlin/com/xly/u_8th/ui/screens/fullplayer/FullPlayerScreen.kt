@@ -49,7 +49,7 @@ import com.xly.u_8th.ui.nav.LocalPlayerExpansion
 import com.xly.u_8th.ui.nav.AppScreen
 import com.xly.u_8th.ui.nav.NavController
 import com.xly.u_8th.ui.theme.EighthTheme
-import com.xly.u_8th.ui.theme.animatedAura
+import com.xly.u_8th.ui.theme.auraState
 import kotlin.math.abs
 
 /**
@@ -66,7 +66,9 @@ fun FullPlayerScreen(nav: NavController) {
     val playing by PlayerBus.playing.collectAsStateWithLifecycle()
     val shuffleEnabled by PlayerBus.shuffleEnabled.collectAsStateWithLifecycle()
     val loopMode by PlayerBus.loopMode.collectAsStateWithLifecycle()
-    val aura = animatedAura()
+    // Sin leer el aura aquí: leerla recomponía TODO el reproductor en cada
+    // frame de la transición de color. Cada parte la lee donde la usa.
+    val auraState = auraState()
     val expansion = LocalPlayerExpansion.current
     val carousel = rememberSongCarouselState()
 
@@ -109,7 +111,7 @@ fun FullPlayerScreen(nav: NavController) {
     fun skipNext() = connection.launch { next() }
     fun skipPrev() = connection.launch { prev() }
 
-    GradientBackdrop(art = song.albumArt, aura = aura) {
+    GradientBackdrop(art = song.albumArt, aura = { auraState.value }) {
         Column(
             Modifier
                 .fillMaxSize()
@@ -181,7 +183,6 @@ fun FullPlayerScreen(nav: NavController) {
                 ) { item, isCurrent ->
                     SongShowcase(
                         song = item,
-                        aura = aura,
                         playing = playing && isCurrent,
                         onArtistTap = { artistSheetName = it },
                         onTitleTap = { showAlbumSheet = true },
@@ -212,7 +213,7 @@ fun FullPlayerScreen(nav: NavController) {
                         active = shuffleEnabled,
                     )
                     TransportIcon(Icons.Rounded.SkipPrevious, "Anterior") { skipPrev() }
-                    PlayPauseButton(playing = playing, aura = aura) {
+                    PlayPauseButton(playing = playing) {
                         connection.launch { togglePlay() }
                     }
                     TransportIcon(Icons.Rounded.SkipNext, "Siguiente") { skipNext() }

@@ -31,7 +31,12 @@ import androidx.compose.ui.unit.dp
  * competir con las portadas del grid.
  */
 @Composable
-fun LibraryBackdrop(art: ByteArray?, aura: Color, modifier: Modifier = Modifier) {
+fun LibraryBackdrop(
+    art: ByteArray?,
+    /** Leído al dibujar: la animación del aura solo redibuja el halo. */
+    aura: () -> Color,
+    modifier: Modifier = Modifier,
+) {
     val fade = remember {
         Brush.verticalGradient(0f to Color.Black, 0.45f to Color.Black.copy(alpha = 0.55f), 1f to Color.Transparent)
     }
@@ -72,7 +77,7 @@ fun LibraryBackdrop(art: ByteArray?, aura: Color, modifier: Modifier = Modifier)
         Canvas(Modifier.fillMaxSize()) {
             drawRect(
                 Brush.radialGradient(
-                    colors = listOf(aura.copy(alpha = 0.20f), Color.Transparent),
+                    colors = listOf(aura().copy(alpha = 0.20f), Color.Transparent),
                     center = Offset(size.width * 0.2f, 0f),
                     radius = size.width * 1.1f,
                 ),

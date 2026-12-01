@@ -45,6 +45,7 @@ import androidx.compose.ui.zIndex
 import com.xly.u_8th.domain.Song
 import com.xly.u_8th.ui.theme.EighthTheme
 import com.xly.u_8th.ui.theme.animatedAura
+import com.xly.u_8th.ui.theme.auraIf
 
 /**
  * Cola de reproducción: cabecera con
@@ -252,7 +253,7 @@ private fun QueueRow(
     onDrag: (Offset) -> Unit,
     onDragEnd: () -> Unit,
 ) {
-    val aura = animatedAura()
+    val aura = auraIf(isPlaying)
     val accent = EighthTheme.accent(aura)
     // La fila conserva su composición al cambiar de índice (clave estable):
     // el detector no se reinicia y lee siempre los callbacks actuales.
