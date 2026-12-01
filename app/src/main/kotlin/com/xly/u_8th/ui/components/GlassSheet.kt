@@ -47,29 +47,60 @@ import com.xly.u_8th.ui.theme.EighthTheme
 fun GlassBottomSheet(
     onDismiss: () -> Unit,
     heightFraction: Float,
+    /**
+     * Fondo a pantalla completa detrás de TODA la hoja, tirador incluido
+     * (solo con heightFraction = 1). Pintarlo en el contenido dejaba una
+     * franja lisa bajo el tirador y el color empezaba de golpe.
+     */
+    backdrop: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val fullScreen = heightFraction >= 1f
+    val ownHandle = fullScreen && backdrop != null
     val flingGuard = remember { FlingToSheetGuard() }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         // A pantalla completa, opaca: con transparencia se intuía la cabecera
         // de detrás. Las hojas parciales flotan como un panel propio.
-        containerColor = if (fullScreen) EighthTheme.GlassSurface else Color.Transparent,
+        // Con fondo propio, el negro de la app (como la biblioteca).
+        containerColor = when {
+            ownHandle -> EighthTheme.Background
+            fullScreen -> EighthTheme.GlassSurface
+            else -> Color.Transparent
+        },
         contentColor = EighthTheme.TextPrimary,
         scrimColor = Color.Black.copy(alpha = 0.32f),
         shape = RoundedCornerShape(topStart = EighthTheme.RadiusL, topEnd = EighthTheme.RadiusL),
         tonalElevation = 0.dp,
         // A pantalla completa la hoja llega hasta arriba: el tirador baja
         // bajo la barra de estado / notch para no quedar tapado.
-        dragHandle = if (fullScreen) {
+        dragHandle = if (fullScreen && !ownHandle) {
             { Box(Modifier.windowInsetsPadding(TopSafeInsets)) { SheetHandle() } }
         } else {
             null
         },
     ) {
-        if (fullScreen) {
+        if (ownHandle) {
+            Box(Modifier.fillMaxHeight()) {
+                backdrop?.invoke()
+                Column(Modifier.fillMaxHeight()) {
+                    Box(
+                        Modifier.fillMaxWidth().windowInsetsPadding(TopSafeInsets),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        SheetHandle(Modifier.padding(bottom = 14.dp))
+                    }
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .nestedScroll(flingGuard)
+                            .padding(horizontal = 16.dp),
+                        content = content,
+                    )
+                }
+            }
+        } else if (fullScreen) {
             Column(
                 Modifier
                     .fillMaxHeight()
