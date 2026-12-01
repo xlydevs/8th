@@ -106,6 +106,8 @@ import com.xly.u_8th.ui.components.resolve
 import com.xly.u_8th.ui.components.SHEET_PLAY_DELAY_MS
 import com.xly.u_8th.ui.components.RemoteAccessDialog
 import com.xly.u_8th.ui.components.SearchBarWidget
+import com.xly.u_8th.ui.components.UpdateDialog
+import com.xly.u_8th.update.AppUpdater
 import com.xly.u_8th.ui.components.SongTile
 import com.xly.u_8th.ui.components.TabSelector
 import com.xly.u_8th.domain.LoopMode
@@ -636,6 +638,14 @@ fun MainScreen(nav: NavController) {
         if (showRemoteAccess) {
             RemoteAccessDialog(onDismiss = { showRemoteAccess = false })
         }
+        // Aviso de versión nueva (GitHub Releases): una comprobación al abrir.
+        val updateState by AppUpdater.state.collectAsStateWithLifecycle()
+        LaunchedEffect(Unit) { AppUpdater.check(context) }
+        UpdateDialog(
+            state = updateState,
+            onUpdate = { scope.launch { AppUpdater.downloadAndInstall(context) } },
+            onLater = { AppUpdater.dismiss(context) },
+        )
         if (showInfo) {
             // `remember(songs)`: countUniqueArtists() recorre la biblioteca
             // entera con dos regex por canción. Invocado en el cuerpo de la
