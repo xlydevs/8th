@@ -9,6 +9,11 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- New-version notice: on launch the app checks GitHub Releases and, if there
+  is a newer version, offers to download and install it.
+- Tapping the song title or the album name in the full player opens the
+  album sheet.
+- Picking a song in search hides the keyboard and opens the full player.
 - YouTube downloader: paste a YouTube or YouTube Music link (song or
   playlist) in the app or the web remote and it is saved as MP3, with tags
   and cover, in the music folder. Runs in a foreground service.
@@ -18,6 +23,7 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The app version now comes from the release tag.
 - One APK per ABI (arm64-v8a, x86_64) because of the native yt-dlp and
   ffmpeg binaries; the release APK is arm64 only.
 - UI pass on the Android app and the web UI, towards a flatter, quieter look:

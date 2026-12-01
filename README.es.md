@@ -73,6 +73,7 @@
 - Tu música no sale del dispositivo. No hay cuentas ni analítica propia.
 - Para buscar letras, la app envía artista y título a [lrclib.net](https://lrclib.net), `music.163.com` y [lyrics.ovh](https://lyrics.ovh). Puedes trabajar sin ellas: las letras guardadas siguen disponibles.
 - El descargador solo habla con YouTube, y solo para los enlaces que pegas.
+- Al abrirse, la app pregunta a GitHub por la última versión publicada para avisarte si hay una nueva. No envía nada sobre ti ni tu biblioteca.
 
 ## Stack
 
