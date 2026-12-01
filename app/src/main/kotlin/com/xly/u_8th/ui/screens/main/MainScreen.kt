@@ -402,7 +402,12 @@ fun MainScreen(nav: NavController) {
                         onPlay = { albumKey, song ->
                             val albumSongs = state.grouped[albumKey] ?: return@SearchResultsView
                             val idx = albumSongs.indexOf(song).coerceAtLeast(0)
+                            focusManager.clearFocus(force = true)
+                            keyboard?.hide()
                             vm.playAlbum(albumKey, albumSongs, idx)
+                            // Sin openFullPlayer(): la cola aún no se ha
+                            // actualizado y su comprobación lo impediría.
+                            nav.push(AppScreen.FullPlayer)
                         },
                         onAddToNext = { vm.addToQueueNext(it) },
                         onAddToEnd = { vm.addToQueueEnd(it) },
