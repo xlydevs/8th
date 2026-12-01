@@ -67,6 +67,7 @@
 
 - Your music does not leave the device. There are no accounts and no analytics of our own.
 - To search lyrics, the app sends artist and title to [lrclib.net](https://lrclib.net), `music.163.com` and [lyrics.ovh](https://lyrics.ovh). You can work without them: lyrics you have saved stay available.
+- On launch, the app asks GitHub for the latest release to tell you when there is a new version. Nothing about you or your library is sent.
 
 ## Stack
 

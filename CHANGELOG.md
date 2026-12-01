@@ -9,12 +9,18 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- New-version notice: on launch the app checks GitHub Releases and, if there
+  is a newer version, offers to download and install it.
+- Tapping the song title or the album name in the full player opens the
+  album sheet.
+- Picking a song in search hides the keyboard and opens the full player.
 - Desktop web remote: the phone serves a web player over WiFi (HTTP server
   with PIN pairing) for browsing the library, album art, lyrics and playback
   sync from a computer.
 
 ### Changed
 
+- The app version now comes from the release tag.
 - UI pass on the Android app and the web UI, towards a flatter, quieter look:
   solid primary actions, fewer borders and shadows, flat rows, and lyrics
   editing in the app's own dialog.
