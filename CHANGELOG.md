@@ -7,6 +7,8 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-02
+
 ### Added
 
 - New-version notice: on launch the app checks GitHub Releases and, if there
@@ -65,3 +67,7 @@ First public release.
 - Dark theme with dynamic colour taken from the playing song's cover.
 - Android Auto: library, albums, all songs, queue and "shuffle all".
 - Signed release workflow that publishes the APK to GitHub Releases.
+
+[Unreleased]: https://github.com/xlydevs/8th/compare/v1.0.2...HEAD
+[1.0.2]: https://github.com/xlydevs/8th/compare/v1.0.0...v1.0.2
+[1.0.0]: https://github.com/xlydevs/8th/releases/tag/v1.0.0
