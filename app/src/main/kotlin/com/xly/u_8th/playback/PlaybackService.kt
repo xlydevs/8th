@@ -354,7 +354,8 @@ class PlaybackService : MediaSessionService() {
         val song = queueManager.currentSong ?: return
         val current = player.currentMediaItem ?: return
         if (current.mediaId != song.playUri) return
-        if (current.mediaMetadata.artworkUri != null) return
+        // Aunque ya tenga portada: setMediaItemArtwork la cambia por la del
+        // archivo normalizada (si ya la tiene, no hace nada).
         ops.setMediaItemArtwork(song)
     }
 

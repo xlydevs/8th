@@ -59,6 +59,50 @@ class ArtCache(private val context: Context) {
         null
     }
 
+    /**
+     * Portada para la sesión (notificación / pantalla de bloqueo) sacada del
+     * propio archivo y normalizada ([ArtSquare.normalize]: cuadrada, ≤1200
+     * px). La de MediaStore es una miniatura (640x360 en las de YouTube) y
+     * las miniaturas 16:9 salían enteras, con las bandas laterales. null si
+     * el archivo no trae portada: entonces vale la de MediaStore.
+     */
+    suspend fun sessionArtUri(song: Song): Uri? = withContext(Dispatchers.IO) {
+        val key = song.playUri
+        if (key in noEmbeddedArt) return@withContext null
+        val stable = fnv1a(key).toString(16).padStart(8, '0')
+        // Prefijo art_ y extensión .img: entra en la poda de pruneTempArt.
+        val file = File(tempDir, "art_${stable}_s2.img")
+        if (file.exists()) return@withContext Uri.fromFile(file)
+        val normalized = embeddedArt(song)?.let { runCatching { ArtSquare.normalize(it) }.getOrNull() }
+        if (normalized == null) {
+            noEmbeddedArt.add(key)
+            return@withContext null
+        }
+        try {
+            file.writeBytes(normalized)
+            maybePruneTempArt()
+            Uri.fromFile(file)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /** Canciones sin portada incrustada legible: no se vuelven a leer. */
+    private val noEmbeddedArt: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    private fun embeddedArt(song: Song): ByteArray? {
+        val retriever = android.media.MediaMetadataRetriever()
+        return try {
+            if (song.isContentUri) retriever.setDataSource(context, song.playUri.toUri())
+            else retriever.setDataSource(song.filePath ?: song.playUri)
+            retriever.embeddedPicture
+        } catch (_: Exception) {
+            null
+        } finally {
+            runCatching { retriever.release() }
+        }
+    }
+
     // getArtUri se llama desde varias coroutines (el servicio lanza una por
     // cambio de pista): un HashMap plano sufriría carreras.
     private val tempArtFiles = ConcurrentHashMap<String, File>()
@@ -97,6 +141,7 @@ class ArtCache(private val context: Context) {
     }
 
     private companion object {
+        const val ART_CACHE_FORMAT = "2"
         const val TEMP_ART_LIMIT = 100
         const val PRUNE_EVERY = 25
     }
@@ -129,9 +174,33 @@ class ArtCache(private val context: Context) {
     }
 
     private fun artCacheDir(): File? = try {
-        File(supportDir, "art_cache").apply { if (!exists()) mkdirs() }
+        File(supportDir, "art_cache").apply {
+            if (!exists()) mkdirs()
+            migrateArtCache(this)
+        }
     } catch (_: Exception) {
         null
+    }
+
+    @Volatile private var artCacheChecked = false
+
+    /**
+     * Portadas guardadas con un formato anterior se regeneran una vez: hasta
+     * la v2 las >300 KB se reducían a la mitad (1280x720 -> 640x360) y no se
+     * recortaban a cuadrado. Un fichero marcador guarda la versión.
+     */
+    private fun migrateArtCache(dir: File) {
+        if (artCacheChecked) return
+        synchronized(this) {
+            if (artCacheChecked) return
+            val marker = File(dir, ".format")
+            val current = runCatching { marker.readText().trim() }.getOrNull()
+            if (current != ART_CACHE_FORMAT) {
+                dir.listFiles()?.forEach { if (it.isFile) runCatching { it.delete() } }
+                runCatching { marker.writeText(ART_CACHE_FORMAT) }
+            }
+            artCacheChecked = true
+        }
     }
 
     suspend fun cacheAlbumArt(album: String, bytes: ByteArray, artist: String? = null) =
