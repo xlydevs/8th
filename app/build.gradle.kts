@@ -26,6 +26,23 @@ android {
         versionName = "1.0.0"
     }
 
+    // yt-dlp/ffmpeg traen binarios nativos (~60 MB por ABI): una APK por
+    // arquitectura, solo móvil (arm64) y emulador (x86_64).
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "x86_64")
+            isUniversalApk = false
+        }
+    }
+
+    // youtubedl-android ejecuta python/ffmpeg desde nativeLibraryDir:
+    // las .so tienen que extraerse al instalar.
+    packaging {
+        jniLibs.useLegacyPackaging = true
+    }
+
     buildFeatures {
         buildConfig = true
         compose = true
@@ -87,6 +104,10 @@ dependencies {
     implementation("androidx.car.app:app:1.7.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("io.github.junkfood02.youtubedl-android:library:0.18.1")
+    implementation("io.github.junkfood02.youtubedl-android:ffmpeg:0.18.1")
+    // aria2c: varias conexiones por canción (YouTube limita cada una).
+    implementation("io.github.junkfood02.youtubedl-android:aria2c:0.18.1")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
