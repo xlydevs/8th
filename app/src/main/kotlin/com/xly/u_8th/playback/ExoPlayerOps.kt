@@ -145,7 +145,13 @@ class ExoPlayerOps(
      */
     override fun setMediaItemArtwork(song: Song) {
         scope.launch {
-            val uri = try {
+            // La portada del archivo, normalizada, sustituye a la miniatura de
+            // MediaStore aunque el item ya la traiga (más resolución, cuadrada).
+            val square = runCatching { artCache.sessionArtUri(song) }.getOrNull()
+            val existing = player.currentMediaItem?.takeIf { it.mediaId == song.playUri }
+                ?.mediaMetadata?.artworkUri
+            if (square == null && existing != null) return@launch
+            val uri = square ?: try {
                 artCache.getArtUri(song)
             } catch (_: Exception) {
                 null
@@ -154,7 +160,7 @@ class ExoPlayerOps(
             val current = player.currentMediaItem ?: return@launch
             // Only still the same song: avoid republishing a stale item.
             if (current.mediaId != song.playUri) return@launch
-            if (current.mediaMetadata.artworkUri != null) return@launch
+            if (current.mediaMetadata.artworkUri == uri) return@launch
             val metadata = current.mediaMetadata
                 .buildUpon()
                 .setArtworkUri(uri)
