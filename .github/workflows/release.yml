@@ -38,4 +38,16 @@ jobs:
       - name: Publicar en GitHub Releases
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" 8th.apk --title "8th $GITHUB_REF_NAME" --generate-notes
+        # Notas: la sección de CHANGELOG.md de esta versión (el diálogo de
+        # actualización las muestra); sin sección, las generadas por GitHub.
+        run: |
+          awk -v v="${GITHUB_REF_NAME#v}" '
+            index($0, "## [" v "]") == 1 { on = 1; next }
+            on && /^## \[/ { exit }
+            on { print }
+          ' CHANGELOG.md > notes.md
+          if grep -q '[^[:space:]]' notes.md; then
+            gh release create "$GITHUB_REF_NAME" 8th.apk --title "8th $GITHUB_REF_NAME" --notes-file notes.md
+          else
+            gh release create "$GITHUB_REF_NAME" 8th.apk --title "8th $GITHUB_REF_NAME" --generate-notes
+          fi
