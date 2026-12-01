@@ -31,14 +31,14 @@ import com.xly.u_8th.ui.theme.animatedAura
 @Composable
 fun EighthApp() = AuraProvider {
     val nav = rememberSaveable(saver = NavController.Saver) { NavController() }
-    val aura = animatedAura()
-    // `remember(aura)`: el aura se anima ~440ms en cada cambio de canción.
-    // Construir el ColorScheme en cada frame producía un objeto nuevo, nunca
-    // equals al anterior, e invalidaba TODO el subárbol (grid, mini player,
-    // pantallas) durante toda la animación.
-    val scheme = remember(aura) {
+    // Esquema FIJO: el código no lee MaterialTheme.colorScheme (los colores
+    // salen de EighthTheme y del aura). Con primary = aura, cada cambio de
+    // canción creaba un esquema nuevo y recomponía la app entera (antes
+    // incluso en cada frame de la animación): tirones al abrir el
+    // reproductor mientras cambiaba el color.
+    val scheme = remember {
         darkColorScheme(
-            primary = aura,
+            primary = EighthTheme.Primary,
             onPrimary = Color.White,
             secondary = EighthTheme.PrimarySoft,
             onSecondary = EighthTheme.TextPrimary,

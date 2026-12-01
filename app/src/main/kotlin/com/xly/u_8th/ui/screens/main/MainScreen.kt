@@ -117,6 +117,7 @@ import com.xly.u_8th.ui.nav.LocalPlayerExpansion
 import com.xly.u_8th.ui.nav.NavController
 import com.xly.u_8th.ui.theme.EighthTheme
 import com.xly.u_8th.ui.theme.animatedAura
+import com.xly.u_8th.ui.theme.auraState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -137,7 +138,7 @@ fun MainScreen(nav: NavController) {
     val application = EighthApplication.get(context)
     val connection = application.playerConnection
     val libraryRepository = application.libraryRepository
-    val aura = animatedAura()
+    val auraState = auraState()
     val scope = rememberCoroutineScope()
 
     // El scope de la composición: al salir de MainScreen los delays de
@@ -298,7 +299,7 @@ fun MainScreen(nav: NavController) {
     }
 
     Box(Modifier.fillMaxSize()) {
-        LibraryBackdrop(art = currentArt, aura = aura)
+        LibraryBackdrop(art = currentArt, aura = { auraState.value })
         // Barras del sistema + notch (sin IME): la cabecera arranca bajo la
         // barra de estado y el mini-player sobre la de navegación; el fondo
         // queda full-bleed. FullPlayer/Lyrics gestionan sus propios insets.

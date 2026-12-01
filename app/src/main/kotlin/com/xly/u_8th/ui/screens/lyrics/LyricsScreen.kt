@@ -55,6 +55,7 @@ import com.xly.u_8th.ui.screens.fullplayer.rememberDragDismissState
 import com.xly.u_8th.ui.screens.fullplayer.rememberPlayerConnection
 import com.xly.u_8th.ui.theme.EighthTheme
 import com.xly.u_8th.ui.theme.animatedAura
+import com.xly.u_8th.ui.theme.auraState
 import com.xly.u_8th.util.AppStrings
 import kotlin.math.abs
 
@@ -69,7 +70,7 @@ fun LyricsScreen(nav: NavController) {
     val queue by PlayerBus.queue.collectAsStateWithLifecycle()
     val queueIndex by PlayerBus.queueIndex.collectAsStateWithLifecycle()
     val playing by PlayerBus.playing.collectAsStateWithLifecycle()
-    val aura = animatedAura()
+    val auraState = auraState()
     val dragState = rememberDragDismissState(nav)
 
     val song = queue.getOrNull(queueIndex)?.rememberWithCatalogArt()
@@ -85,7 +86,7 @@ fun LyricsScreen(nav: NavController) {
     }
     val shownArt = decodedArt ?: lastArt
 
-    GradientBackdrop(modifier = Modifier.dragDismissLayer(dragState), art = song?.albumArt, aura = aura) {
+    GradientBackdrop(modifier = Modifier.dragDismissLayer(dragState), art = song?.albumArt, aura = { auraState.value }) {
         Column(
             Modifier
                 .fillMaxSize()

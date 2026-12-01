@@ -52,6 +52,7 @@ import com.xly.u_8th.ui.components.AnimatedPlayPauseIcon
 import com.xly.u_8th.ui.components.pressClickable
 import com.xly.u_8th.ui.components.rememberArtBitmap
 import com.xly.u_8th.ui.theme.EighthTheme
+import com.xly.u_8th.ui.theme.animatedAura
 import com.xly.u_8th.util.AppStrings
 
 /** Prev/next: icono grande sin caja, solo con la escala al pulsar. */
@@ -72,7 +73,9 @@ internal fun TransportIcon(icon: ImageVector, contentDescription: String, onClic
 @Composable
 internal fun SongShowcase(
     song: Song,
-    aura: Color,
+    // Leído aquí (no en la pantalla): durante la transición de color solo
+    // se recompone esta parte, no el reproductor entero.
+    aura: Color = animatedAura(),
     playing: Boolean,
     onArtistTap: (String) -> Unit,
     onTitleTap: () -> Unit,
@@ -221,7 +224,6 @@ internal fun SongShowcase(
 @Composable
 internal fun PlayPauseButton(
     playing: Boolean,
-    aura: Color,
     onClick: () -> Unit,
 ) {
     Box(

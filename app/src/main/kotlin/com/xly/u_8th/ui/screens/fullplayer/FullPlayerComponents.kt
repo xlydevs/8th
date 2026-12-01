@@ -83,7 +83,8 @@ import kotlin.math.roundToLong
 fun GradientBackdrop(
     modifier: Modifier = Modifier,
     art: ByteArray? = null,
-    aura: Color? = null,
+    /** Leído al dibujar: la animación del aura solo redibuja el halo. */
+    aura: (() -> Color)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     // El Brush es constante: reconstruirlo en cada recomposición invalidaba
@@ -128,7 +129,7 @@ fun GradientBackdrop(
             Canvas(Modifier.fillMaxSize()) {
                 drawRect(
                     Brush.radialGradient(
-                        colors = listOf(aura.copy(alpha = 0.30f), Color.Transparent),
+                        colors = listOf(aura().copy(alpha = 0.30f), Color.Transparent),
                         center = Offset(size.width / 2f, size.height * 0.3f),
                         radius = size.maxDimension * 0.7f,
                     ),

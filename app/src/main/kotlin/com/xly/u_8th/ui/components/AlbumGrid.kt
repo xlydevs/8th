@@ -68,6 +68,7 @@ import com.xly.u_8th.domain.Song
 import com.xly.u_8th.ui.theme.EighthTheme
 import com.xly.u_8th.ui.theme.lerpColor
 import com.xly.u_8th.ui.theme.animatedAura
+import com.xly.u_8th.ui.theme.auraIf
 import kotlin.math.ceil
 
 private const val GRID_H_PAD_DP = 12f
@@ -182,6 +183,13 @@ fun AlbumGrid(
             // efecto círculo de un radio fijo.
             minOf(EighthTheme.RadiusM, (cellWidthDp * 0.22f).dp)
         }
+        // Las celdas leen estos valores a través de State: así sus lambdas no
+        // capturan valores que cambian y Compose puede saltarse las celdas
+        // que no cambian (antes se recomponían las ~120 visibles con cada
+        // canción o selección).
+        val currentSelected = rememberUpdatedState(selectedAlbums)
+        val currentToggle = rememberUpdatedState(onToggleAlbum)
+        val currentOpen = rememberUpdatedState(onOpenDetails)
         LazyVerticalGrid(
             columns = GridCells.Fixed(columns),
             state = gridState,
@@ -284,13 +292,13 @@ fun AlbumGrid(
                         cellRadius = cellRadius,
                         artSize = artSize,
                         onTap = {
-                            if (selectedAlbums.isNotEmpty()) {
-                                onToggleAlbum(albumName)
+                            if (currentSelected.value.isNotEmpty()) {
+                                currentToggle.value(albumName)
                             } else {
-                                onOpenDetails(albumName, albumSongs)
+                                currentOpen.value(albumName, albumSongs)
                             }
                         },
-                        onLongPress = { onToggleAlbum(albumName) },
+                        onLongPress = { currentToggle.value(albumName) },
                     )
                 }
             }
@@ -310,7 +318,7 @@ private fun NormalCell(
     onTap: () -> Unit,
     onLongPress: () -> Unit,
 ) {
-    val aura = animatedAura()
+    val aura = auraIf(isSelected || isPlaying)
     val art = rememberArtBitmap(coverArt, targetSize = artSize)
     val cellShape = RoundedCornerShape(cellRadius)
     val cellClipShape = RoundedCornerShape(cellRadius - 1.dp)
