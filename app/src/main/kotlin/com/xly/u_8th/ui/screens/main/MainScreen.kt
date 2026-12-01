@@ -3,6 +3,7 @@ package com.xly.u_8th.ui.screens.main
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.core.net.toUri
+import com.xly.u_8th.download.MusicFolderWriter
 import com.xly.u_8th.ui.components.rememberWithCatalogArt
 import android.Manifest
 import android.content.Intent
@@ -110,6 +111,9 @@ import com.xly.u_8th.ui.components.RemoteAccessDialog
 import com.xly.u_8th.ui.components.SearchBarWidget
 import com.xly.u_8th.ui.components.SongTile
 import com.xly.u_8th.ui.components.TabSelector
+import com.xly.u_8th.ui.components.DownloadDialog
+import com.xly.u_8th.download.DownloadBus
+import com.xly.u_8th.download.DownloadService
 import com.xly.u_8th.domain.LoopMode
 import com.xly.u_8th.ui.components.LibraryBackdrop
 import com.xly.u_8th.ui.nav.AppScreen
@@ -196,6 +200,8 @@ fun MainScreen(nav: NavController) {
         pendingArtist = null
     }
     var showInfo by remember { mutableStateOf(false) }
+    var showDownload by remember { mutableStateOf(false) }
+    val downloadStatus by DownloadBus.status.collectAsStateWithLifecycle()
     var showRemoteAccess by remember { mutableStateOf(false) }
     // Playlists: ficha abierta (por id, para ver los cambios en vivo),
     // canciones pendientes de añadir y diálogos de nombre/borrado.
@@ -317,6 +323,9 @@ fun MainScreen(nav: NavController) {
                 isReorderingAlbums = state.reordering,
                 selectedAlbumCount = state.selectedAlbums.size,
                 isSyncing = state.lyricsSyncing,
+                downloading = downloadStatus.running,
+                downloadProgress = downloadStatus.progress,
+                onDownload = { showDownload = true },
                 syncDone = state.lyricsSyncedCount,
                 syncTotal = state.lyricsTotalToSync,
                 onSearchToggle = if (state.searching) {
@@ -631,6 +640,26 @@ fun MainScreen(nav: NavController) {
                 onPlayArtist = { name, songs -> playAlbumDelayed(name, songs, 0) },
                 onPlayArtistShuffled = { name, songs -> playAlbumShuffledDelayed(name, songs) },
                 onDismiss = { artistSheet = null },
+            )
+        }
+        if (showDownload) {
+            val treeUri = remember(folderGrant) { EighthApplication.get(context).prefs.getTreeUri() }
+            val canWrite = remember(treeUri, folderGrant) { MusicFolderWriter.canWrite(context, treeUri) }
+            DownloadDialog(
+                status = downloadStatus,
+                folderReady = canWrite,
+                onPickFolder = {
+                    // Abre el selector ya en la carpeta actual: basta con
+                    // pulsar "Usar esta carpeta" para dar el permiso.
+                    folderPicker.launch(treeUri?.takeIf { it.startsWith("content://") }?.toUri())
+                },
+                onDownload = { url ->
+                    com.xly.u_8th.download.Downloads.enqueue(context, url)?.let {
+                        android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_LONG).show()
+                    }
+                },
+                onCancelDownload = { DownloadService.cancel(context) },
+                onDismiss = { showDownload = false },
             )
         }
         if (showRemoteAccess) {

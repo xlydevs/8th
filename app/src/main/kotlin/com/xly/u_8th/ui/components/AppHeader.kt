@@ -41,6 +41,7 @@ import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lyrics
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Shuffle
@@ -80,7 +81,10 @@ fun AppHeader(
     isSyncing: Boolean,
     syncDone: Int,
     syncTotal: Int,
+    downloading: Boolean,
+    downloadProgress: Float?,
     onSearchToggle: () -> Unit,
+    onDownload: () -> Unit,
     onShuffle: () -> Unit,
     onPlaySelected: () -> Unit,
     onPickFolder: () -> Unit,
@@ -160,6 +164,18 @@ fun AppHeader(
                     enabled = hasSongs,
                     onClick = onShuffle,
                 )
+                ToolbarButton(
+                    index = 2,
+                    icon = Icons.Rounded.Download,
+                    contentDescription = "Descargar de YouTube",
+                    active = downloading,
+                    onClick = onDownload,
+                    content = if (downloading) {
+                        { DownloadRing(downloadProgress) }
+                    } else {
+                        null
+                    },
+                )
                 OverflowMenuButton(
                     hasSongs = hasSongs,
                     currentTab = currentTab,
@@ -177,6 +193,27 @@ fun AppHeader(
                 )
             }
         }
+    }
+}
+
+/** Icono de descarga rodeado por el progreso (indeterminado sin %). */
+@Composable
+private fun DownloadRing(progress: Float?) {
+    val accent = EighthTheme.accent(animatedAura())
+    Box(contentAlignment = Alignment.Center) {
+        if (progress == null) {
+            CircularProgressIndicator(strokeWidth = 2.dp, color = accent, modifier = Modifier.size(26.dp))
+        } else {
+            CircularProgressIndicator(
+                progress = { progress },
+                strokeWidth = 2.dp,
+                color = accent,
+                trackColor = Color.White.copy(alpha = 0.12f),
+                gapSize = 0.dp,
+                modifier = Modifier.size(26.dp),
+            )
+        }
+        Icon(Icons.Rounded.Download, contentDescription = "Descargando", tint = accent, modifier = Modifier.size(15.dp))
     }
 }
 
@@ -337,7 +374,7 @@ private fun OverflowMenuButton(
     var showCrossfadeDialog by remember { mutableStateOf(false) }
     Box {
         ToolbarButton(
-            index = 2,
+            index = 3,
             icon = Icons.Rounded.MoreHoriz,
             contentDescription = "Menú",
             active = open,

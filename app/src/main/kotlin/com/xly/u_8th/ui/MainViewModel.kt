@@ -34,6 +34,8 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.channels.Channel
+import com.xly.u_8th.download.DownloadBus
+import com.xly.u_8th.download.DownloadEvent
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -225,6 +227,40 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         AuraPalette.updateForArt(art)
                     }
                 }
+        }
+
+        // Descargas de YouTube: la biblioteca se relee sola (agrupando
+        // ráfagas de una lista) y al acabar cada enlace se avisa.
+        viewModelScope.launch {
+            DownloadBus.events.filterIsInstance<DownloadEvent.LibraryChanged>().collectLatest {
+                delay(600)
+                prefs.getTreeUri()?.let { loadFromTreeUri(it, silent = true) }
+            }
+        }
+        viewModelScope.launch {
+            DownloadBus.events.filterIsInstance<DownloadEvent.Finished>().collect { event ->
+                eventChannel.send(
+                        when {
+                            event.error != null && event.saved == 0 -> UiEvent.ShowNotification(
+                                text = event.error,
+                                icon = Icons.Rounded.WarningAmber,
+                                tint = ORANGE,
+                                durationMs = 3500,
+                            )
+                            event.saved > 0 -> UiEvent.ShowNotification(
+                                text = if (event.saved == 1) "Canción descargada" else "${event.saved} canciones descargadas",
+                                icon = Icons.Rounded.Download,
+                                tint = Color(0xFF66BB6A),
+                                durationMs = 2500,
+                            )
+                            else -> UiEvent.ShowNotification(
+                                text = "Descarga cancelada",
+                                icon = Icons.Rounded.Cancel,
+                                durationMs = 2000,
+                            )
+                        },
+                )
+            }
         }
 
         // Resultado de playQueueList: avisa de temas que no se pudieron abrir.

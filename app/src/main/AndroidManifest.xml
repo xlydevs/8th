@@ -68,6 +68,12 @@
             </intent-filter>
         </service>
 
+        <!-- Descargas de YouTube en MP3: sigue en segundo plano con
+             notificación de progreso. -->
+        <service
+            android:name=".download.DownloadService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
         <!-- Servidor de la web para el ordenador (misma WiFi). -->
         <service
             android:name=".remote.RemoteAccessService"

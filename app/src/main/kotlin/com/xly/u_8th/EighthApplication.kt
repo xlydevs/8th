@@ -46,6 +46,9 @@ class EighthApplication : Application() {
         }
         // Car "Aleatorio total" on a cold start: the service shuffles whatever
         // the persisted library source provides.
+        // Descargas desde la web del ordenador.
+        val downloads = com.xly.u_8th.download.DownloadRemote(this)
+        com.xly.u_8th.remote.RemoteExtensions.route = downloads::route
         PlaybackGraph.shuffleAllLibrary = {
             libraryRepository.restoreSongs() ?: emptyList()
         }
