@@ -157,17 +157,27 @@ fun UpdateDialog(
 }
 
 /**
- * Las notas que genera GitHub traen cabeceras markdown, enlaces a PRs y la
- * línea "Full Changelog": se dejan solo los puntos, en texto plano.
+ * Las notas de la release (sección del CHANGELOG o las que genera GitHub)
+ * traen cabeceras markdown, enlaces, `código` y la línea "Full Changelog":
+ * se dejan en texto plano. Las líneas de continuación de un punto (el
+ * CHANGELOG corta a ~76 columnas) se unen a su punto.
  */
-internal fun cleanNotes(body: String): String = body.lineSequence()
-    .map { it.trim() }
-    .filter { it.isNotEmpty() && !it.startsWith("**Full Changelog**") && !it.startsWith("<!--") }
-    .map { line ->
-        line.removePrefix("#").trimStart('#', ' ')
+internal fun cleanNotes(body: String): String {
+    val out = mutableListOf<String>()
+    for (raw in body.lineSequence()) {
+        val line = raw.trim()
+        if (line.isEmpty() || line.startsWith("**Full Changelog**") || line.startsWith("<!--")) continue
+        val isHeading = line.startsWith("#")
+        val isBullet = Regex("""^[*-]\s+""").containsMatchIn(line)
+        val text = line.removePrefix("#").trimStart('#', ' ')
             .replace(Regex("""^[*-]\s+"""), "• ")
             .replace(Regex("""\s+by @\S+ in https://\S+$"""), "")
             .replace(Regex("""\*\*(.+?)\*\*"""), "$1")
             .replace(Regex("""\[(.+?)]\(\S+?\)"""), "$1")
+            .replace("`", "")
+        val continues = !isHeading && !isBullet && out.lastOrNull()?.startsWith("• ") == true &&
+            raw.startsWith(" ")
+        if (continues) out[out.size - 1] = out.last() + " " + text else out += text
     }
-    .joinToString("\n")
+    return out.joinToString("\n")
+}

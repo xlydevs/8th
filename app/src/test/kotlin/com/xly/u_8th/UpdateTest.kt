@@ -50,4 +50,9 @@ class UpdateTest {
             "**Full Changelog**: https://github.com/xlydevs/8th/compare/v1.0.0...v1.0.1"
         assertEquals("What's Changed\n• Add queue", cleanNotes(body))
     }
+
+    @Test fun cleanNotesJoinsWrappedChangelogBullets() {
+        val body = "### Fixed\n\n- Lock screen showed `16:9` covers\n  with side bands.\n- Menu flicker.\n"
+        assertEquals("Fixed\n• Lock screen showed 16:9 covers with side bands.\n• Menu flicker.", cleanNotes(body))
+    }
 }
