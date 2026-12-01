@@ -60,6 +60,11 @@
 **Android Auto**
 - Biblioteca, álbumes con carátulas, todas las canciones, cola y "aleatorio total" (`androidx.car.app`).
 
+**Descargas de YouTube**
+- Pega un enlace de YouTube o YouTube Music (canción o lista) y se guarda en MP3 en tu carpeta de música, con etiquetas y portada. Usa [yt-dlp](https://github.com/yt-dlp/yt-dlp) y ffmpeg en el propio teléfono.
+- Las descargas siguen en segundo plano, con una notificación de progreso. También se pueden lanzar desde el ordenador.
+- Descarga solo lo que tengas derecho a guardar.
+
 **Mando desde el ordenador** (en desarrollo)
 - El teléfono sirve un reproductor web por WiFi, con emparejamiento por PIN. Desde el ordenador puedes ver la biblioteca, las letras y controlar la reproducción.
 
@@ -67,10 +72,11 @@
 
 - Tu música no sale del dispositivo. No hay cuentas ni analítica propia.
 - Para buscar letras, la app envía artista y título a [lrclib.net](https://lrclib.net), `music.163.com` y [lyrics.ovh](https://lyrics.ovh). Puedes trabajar sin ellas: las letras guardadas siguen disponibles.
+- El descargador solo habla con YouTube, y solo para los enlaces que pegas.
 
 ## Stack
 
-`Kotlin` · `Jetpack Compose` · `Media3 (ExoPlayer + MediaSession)` · `androidx.car.app` · `Coroutines` · `OkHttp`
+`Kotlin` · `Jetpack Compose` · `Media3 (ExoPlayer + MediaSession)` · `androidx.car.app` · `Coroutines` · `OkHttp` · `yt-dlp (youtubedl-android)`
 
 ## Estructura
 
@@ -82,6 +88,7 @@ app/src/main/kotlin/com/xly/u_8th/
 ├── playback/    # Servicio Media3, cola, conexión del reproductor,
 │                # estado compartido con Android Auto
 ├── auto/        # Android Auto: CarAppService y pantallas de plantillas
+├── download/    # Cola YouTube → MP3 (yt-dlp, ffmpeg, aria2c)
 ├── ui/          # Compose: tema, componentes, pantallas y ViewModel
 └── util/        # Normalización de búsqueda, formato, hash estable
 ```
@@ -89,6 +96,7 @@ app/src/main/kotlin/com/xly/u_8th/
 ## Requisitos
 
 - Android 7.0 (API 24) o superior.
+- Un móvil arm64 (la APK publicada es solo arm64; las debug también sirven para el emulador x86_64).
 - JDK 17 y el Android SDK.
 
 ## Compilar

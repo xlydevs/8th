@@ -60,6 +60,11 @@
 **Android Auto**
 - Library, albums with covers, all songs, queue and "shuffle all" (`androidx.car.app`).
 
+**YouTube downloader**
+- Paste a YouTube or YouTube Music link (song or playlist) and it is saved as MP3 in your music folder, with tags and cover. Uses [yt-dlp](https://github.com/yt-dlp/yt-dlp) and ffmpeg on the phone.
+- Downloads keep going in the background, with a progress notification. They can also be started from the computer.
+- Download only what you have the right to keep.
+
 **Remote from a computer** (in development)
 - The phone serves a web player over WiFi, with PIN pairing. From a computer you can browse the library and lyrics and control playback.
 
@@ -67,10 +72,11 @@
 
 - Your music does not leave the device. There are no accounts and no analytics of our own.
 - To search lyrics, the app sends artist and title to [lrclib.net](https://lrclib.net), `music.163.com` and [lyrics.ovh](https://lyrics.ovh). You can work without them: lyrics you have saved stay available.
+- The downloader only talks to YouTube, and only for the links you paste.
 
 ## Stack
 
-`Kotlin` · `Jetpack Compose` · `Media3 (ExoPlayer + MediaSession)` · `androidx.car.app` · `Coroutines` · `OkHttp`
+`Kotlin` · `Jetpack Compose` · `Media3 (ExoPlayer + MediaSession)` · `androidx.car.app` · `Coroutines` · `OkHttp` · `yt-dlp (youtubedl-android)`
 
 ## Structure
 
@@ -82,6 +88,7 @@ app/src/main/kotlin/com/xly/u_8th/
 ├── playback/    # Media3 service, queue, player connection,
 │                # state shared with Android Auto
 ├── auto/        # Android Auto: CarAppService and template screens
+├── download/    # YouTube → MP3 queue (yt-dlp, ffmpeg, aria2c)
 ├── ui/          # Compose: theme, components, screens and ViewModel
 └── util/        # Search normalisation, formatting, stable hash
 ```
@@ -89,6 +96,7 @@ app/src/main/kotlin/com/xly/u_8th/
 ## Requirements
 
 - Android 7.0 (API 24) or higher.
+- An arm64 phone (the release APK is arm64 only; debug builds also target the x86_64 emulator).
 - JDK 17 and the Android SDK.
 
 ## Build

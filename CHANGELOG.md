@@ -9,12 +9,17 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- YouTube downloader: paste a YouTube or YouTube Music link (song or
+  playlist) in the app or the web remote and it is saved as MP3, with tags
+  and cover, in the music folder. Runs in a foreground service.
 - Desktop web remote: the phone serves a web player over WiFi (HTTP server
   with PIN pairing) for browsing the library, album art, lyrics and playback
   sync from a computer.
 
 ### Changed
 
+- One APK per ABI (arm64-v8a, x86_64) because of the native yt-dlp and
+  ffmpeg binaries; the release APK is arm64 only.
 - UI pass on the Android app and the web UI, towards a flatter, quieter look:
   solid primary actions, fewer borders and shadows, flat rows, and lyrics
   editing in the app's own dialog.
