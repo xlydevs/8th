@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Equalizer
-import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
@@ -46,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import com.xly.u_8th.domain.Song
 import com.xly.u_8th.ui.theme.EighthTheme
 import com.xly.u_8th.ui.theme.animatedAura
+import com.xly.u_8th.ui.theme.auraIf
 import com.xly.u_8th.util.AppStrings
 import com.xly.u_8th.util.fmtMs
 
@@ -118,7 +118,7 @@ fun SongTile(
     /** Dentro de una playlist: "Quitar de la playlist". */
     onRemoveFromPlaylist: (() -> Unit)? = null,
 ) {
-    val aura = animatedAura()
+    val aura = auraIf(isCurrent)
     val auraSoft = EighthTheme.softAura(aura)
     val accent = EighthTheme.accent(aura)
     val art = rememberArtBitmap(song.albumArt, targetSize = 44.dp)
@@ -193,57 +193,70 @@ fun SongTile(
                 )
             }
             Spacer(Modifier.width(8.dp))
-            var menuOpen by remember { mutableStateOf(false) }
-            Box {
-                GlassIconButton(
-                    icon = Icons.Rounded.MoreHoriz,
-                    contentDescription = "Opciones de la canción",
-                    onClick = { menuOpen = true },
-                    iconSize = 22.dp,
-                    tint = EighthTheme.TextSecondary,
-                    plain = true,
+            SongMenuButton(
+                onAddToNext = onAddToNext,
+                onAddToEnd = onAddToEnd,
+                onAddToPlaylist = onAddToPlaylist,
+                onRemoveFromPlaylist = onRemoveFromPlaylist,
+            )
+        }
+    }
+}
+
+/** Botón "⋯" con el menú de una canción (cola, playlist). */
+@Composable
+fun SongMenuButton(
+    onAddToNext: () -> Unit,
+    onAddToEnd: () -> Unit,
+    onAddToPlaylist: (() -> Unit)? = null,
+    onRemoveFromPlaylist: (() -> Unit)? = null,
+) {
+    var menuOpen by remember { mutableStateOf(false) }
+    Box {
+        RowMoreButton(
+            open = menuOpen,
+            onClick = { menuOpen = true },
+            contentDescription = "Opciones de la canción",
+        )
+        GlassDropdownMenu(
+            expanded = menuOpen,
+            onDismissRequest = { menuOpen = false },
+        ) {
+            GlassMenuItem(
+                label = "Reproducir a continuación",
+                icon = Icons.AutoMirrored.Rounded.PlaylistPlay,
+                onClick = {
+                    menuOpen = false
+                    onAddToNext()
+                },
+            )
+            GlassMenuItem(
+                label = "Añadir al final de la cola",
+                icon = Icons.Rounded.Queue,
+                onClick = {
+                    menuOpen = false
+                    onAddToEnd()
+                },
+            )
+            if (onAddToPlaylist != null) {
+                GlassMenuItem(
+                    label = "Añadir a playlist",
+                    icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
+                    onClick = {
+                        menuOpen = false
+                        onAddToPlaylist()
+                    },
                 )
-                GlassDropdownMenu(
-                    expanded = menuOpen,
-                    onDismissRequest = { menuOpen = false },
-                ) {
-                    GlassMenuItem(
-                        label = "Reproducir a continuación",
-                        icon = Icons.AutoMirrored.Rounded.PlaylistPlay,
-                        onClick = {
-                            menuOpen = false
-                            onAddToNext()
-                        },
-                    )
-                    GlassMenuItem(
-                        label = "Añadir al final de la cola",
-                        icon = Icons.Rounded.Queue,
-                        onClick = {
-                            menuOpen = false
-                            onAddToEnd()
-                        },
-                    )
-                    if (onAddToPlaylist != null) {
-                        GlassMenuItem(
-                            label = "Añadir a playlist",
-                            icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
-                            onClick = {
-                                menuOpen = false
-                                onAddToPlaylist()
-                            },
-                        )
-                    }
-                    if (onRemoveFromPlaylist != null) {
-                        GlassMenuItem(
-                            label = "Quitar de la playlist",
-                            icon = Icons.Rounded.RemoveCircleOutline,
-                            onClick = {
-                                menuOpen = false
-                                onRemoveFromPlaylist()
-                            },
-                        )
-                    }
-                }
+            }
+            if (onRemoveFromPlaylist != null) {
+                GlassMenuItem(
+                    label = "Quitar de la playlist",
+                    icon = Icons.Rounded.RemoveCircleOutline,
+                    onClick = {
+                        menuOpen = false
+                        onRemoveFromPlaylist()
+                    },
+                )
             }
         }
     }

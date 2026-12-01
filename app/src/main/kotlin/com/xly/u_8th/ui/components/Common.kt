@@ -68,12 +68,14 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.ui.unit.sp
 import com.xly.u_8th.ui.theme.EighthTheme
 import com.xly.u_8th.ui.theme.animatedAura
+import com.xly.u_8th.ui.theme.auraIf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -158,9 +160,29 @@ fun GlassDropdownMenu(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    // Doble toque en el botón que abre el menú: el segundo toque cae fuera
+    // del popup recién abierto y lo cerraba al instante (abre-cierra en cada
+    // doble toque). Un cierre por toque fuera justo tras abrir se ignora, y
+    // una apertura justo tras un cierre también.
+    val openedAt = remember { longArrayOf(0L) }
+    val reopenTooSoon = expanded &&
+        android.os.SystemClock.uptimeMillis() - MenuGuard.lastDismissAt < MenuGuard.GUARD_MS
+    if (reopenTooSoon) {
+        androidx.compose.runtime.LaunchedEffect(Unit) { onDismissRequest() }
+    }
+    val shown = expanded && !reopenTooSoon
+    androidx.compose.runtime.LaunchedEffect(shown) {
+        if (shown) openedAt[0] = android.os.SystemClock.uptimeMillis()
+    }
     DropdownMenu(
-        expanded = expanded,
-        onDismissRequest = onDismissRequest,
+        expanded = shown,
+        onDismissRequest = {
+            val now = android.os.SystemClock.uptimeMillis()
+            if (now - openedAt[0] >= MenuGuard.GUARD_MS) {
+                MenuGuard.lastDismissAt = now
+                onDismissRequest()
+            }
+        },
         modifier = modifier.widthIn(min = 216.dp).padding(horizontal = 6.dp),
         offset = DpOffset(0.dp, 8.dp),
         shape = GlassMenu.shape,
@@ -309,7 +331,7 @@ fun GlassIconButton(
     // Sin círculo de cristal: para acciones secundarias dentro de una fila.
     plain: Boolean = false,
 ) {
-    val accent = EighthTheme.accent(animatedAura())
+    val accent = EighthTheme.accent(auraIf(active))
     val iconColor by animateColorAsState(
         when {
             !enabled -> EighthTheme.TextTertiary
@@ -545,6 +567,72 @@ fun GlassNotification(
                     modifier = Modifier.weight(1f),
                 )
             }
+        }
+    }
+}
+
+/** Último cierre de un menú desplegable (ver [GlassDropdownMenu]). */
+internal object MenuGuard {
+    const val GUARD_MS = 300L
+    var lastDismissAt = 0L
+}
+
+/**
+ * Botón "⋯" de las filas (canciones, cola, playlists): tres puntos finos en
+ * tono discreto; al pulsar, un círculo suave, y con el menú abierto queda
+ * marcado con el acento.
+ */
+@Composable
+fun RowMoreButton(
+    open: Boolean,
+    onClick: () -> Unit,
+    contentDescription: String,
+    modifier: Modifier = Modifier,
+) {
+    val accent = EighthTheme.accent(auraIf(open))
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val bg by animateColorAsState(
+        when {
+            open -> accent.copy(alpha = 0.16f)
+            pressed -> Color.White.copy(alpha = 0.08f)
+            else -> Color.Transparent
+        },
+        tween(160), label = "moreBg",
+    )
+    val dots by animateColorAsState(
+        if (open) accent else EighthTheme.TextTertiary,
+        tween(160), label = "moreDots",
+    )
+    val scale by androidx.compose.animation.core.animateFloatAsState(
+        if (pressed) 0.88f else 1f, tween(120), label = "moreScale",
+    )
+    Box(
+        modifier
+            .size(40.dp)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                role = Role.Button,
+                onClickLabel = contentDescription,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        androidx.compose.foundation.Canvas(
+            Modifier
+                .size(32.dp)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }
+                .background(bg, CircleShape),
+        ) {
+            val r = 1.8.dp.toPx()
+            val gap = 5.5.dp.toPx()
+            val cy = size.height / 2
+            val cx = size.width / 2
+            for (i in -1..1) drawCircle(dots, radius = r, center = Offset(cx + i * gap, cy))
         }
     }
 }

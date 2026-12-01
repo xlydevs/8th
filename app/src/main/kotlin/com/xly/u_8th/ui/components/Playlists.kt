@@ -33,7 +33,6 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Icon
@@ -258,14 +257,10 @@ fun PlaylistDetailsSheet(
             }
             var menuOpen by remember { mutableStateOf(false) }
             Box {
-                GlassIconButton(
-                    icon = Icons.Rounded.MoreHoriz,
-                    contentDescription = "Opciones de la playlist",
+                RowMoreButton(
+                    open = menuOpen,
                     onClick = { menuOpen = true },
-                    size = EighthTheme.IconButtonM,
-                    iconSize = 22.dp,
-                    tint = EighthTheme.TextSecondary,
-                    plain = true,
+                    contentDescription = "Opciones de la playlist",
                 )
                 GlassDropdownMenu(
                     expanded = menuOpen,

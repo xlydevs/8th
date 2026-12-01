@@ -1,5 +1,6 @@
 package com.xly.u_8th.ui.screens.fullplayer
 
+import com.xly.u_8th.ui.components.RowMoreButton
 import com.xly.u_8th.ui.components.SheetDivider
 import com.xly.u_8th.ui.components.TintedIconBadge
 import com.xly.u_8th.ui.components.GlassBottomSheet
@@ -25,7 +26,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
-import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Icon
@@ -347,13 +347,10 @@ private fun QueueRow(
             // el menú nunca inicia el arrastre de la fila.
             var menuOpen by remember { mutableStateOf(false) }
             Box {
-                GlassIconButton(
-                    icon = Icons.Rounded.MoreHoriz,
-                    contentDescription = "Opciones de la canción",
+                RowMoreButton(
+                    open = menuOpen,
                     onClick = { menuOpen = true },
-                    iconSize = 22.dp,
-                    tint = EighthTheme.TextSecondary,
-                    plain = true,
+                    contentDescription = "Opciones de la canción",
                 )
                 GlassDropdownMenu(
                     expanded = menuOpen,
