@@ -71,6 +71,15 @@
 
 Needs Android 7.0 or newer. When a new version is out, the app tells you on launch and can download and install it.
 
+### Or paste this to your AI agent
+
+```text
+Install 8th on my Android phone, from https://github.com/xlydevs/8th/releases/latest/download/8th.apk.
+- If the phone is connected over USB and adb works: download the APK and run `adb install -r 8th.apk`.
+- Otherwise: open that link on the phone, allow "install unknown apps" for the browser, install it and tell me to open it.
+It needs Android 7.0+. Do not install anything else or change other settings.
+```
+
 ## Usage
 
 - **Library**: covers from the tags, albums, artists and a grid whose order you can change and keep.
