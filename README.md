@@ -71,7 +71,7 @@
 
 ## Install
 
-1. Tap **Download APK** above, or grab `8th.apk` from the [latest release](https://github.com/xlydevs/8th/releases/latest). No account, no Play Store.
+1. Tap **Download APK** above, or [download `8th.apk`](https://github.com/xlydevs/8th/releases/latest/download/8th.apk) directly. No account, no Play Store.
 2. Android asks permission to install apps from your browser or file manager ("Install unknown apps"). Allow it for that app only, then open the downloaded file.
 3. Install and open 8th. Pick your music folder (or loose files) and allow notifications so playback keeps going in the background.
 
