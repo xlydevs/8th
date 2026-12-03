@@ -68,6 +68,23 @@
 **Mando desde el ordenador** (en desarrollo)
 - El teléfono sirve un reproductor web por WiFi, con emparejamiento por PIN. Desde el ordenador puedes ver la biblioteca, las letras y controlar la reproducción.
 
+## Instalar
+
+1. Pulsa **Download APK** (arriba) o baja `8th.apk` de la [última release](https://github.com/xlydevs/8th/releases/latest). Sin cuenta y sin Play Store.
+2. Android pide permiso para instalar apps desde el navegador o el gestor de archivos ("Instalar apps desconocidas"). Dáselo solo a esa app y abre el archivo descargado.
+3. Instala y abre 8th. Elige tu carpeta de música (o archivos sueltos) y permite las notificaciones para que la reproducción siga en segundo plano.
+
+Necesita Android 7.0 o superior y un teléfono arm64. Cuando hay una versión nueva, la app avisa al abrirse y puede descargarla e instalarla.
+
+## Uso
+
+- **Biblioteca**: carátulas de las etiquetas, álbumes, artistas y una cuadrícula cuyo orden puedes cambiar y se guarda.
+- **Búsqueda**: canciones, artistas y álbumes a la vez, sin importar tildes; también busca dentro de las letras ya descargadas.
+- **Reproductor**: fondo con notificación multimedia, cola editable, aleatorio, listas y letras sincronizadas que puedes desfasar hasta ±60 s o importar desde `.lrc`.
+- **Android Auto**: biblioteca, álbumes, todas las canciones, cola y aleatorio en la pantalla del coche.
+- **YouTube**: pega un enlace de canción o lista y se guarda en MP3 con etiquetas y portada, en segundo plano.
+- **Mando**: el teléfono sirve un reproductor web por WiFi con PIN (en desarrollo).
+
 ## Privacidad
 
 - Tu música no sale del dispositivo. No hay cuentas ni analítica propia.
