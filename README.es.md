@@ -76,6 +76,15 @@
 
 Necesita Android 7.0 o superior y un teléfono arm64. Cuando hay una versión nueva, la app avisa al abrirse y puede descargarla e instalarla.
 
+### O pega esto en tu agente de IA
+
+```text
+Instala 8th en mi teléfono Android, desde https://github.com/xlydevs/8th/releases/latest/download/8th.apk.
+- Si el teléfono está conectado por USB y adb funciona: baja el APK y ejecuta `adb install -r 8th.apk`.
+- Si no: abre ese enlace en el teléfono, permite "instalar apps desconocidas" para el navegador, instálalo y dime que lo abra.
+Necesita Android 7.0 o superior en un teléfono arm64. No instales nada más ni cambies otros ajustes.
+```
+
 ## Uso
 
 - **Biblioteca**: carátulas de las etiquetas, álbumes, artistas y una cuadrícula cuyo orden puedes cambiar y se guarda.
