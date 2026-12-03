@@ -18,6 +18,7 @@
 <p align="center"><sub>When you install it, Android will ask for permission to "install unknown apps" (from your browser or file manager). That is normal: the APK is signed by its author and distributed outside Google Play.</sub></p>
 
 <p align="center">
+  <a href="https://github.com/xlydevs/8th/actions/workflows/ci.yml"><img src="https://github.com/xlydevs/8th/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <img src="https://img.shields.io/badge/Android-API%2024%2B-green" alt="Android API 24+">
   <img src="https://img.shields.io/badge/Kotlin-100%25-7F52FF" alt="Kotlin">
   <img src="https://img.shields.io/badge/License-MIT-yellow" alt="MIT">
