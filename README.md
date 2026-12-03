@@ -63,6 +63,22 @@
 **Remote from a computer** (in development)
 - The phone serves a web player over WiFi, with PIN pairing. From a computer you can browse the library and lyrics and control playback.
 
+## Install
+
+1. Tap **Download APK** above, or grab `8th.apk` from the [latest release](https://github.com/xlydevs/8th/releases/latest). No account, no Play Store.
+2. Android asks permission to install apps from your browser or file manager ("Install unknown apps"). Allow it for that app only, then open the downloaded file.
+3. Install and open 8th. Pick your music folder (or loose files) and allow notifications so playback keeps going in the background.
+
+Needs Android 7.0 or newer. When a new version is out, the app tells you on launch and can download and install it.
+
+## Usage
+
+- **Library**: covers from the tags, albums, artists and a grid whose order you can change and keep.
+- **Search**: songs, artists and albums at once, with accents ignored; it also searches inside downloaded lyrics.
+- **Player**: background playback with the media notification, editable queue, shuffle, playlists and synced lyrics you can shift by up to ±60 s or import from `.lrc`.
+- **Android Auto**: library, albums, all songs, queue and shuffle on the car screen.
+- **Remote**: the phone serves a web player on your WiFi with PIN pairing (in development).
+
 ## Privacy
 
 - Your music does not leave the device. There are no accounts and no analytics of our own.
