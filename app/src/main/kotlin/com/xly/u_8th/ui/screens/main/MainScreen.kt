@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -61,6 +62,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.unit.Dp
 import androidx.compose.runtime.getValue
@@ -100,6 +102,7 @@ import com.xly.u_8th.ui.components.InfoDialog
 import com.xly.u_8th.ui.components.MiniPlayer
 import com.xly.u_8th.ui.components.NotificationState
 import com.xly.u_8th.ui.components.AddToPlaylistDialog
+import com.xly.u_8th.ui.components.AddSongsSheet
 import com.xly.u_8th.ui.components.DeletePlaylistDialog
 import com.xly.u_8th.ui.components.PlaylistDetailsSheet
 import com.xly.u_8th.ui.components.PlaylistNameDialog
@@ -213,6 +216,8 @@ fun MainScreen(nav: NavController) {
     var creatingPlaylist by remember { mutableStateOf(false) }
     var renamingPlaylist by remember { mutableStateOf<Playlist?>(null) }
     var deletingPlaylist by remember { mutableStateOf<Playlist?>(null) }
+    // Playlist a la que se añaden canciones desde su ficha (buscador encima).
+    var addingSongsTo by remember { mutableStateOf<String?>(null) }
     // Canciones de la biblioteca por ruta (con portadas) para resolver playlists.
     val songsByPath = remember(state.grouped, state.artVersion) {
         HashMap<String, Song>(state.songs.size * 2).apply {
@@ -251,6 +256,14 @@ fun MainScreen(nav: NavController) {
         }
     }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    // Portada de playlist: selector de fotos del sistema (sin permisos). El id
+    // sobrevive a que el sistema mate la actividad mientras se elige.
+    var coverPickFor by rememberSaveable { mutableStateOf<String?>(null) }
+    val coverPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        val id = coverPickFor
+        coverPickFor = null
+        if (uri != null && id != null) vm.setPlaylistCover(id, uri)
+    }
 
     fun requestFolderPick() {
         if (libraryRepository.hasAudioPermission()) {
@@ -452,6 +465,7 @@ fun MainScreen(nav: NavController) {
                                 PlaylistsTab(
                                     playlists = state.playlists,
                                     songsByPath = songsByPath,
+                                    covers = state.playlistCovers,
                                     onCreate = { creatingPlaylist = true },
                                     onOpen = { playlistSheetId = it.id },
                                     bottomContentPadding = contentBottomPadding,
@@ -571,6 +585,7 @@ fun MainScreen(nav: NavController) {
                 PlaylistDetailsSheet(
                     playlist = playlist,
                     songs = songs,
+                    customCover = state.playlistCovers[playlist.id],
                     currentSongPath = currentSongUri,
                     onPlay = { idx ->
                         scope.launch {
@@ -587,9 +602,33 @@ fun MainScreen(nav: NavController) {
                     onAddToNext = { vm.addToQueueNext(it) },
                     onAddToEnd = { vm.addToQueueEnd(it) },
                     onRemove = { vm.removeFromPlaylist(playlist.id, it.path) },
+                    onAddSongs = { addingSongsTo = playlist.id },
+                    onChangeCover = {
+                        coverPickFor = playlist.id
+                        coverPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    },
+                    onRemoveCover = { vm.removePlaylistCover(playlist.id) },
                     onRename = { renamingPlaylist = playlist },
                     onDelete = { deletingPlaylist = playlist },
                     onDismiss = { playlistSheetId = null },
+                )
+            }
+        }
+        addingSongsTo?.let { id ->
+            val playlist = state.playlists.firstOrNull { it.id == id }
+            if (playlist == null) {
+                LaunchedEffect(id) { addingSongsTo = null }
+            } else {
+                // Biblioteca en el orden de la pestaña Álbumes.
+                val library = remember(state.sortedAlbumKeys, songsByPath) {
+                    state.sortedAlbumKeys.flatMap { state.grouped[it].orEmpty() }
+                }
+                AddSongsSheet(
+                    playlistName = playlist.name,
+                    library = library,
+                    alreadyIn = remember(playlist.songPaths) { playlist.songPaths.toHashSet() },
+                    onAdd = { vm.addToPlaylist(playlist.id, it) },
+                    onDismiss = { addingSongsTo = null },
                 )
             }
         }
