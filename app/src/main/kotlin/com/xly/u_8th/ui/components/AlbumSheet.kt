@@ -1,29 +1,15 @@
 package com.xly.u_8th.ui.components
 
-import android.graphics.BitmapFactory
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.rounded.Equalizer
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.ui.text.style.TextAlign
-import com.xly.u_8th.ui.theme.pickCoverColor
 import com.xly.u_8th.util.fmtMs
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.Image
@@ -50,11 +36,11 @@ import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -102,35 +88,8 @@ fun AlbumDetailsSheet(
     // reproducción; animado porque el color de la portada llega tras decodificar.
     val accent by animateColorAsState(EighthTheme.accent(coverColor), tween(300), label = "albumAccent")
     val listState = rememberLazyListState()
-    // Progreso del scroll por la cabecera, para que las transiciones sigan
-    // al dedo (también al volver) en vez de saltar en un umbral:
-    // headerProgress 0..1 = cuánto de la cabecera ha salido por arriba;
-    // barReveal 0..1 = la barra compacta, en los últimos 56 dp de cabecera
-    // (cuando el título del álbum llega arriba).
-    val density = LocalDensity.current
-    val revealSpanPx = with(density) { 56.dp.toPx() }
-    val headerProgress by remember {
-        derivedStateOf {
-            val header = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == "header" }
-            when {
-                listState.firstVisibleItemIndex > 0 || header == null -> 1f
-                header.size <= 0 -> 0f
-                else -> (listState.firstVisibleItemScrollOffset.toFloat() / header.size).coerceIn(0f, 1f)
-            }
-        }
-    }
-    val barReveal by remember {
-        derivedStateOf {
-            val header = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == "header" }
-            when {
-                listState.firstVisibleItemIndex > 0 || header == null -> 1f
-                else -> {
-                    val start = header.size - revealSpanPx * 2
-                    ((listState.firstVisibleItemScrollOffset - start) / revealSpanPx).coerceIn(0f, 1f)
-                }
-            }
-        }
-    }
+    // Cabecera que sigue al dedo: portada que se encoge y barra compacta.
+    val collapse = rememberSheetCollapseState(listState)
     // Pista "propia": quita el número de disco que MediaStore codifica
     // como disco * 1000 + pista. Sin número, la posición en el álbum.
     val trackNumbers = remember(albumSongs) {
@@ -152,11 +111,11 @@ fun AlbumDetailsSheet(
                 state = listState,
                 modifier = Modifier
                     .fillMaxSize()
-                    .fadeUnderBar { barReveal },
+                    .fadeUnderBar { collapse.barReveal },
             ) {
-                item(key = "header") {
+                item(key = SHEET_HEADER_KEY) {
                     AlbumHeader(
-                        progress = { headerProgress },
+                        progress = { collapse.headerProgress },
                         albumName = albumName,
                         albumSongs = albumSongs,
                         coverArt = coverArt,
@@ -227,10 +186,11 @@ fun AlbumDetailsSheet(
                     Spacer(Modifier.navigationBarsPadding().height(16.dp))
                 }
             }
-            CollapsedAlbumBar(
-                reveal = barReveal,
-                albumName = albumName,
+            CollapsedSheetBar(
+                reveal = collapse.barReveal,
+                title = albumName,
                 coverArt = coverArt,
+                fallbackIcon = Icons.Rounded.Album,
             )
         }
     }
@@ -252,32 +212,13 @@ private fun AlbumHeader(
         val coverSize = (maxWidth * 0.62f).coerceAtMost(260.dp)
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
             Spacer(Modifier.height(4.dp))
-            val cover = rememberArtBitmap(coverArt, coverSize)
-            val shape = RoundedCornerShape(EighthTheme.RadiusL)
-            Box(
-                Modifier
-                    .size(coverSize)
-                    // La portada se encoge y se desvanece al subir, anclada
-                    // abajo para que no se separe del título.
-                    .graphicsLayer {
-                        val p = progress()
-                        val scale = 1f - 0.22f * p
-                        scaleX = scale
-                        scaleY = scale
-                        alpha = (1f - p * 1.4f).coerceIn(0f, 1f)
-                        transformOrigin = TransformOrigin(0.5f, 1f)
-                    }
-                    .shadow(28.dp, shape, spotColor = coverColor, ambientColor = coverColor.copy(alpha = 0.4f))
-                    .clip(shape)
-                    .background(EighthTheme.GlassSurfaceLight),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (cover != null) {
-                    Image(cover, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                } else {
-                    Icon(Icons.Rounded.Album, null, tint = EighthTheme.TextTertiary, modifier = Modifier.size(64.dp))
-                }
-            }
+            SheetHeroCover(
+                progress = progress,
+                art = coverArt,
+                color = coverColor,
+                size = coverSize,
+                fallbackIcon = Icons.Rounded.Album,
+            )
             Spacer(Modifier.height(20.dp))
             Text(
                 albumName,
@@ -322,19 +263,13 @@ private fun AlbumHeader(
             Text(
                 buildString {
                     append(if (count == 1) "1 canción" else "$count canciones")
-                    if (totalMs > 0) append(" · ").append(formatAlbumLength(totalMs))
+                    if (totalMs > 0) append(" · ").append(formatListLength(totalMs))
                 },
                 fontSize = 12.sp,
                 color = EighthTheme.TextTertiary,
             )
         }
     }
-}
-
-/** "48 min" o "1 h 12 min". */
-private fun formatAlbumLength(ms: Long): String {
-    val min = (ms / 60_000).coerceAtLeast(1)
-    return if (min < 60) "$min min" else "${min / 60} h ${min % 60} min"
 }
 
 /** Fila plana de pista: número (o ecualizador si suena), título, duración y menú. */
@@ -404,101 +339,6 @@ private fun TrackRow(
             onAddToPlaylist = onAddToPlaylist,
         )
     }
-}
-
-/** Alto de la barra compacta: 8 + 32 (portada) + 8. */
-private val COLLAPSED_BAR_HEIGHT = 48.dp
-
-/**
- * Oculta la lista bajo la barra compacta (con un borde suave de 20 dp).
- * [reveal] 0..1 la aparece con la barra; con 0 no recorta nada.
- */
-private fun Modifier.fadeUnderBar(revealOf: () -> Float): Modifier = this
-    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-    .drawWithContent {
-        drawContent()
-        val reveal = revealOf()
-        if (reveal <= 0f || size.height <= 0f) return@drawWithContent
-        val solid = COLLAPSED_BAR_HEIGHT.toPx() / size.height
-        val edge = (COLLAPSED_BAR_HEIGHT + 20.dp).toPx() / size.height
-        val hidden = Color.Black.copy(alpha = 1f - reveal)
-        drawRect(
-            Brush.verticalGradient(
-                0f to hidden,
-                solid to hidden,
-                edge.coerceAtMost(1f) to Color.Black,
-                1f to Color.Black,
-            ),
-            blendMode = BlendMode.DstIn,
-        )
-    }
-
-/** Barra fija con portada mini y nombre del álbum, visible al bajar por la lista. */
-@Composable
-private fun CollapsedAlbumBar(reveal: Float, albumName: String, coverArt: ByteArray?) {
-    if (reveal <= 0f) return
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .height(COLLAPSED_BAR_HEIGHT)
-            // Entra subiendo 10 dp mientras aparece.
-            .graphicsLayer {
-                alpha = reveal
-                translationY = (1f - reveal) * 10.dp.toPx()
-            },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val mini = rememberArtBitmap(coverArt, 32.dp)
-        Box(
-            Modifier
-                .size(32.dp)
-                .clip(RoundedCornerShape(EighthTheme.RadiusS))
-                .background(EighthTheme.GlassSurfaceLight),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (mini != null) {
-                Image(mini, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            } else {
-                Icon(Icons.Rounded.Album, null, tint = EighthTheme.TextTertiary, modifier = Modifier.size(16.dp))
-            }
-        }
-        Spacer(Modifier.width(10.dp))
-        Text(
-            albumName,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = EighthTheme.TextPrimary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-/**
- * Color de la portada (ver [pickCoverColor]), calculado fuera del hilo
- * principal sobre una miniatura.
- */
-@Composable
-private fun rememberCoverColor(art: ByteArray?): Color? {
-    val color by produceState<Color?>(initialValue = null, art) {
-        if (art == null || art.isEmpty()) return@produceState
-        value = withContext(Dispatchers.Default) {
-            runCatching {
-                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                BitmapFactory.decodeByteArray(art, 0, art.size, bounds)
-                var sample = 1
-                while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 128) sample *= 2
-                val bmp = BitmapFactory.decodeByteArray(
-                    art, 0, art.size,
-                    BitmapFactory.Options().apply { inSampleSize = sample },
-                ) ?: return@runCatching null
-                val picked = pickCoverColor(bmp)
-                bmp.recycle()
-                Color(picked).copy(alpha = 1f)
-            }.getOrNull()
-        }
-    }
-    return color
 }
 
 /**
