@@ -112,7 +112,8 @@ fun GlassBottomSheet(
             Column(
                 Modifier
                     .padding(start = 8.dp, end = 8.dp, bottom = 8.dp)
-                    .fillMaxHeight(heightFraction)
+                    // heightFraction <= 0: tan alta como su contenido (hojas de acciones).
+                    .then(if (heightFraction > 0f) Modifier.fillMaxHeight(heightFraction) else Modifier)
                     .glassPopup(RoundedCornerShape(EighthTheme.RadiusXL + 6.dp))
                     .nestedScroll(flingGuard)
                     .padding(start = 14.dp, end = 14.dp, bottom = 10.dp),
