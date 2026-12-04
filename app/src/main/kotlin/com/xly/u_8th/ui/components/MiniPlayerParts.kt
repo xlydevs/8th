@@ -28,7 +28,8 @@ import com.xly.u_8th.util.AppStrings
 
 @Composable
 internal fun MiniArt(song: Song) {
-    val art: ImageBitmap? = rememberArtBitmap(song.albumArt, targetSize = 46.dp)
+    // Con el catálogo: la canción restaurada al arrancar llega sin portada.
+    val art: ImageBitmap? = rememberArtBitmap(song.rememberWithCatalogArt().albumArt, targetSize = 46.dp)
     if (art != null) {
         Image(
             bitmap = art,

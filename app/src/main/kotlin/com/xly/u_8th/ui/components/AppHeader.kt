@@ -1,30 +1,17 @@
 package com.xly.u_8th.ui.components
 
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.Stable
-import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -69,7 +56,8 @@ import com.xly.u_8th.ui.theme.EighthTheme
 import com.xly.u_8th.ui.theme.animatedAura
 
 /**
- * Top app bar: logo + title + action buttons + overflow menu.
+ * Cabecera: logo y nombre a la izquierda; a la derecha, botones redondos
+ * de cristal (buscar, aleatorio, descargar, ajustes).
  */
 @Composable
 fun AppHeader(
@@ -108,7 +96,7 @@ fun AppHeader(
             Box(
                 Modifier
                     .size(38.dp)
-                    .background(aura, RoundedCornerShape(12.dp)),
+                    .background(aura, RoundedCornerShape(EighthTheme.RadiusM)),
                 contentAlignment = Alignment.Center,
             ) {
                 Image(
@@ -117,15 +105,15 @@ fun AppHeader(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .size(38.dp)
-                        .clip(RoundedCornerShape(12.dp)),
+                        .clip(RoundedCornerShape(EighthTheme.RadiusM)),
                 )
             }
             Spacer(Modifier.width(12.dp))
             Text(
                 "8th",
-                fontSize = 24.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = (-0.8).sp,
+                fontSize = 26.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-1).sp,
                 color = EighthTheme.TextPrimary,
             )
             Spacer(Modifier.weight(1f))
@@ -148,24 +136,21 @@ fun AppHeader(
                 }
                 Spacer(Modifier.width(8.dp))
             }
-            HeaderToolbar {
-                ToolbarButton(
-                    index = 0,
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                HeaderButton(
                     icon = Icons.Rounded.Search,
                     contentDescription = "Buscar",
                     active = isSearching,
                     enabled = hasSongs,
                     onClick = onSearchToggle,
                 )
-                ToolbarButton(
-                    index = 1,
+                HeaderButton(
                     icon = Icons.Rounded.Shuffle,
                     contentDescription = "Aleatorio todo",
                     enabled = hasSongs,
                     onClick = onShuffle,
                 )
-                ToolbarButton(
-                    index = 2,
+                HeaderButton(
                     icon = Icons.Rounded.Download,
                     contentDescription = "Descargar de YouTube",
                     active = downloading,
@@ -218,140 +203,59 @@ private fun DownloadRing(progress: Float?) {
 }
 
 private val HeaderButtonSize = 40.dp
-private val HeaderIconSize = 21.dp
+private val HeaderIconSize = 20.dp
 
 /**
- * Qué botón de la cápsula manda: el que se está pulsando, el recién pulsado
- * (un instante, para que el gesto se vea aunque el toque sea corto) o el
- * que está activo (búsqueda abierta, menú desplegado). Ese crece y los
- * demás encogen.
- */
-@Stable
-private class ToolbarFocus {
-    var pressed by mutableStateOf<Int?>(null)
-    var pulse by mutableStateOf<Int?>(null)
-    val active = mutableStateMapOf<Int, Boolean>()
-    val focused: Int? get() = pressed ?: pulse ?: active.entries.firstOrNull { it.value }?.key
-}
-
-private val LocalToolbarFocus = compositionLocalOf { ToolbarFocus() }
-
-/**
- * Cápsula de cristal que agrupa las acciones de la cabecera: el mismo
- * cristal que el resto de controles, sin sombra.
+ * Botón redondo de cristal de la cabecera, el mismo que los de las fichas
+ * (álbum, playlist). Activo (búsqueda abierta, menú abierto) = teñido del
+ * acento.
  */
 @Composable
-private fun HeaderToolbar(content: @Composable RowScope.() -> Unit) {
-    val focus = remember { ToolbarFocus() }
-    CompositionLocalProvider(LocalToolbarFocus provides focus) {
-        Row(
-            Modifier
-                .height(HeaderButtonSize + 4.dp)
-                .glass()
-                .padding(horizontal = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            content = content,
-        )
-    }
-}
-
-/**
- * Botón de la cápsula: sin caja propia, solo un halo. Con muelle, el
- * enfocado se ensancha y agranda el icono mientras los otros encogen.
- */
-@Composable
-private fun ToolbarButton(
-    index: Int,
-    icon: ImageVector?,
+private fun HeaderButton(
+    icon: ImageVector,
     contentDescription: String?,
     onClick: () -> Unit,
     active: Boolean = false,
     enabled: Boolean = true,
     content: (@Composable () -> Unit)? = null,
 ) {
-    val aura = animatedAura()
-    val focus = LocalToolbarFocus.current
-    val scope = rememberCoroutineScope()
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    LaunchedEffect(pressed) {
-        if (pressed) focus.pressed = index else if (focus.pressed == index) focus.pressed = null
-    }
-    LaunchedEffect(active) { focus.active[index] = active }
-
-    val focused = focus.focused
-    val springSpec = spring<Float>(dampingRatio = 0.6f, stiffness = 520f)
-    val width by animateDpAsState(
-        when (focused) {
-            null -> HeaderButtonSize
-            index -> HeaderButtonSize + 14.dp
-            else -> HeaderButtonSize - 6.dp
-        },
-        spring(dampingRatio = 0.6f, stiffness = 520f), label = "toolbarWidth",
-    )
-    val iconScale by animateFloatAsState(
-        when (focused) {
-            null -> 1f
-            index -> 1.15f
-            else -> 0.82f
-        },
-        springSpec, label = "toolbarIcon",
-    )
-    val halo by animateColorAsState(
-        when {
-            pressed -> EighthTheme.GlassPressed
-            active -> EighthTheme.SelectedFill
-            focused == index -> Color.White.copy(alpha = 0.08f)
-            else -> Color.Transparent
-        },
-        tween(160), label = "toolbarHalo",
-    )
+    val accent = EighthTheme.accent(animatedAura())
     val tint by animateColorAsState(
         when {
             !enabled -> EighthTheme.TextTertiary
-            active -> EighthTheme.accent(aura)
-            else -> EighthTheme.TextPrimary.copy(alpha = 0.9f)
+            active -> accent
+            else -> EighthTheme.TextPrimary
         },
-        tween(220), label = "toolbarTint",
+        tween(220), label = "headerTint",
     )
     Box(
         Modifier
-            .width(width)
-            .height(HeaderButtonSize)
-            .clip(CircleShape)
-            .background(halo)
-            .clickable(
-                interactionSource = interaction,
-                indication = null,
-                enabled = enabled,
-                role = Role.Button,
-            ) {
-                focus.pulse = index
-                scope.launch {
-                    delay(TOOLBAR_PULSE_MS)
-                    if (focus.pulse == index) focus.pulse = null
-                }
-                onClick()
-            },
+            .size(HeaderButtonSize)
+            .pressClickable(enabled = enabled, pressedScale = 0.86f, onClick = onClick)
+            .graphicsLayer { alpha = if (enabled) 1f else 0.6f }
+            .glass(accent = if (active) accent else null),
         contentAlignment = Alignment.Center,
     ) {
-        Box(
-            Modifier.graphicsLayer {
-                scaleX = iconScale
-                scaleY = iconScale
-            },
-        ) {
-            if (content != null) {
-                content()
-            } else if (icon != null) {
-                Icon(icon, contentDescription = contentDescription, tint = tint, modifier = Modifier.size(HeaderIconSize))
-            }
+        if (content != null) {
+            content()
+        } else {
+            Icon(icon, contentDescription = contentDescription, tint = tint, modifier = Modifier.size(HeaderIconSize))
         }
     }
 }
 
-private const val TOOLBAR_PULSE_MS = 420L
+/** Opciones del grid: etiqueta -> columnas (null = "Pantalla"/auto). */
+private val GRID_COLUMN_OPTIONS: List<Pair<String, Int?>> = listOf(
+    "Auto" to null,
+    "5" to 5,
+    "6" to 6,
+    "7" to 7,
+)
 
+/**
+ * "···" de la cabecera: abre la hoja de ajustes. Lo que antes eran
+ * submenús (columnas, crossfade) se ajusta ahí mismo, sin otro diálogo.
+ */
 @Composable
 private fun OverflowMenuButton(
     hasSongs: Boolean,
@@ -368,119 +272,175 @@ private fun OverflowMenuButton(
     onSetGridColumns: (Int?) -> Unit,
     onRemoteAccess: () -> Unit,
 ) {
-    val aura = animatedAura()
+    val accent = EighthTheme.accent(animatedAura())
     var open by remember { mutableStateOf(false) }
-    var showColumnsDialog by remember { mutableStateOf(false) }
-    var showCrossfadeDialog by remember { mutableStateOf(false) }
-    Box {
-        ToolbarButton(
-            index = 3,
-            icon = Icons.Rounded.MoreHoriz,
-            contentDescription = "Menú",
-            active = open,
-            onClick = { open = true },
-            content = if (isSyncing) {
-                {
-                    CircularProgressIndicator(
-                        progress = { if (syncTotal > 0) (syncDone.toFloat() / syncTotal).coerceIn(0f, 1f) else 0f },
-                        strokeWidth = 2.dp,
-                        color = aura,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-            } else {
-                null
+    val syncFraction = if (syncTotal > 0) (syncDone.toFloat() / syncTotal).coerceIn(0f, 1f) else 0f
+    HeaderButton(
+        icon = Icons.Rounded.MoreHoriz,
+        contentDescription = "Menú",
+        active = open,
+        onClick = { open = true },
+        content = if (isSyncing) {
+            {
+                CircularProgressIndicator(
+                    progress = { syncFraction },
+                    strokeWidth = 2.dp,
+                    color = accent,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        } else {
+            null
+        },
+    )
+    if (!open) return
+    fun run(action: () -> Unit) {
+        open = false
+        action()
+    }
+    ActionSheet(onDismiss = { open = false }) {
+        ActionSheetHeader(
+            title = "8th",
+            subtitle = "Ajustes y herramientas",
+            art = {
+                Image(
+                    painter = painterResource(R.drawable.logo_disc),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(EighthTheme.RadiusM))
+                        .background(animatedAura()),
+                )
             },
         )
-        GlassDropdownMenu(
-            expanded = open,
-            onDismissRequest = { open = false },
-        ) {
-            GlassMenuItem(
-                label = "Carpeta de música",
-                icon = Icons.Rounded.FolderOpen,
-                onClick = {
-                    open = false
-                    onPickFolder()
-                },
+        ActionGroup {
+            ActionRow(
+                Icons.Rounded.FolderOpen,
+                "Carpeta de música",
+                { run(onPickFolder) },
+                subtitle = "Elige dónde está tu música",
             )
-            GlassMenuItem(
-                label = "Sincronizar letras",
-                icon = Icons.Rounded.Lyrics,
-                enabled = hasSongs,
-                onClick = {
-                    open = false
-                    onSyncLyrics()
+            ActionDivider()
+            ActionRow(
+                Icons.Rounded.Lyrics,
+                "Sincronizar letras",
+                { run(onSyncLyrics) },
+                enabled = hasSongs && !isSyncing,
+                subtitle = if (isSyncing) "Sincronizando… $syncDone de $syncTotal" else "Busca las letras que faltan",
+                trailing = if (isSyncing) {
+                    {
+                        CircularProgressIndicator(
+                            progress = { syncFraction },
+                            strokeWidth = 2.dp,
+                            color = accent,
+                            trackColor = Color.White.copy(alpha = 0.1f),
+                            gapSize = 0.dp,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                } else {
+                    null
                 },
             )
             if (hasSongs && currentTab == ViewTab.ALBUMS) {
-                GlassMenuItem(
-                    label = if (isReorderingAlbums) "Guardar orden" else "Ordenar álbumes",
-                    icon = if (isReorderingAlbums) Icons.Rounded.Check else Icons.Rounded.SwapVert,
-                    onClick = {
-                        open = false
-                        onToggleReorder()
-                    },
+                ActionDivider()
+                ActionRow(
+                    if (isReorderingAlbums) Icons.Rounded.Check else Icons.Rounded.SwapVert,
+                    if (isReorderingAlbums) "Guardar orden" else "Ordenar álbumes",
+                    { run(onToggleReorder) },
+                    subtitle = if (isReorderingAlbums) null else "Arrastra las portadas para colocarlas",
                 )
             }
+        }
+        ActionGroup {
             if (hasSongs) {
-                // Un solo punto: abre el mini-menú centrado para elegir.
-                GlassMenuItem(
-                    label = "Columnas de la cuadrícula",
-                    icon = Icons.Rounded.GridView,
-                    onClick = {
-                        open = false
-                        showColumnsDialog = true
+                ActionRow(
+                    Icons.Rounded.GridView,
+                    "Columnas de álbumes",
+                    onClick = null,
+                    below = {
+                        SegmentedChoice(
+                            options = GRID_COLUMN_OPTIONS.map { it.first },
+                            selected = GRID_COLUMN_OPTIONS.indexOfFirst { it.second == gridColumns }.coerceAtLeast(0),
+                            onSelect = { onSetGridColumns(GRID_COLUMN_OPTIONS[it].second) },
+                        )
                     },
                 )
+                ActionDivider()
             }
-            GlassMenuItem(
-                label = "Crossfade",
-                icon = Icons.Rounded.GraphicEq,
-                onClick = {
-                    open = false
-                    showCrossfadeDialog = true
-                },
-            )
-            GlassMenuItem(
-                label = "Usar desde el ordenador",
-                icon = Icons.Rounded.Computer,
-                onClick = {
-                    open = false
-                    onRemoteAccess()
-                },
-            )
-            GlassMenuItem(
-                label = "Información",
-                icon = Icons.Rounded.Info,
-                onClick = {
-                    open = false
-                    onShowInfo()
-                },
-            )
+            CrossfadeRow(accent)
         }
-        if (showColumnsDialog) {
-            GridColumnsDialog(
-                current = gridColumns,
-                onSelect = onSetGridColumns,
-                onDismiss = { showColumnsDialog = false },
+        ActionGroup {
+            ActionRow(
+                Icons.Rounded.Computer,
+                "Usar desde el ordenador",
+                { run(onRemoteAccess) },
+                subtitle = "Controla 8th desde el navegador",
             )
+            ActionDivider()
+            ActionRow(Icons.Rounded.Info, "Información", { run(onShowInfo) })
         }
-        if (showCrossfadeDialog) {
-            val app = com.xly.u_8th.EighthApplication.get(androidx.compose.ui.platform.LocalContext.current)
-            val ms by com.xly.u_8th.playback.PlaybackOutput.crossfadeMs.collectAsState()
-            val scope = rememberCoroutineScope()
-            CrossfadeDialog(
-                seconds = (ms / 1000).toInt(),
-                max = com.xly.u_8th.data.Prefs.MAX_CROSSFADE_SEC,
-                onChange = { sec ->
+    }
+}
+
+/** Crossfade con su valor a la derecha y el deslizador debajo; se aplica al momento. */
+@Composable
+private fun CrossfadeRow(accent: Color) {
+    val app = com.xly.u_8th.EighthApplication.get(androidx.compose.ui.platform.LocalContext.current)
+    val ms by com.xly.u_8th.playback.PlaybackOutput.crossfadeMs.collectAsState()
+    val scope = rememberCoroutineScope()
+    val max = com.xly.u_8th.data.Prefs.MAX_CROSSFADE_SEC
+    val seconds = (ms / 1000).toInt()
+    ActionRow(
+        Icons.Rounded.GraphicEq,
+        "Crossfade",
+        onClick = null,
+        subtitle = "Fundido entre canciones",
+        trailing = {
+            Text(
+                if (seconds == 0) "No" else "$seconds s",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (seconds == 0) EighthTheme.TextSecondary else accent,
+            )
+        },
+        below = {
+            AquaSlider(
+                progress = seconds / max.toFloat(),
+                onSeek = { v ->
+                    val sec = Math.round(v * max).coerceIn(0, max)
                     if (sec * 1000L != ms) {
                         com.xly.u_8th.playback.PlaybackOutput.setCrossfadeMs(sec * 1000L)
                         scope.launch { app.prefs.setCrossfadeSec(sec) }
                     }
                 },
-                onDismiss = { showCrossfadeDialog = false },
+                touchHeight = 32.dp,
+                modifier = Modifier.fillMaxWidth(),
             )
+        },
+    )
+}
+
+/** Selector en cápsulas (una activa, en sólido), para opciones cortas. */
+@Composable
+private fun SegmentedChoice(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.forEachIndexed { i, label ->
+            val on = i == selected
+            val bg by animateColorAsState(if (on) EighthTheme.Solid else Color.White.copy(alpha = 0.07f), tween(180), label = "segBg")
+            val fg by animateColorAsState(if (on) EighthTheme.OnSolid else EighthTheme.TextPrimary, tween(180), label = "segFg")
+            Box(
+                Modifier
+                    .weight(1f)
+                    .height(36.dp)
+                    .clip(CircleShape)
+                    .background(bg)
+                    .pressClickable(pressedScale = 0.92f) { onSelect(i) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = fg)
+            }
         }
     }
 }

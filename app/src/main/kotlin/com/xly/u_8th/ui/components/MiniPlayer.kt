@@ -1,5 +1,11 @@
 package com.xly.u_8th.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.drawBehind
+import com.xly.u_8th.ui.theme.animatedAura
+
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -76,9 +82,12 @@ fun MiniPlayer(
     var lastProgressInteractionMs by remember { mutableLongStateOf(0L) }
     var expanding by remember { mutableStateOf(false) }
 
-    // Isla flotante: misma receta de cristal que la cápsula de la cabecera,
-    // sobre un fondo casi opaco para que el grid no se lea a través.
+    // Isla flotante: fondo opaco teñido con el color de la portada que
+    // suena (como las fichas de álbum y cola) y el filo de cristal común.
     val cardShape = RoundedCornerShape(EighthTheme.RadiusXL)
+    val aura = animatedAura()
+    val coverColor = rememberCoverColor(song.rememberWithCatalogArt().albumArt) ?: aura
+    val tint by animateColorAsState(coverColor, tween(500), label = "miniTint")
 
     Box(modifier.padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 8.dp)) {
         Box(
@@ -90,6 +99,7 @@ fun MiniPlayer(
                 }
                 .shadow(18.dp, cardShape, spotColor = Color.Black.copy(alpha = 0.5f), ambientColor = Color.Transparent)
                 .background(EighthTheme.PopupSurface, cardShape)
+                .drawBehind { drawRect(tint.copy(alpha = 0.24f)) }
                 .glass(cardShape)
                 .semantics(mergeDescendants = true) {
                     onClick(label = "Abrir reproductor") {
@@ -162,14 +172,18 @@ fun MiniPlayer(
                         }
                     }
                     MiniIconButton(Icons.Rounded.SkipPrevious, "Anterior", onPrevious)
-                    // Sin caja: los tres controles son iconos del mismo peso.
+                    // Reproducir/pausa en sólido, como el botón principal de
+                    // las fichas; anterior y siguiente quedan como iconos.
                     Box(
                         Modifier
-                            .size(44.dp)
-                            .pressClickable(pressedScale = 0.8f, onClick = onTogglePlay),
+                            .padding(horizontal = 2.dp)
+                            .size(42.dp)
+                            .pressClickable(pressedScale = 0.86f, onClick = onTogglePlay)
+                            .clip(CircleShape)
+                            .background(EighthTheme.Solid),
                         contentAlignment = Alignment.Center,
                     ) {
-                        AnimatedPlayPauseIcon(playing, tint = EighthTheme.TextPrimary, size = 30.dp)
+                        AnimatedPlayPauseIcon(playing, tint = EighthTheme.OnSolid, size = 24.dp)
                     }
                     MiniIconButton(Icons.Rounded.SkipNext, "Siguiente", onNext)
                     Spacer(Modifier.width(2.dp))
