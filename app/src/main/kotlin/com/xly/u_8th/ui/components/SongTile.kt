@@ -44,7 +44,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xly.u_8th.domain.Song
 import com.xly.u_8th.ui.theme.EighthTheme
-import com.xly.u_8th.ui.theme.animatedAura
 import com.xly.u_8th.ui.theme.auraIf
 import com.xly.u_8th.util.AppStrings
 import com.xly.u_8th.util.fmtMs
@@ -194,6 +193,7 @@ fun SongTile(
             }
             Spacer(Modifier.width(8.dp))
             SongMenuButton(
+                song = song,
                 onAddToNext = onAddToNext,
                 onAddToEnd = onAddToEnd,
                 onAddToPlaylist = onAddToPlaylist,
@@ -203,60 +203,89 @@ fun SongTile(
     }
 }
 
-/** Botón "⋯" con el menú de una canción (cola, playlist). */
+/**
+ * Botón "⋯" de una canción: abre su hoja de acciones (cola, playlist,
+ * quitar). Cada acción es opcional; null la oculta.
+ */
 @Composable
 fun SongMenuButton(
-    onAddToNext: () -> Unit,
-    onAddToEnd: () -> Unit,
+    song: Song,
+    onAddToNext: (() -> Unit)? = null,
+    onAddToEnd: (() -> Unit)? = null,
     onAddToPlaylist: (() -> Unit)? = null,
     onRemoveFromPlaylist: (() -> Unit)? = null,
+    onRemoveFromQueue: (() -> Unit)? = null,
 ) {
-    var menuOpen by remember { mutableStateOf(false) }
-    Box {
-        RowMoreButton(
-            open = menuOpen,
-            onClick = { menuOpen = true },
-            contentDescription = "Opciones de la canción",
+    var open by remember { mutableStateOf(false) }
+    RowMoreButton(
+        open = open,
+        onClick = { open = true },
+        contentDescription = "Opciones de la canción",
+    )
+    if (open) {
+        SongActionSheet(
+            song = song,
+            onDismiss = { open = false },
+            onAddToNext = onAddToNext,
+            onAddToEnd = onAddToEnd,
+            onAddToPlaylist = onAddToPlaylist,
+            onRemoveFromPlaylist = onRemoveFromPlaylist,
+            onRemoveFromQueue = onRemoveFromQueue,
         )
-        GlassDropdownMenu(
-            expanded = menuOpen,
-            onDismissRequest = { menuOpen = false },
-        ) {
-            GlassMenuItem(
-                label = "Reproducir a continuación",
-                icon = Icons.AutoMirrored.Rounded.PlaylistPlay,
-                onClick = {
-                    menuOpen = false
-                    onAddToNext()
-                },
-            )
-            GlassMenuItem(
-                label = "Añadir al final de la cola",
-                icon = Icons.Rounded.Queue,
-                onClick = {
-                    menuOpen = false
-                    onAddToEnd()
-                },
-            )
-            if (onAddToPlaylist != null) {
-                GlassMenuItem(
-                    label = "Añadir a playlist",
-                    icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
-                    onClick = {
-                        menuOpen = false
-                        onAddToPlaylist()
-                    },
-                )
+    }
+}
+
+@Composable
+fun SongActionSheet(
+    song: Song,
+    onDismiss: () -> Unit,
+    onAddToNext: (() -> Unit)? = null,
+    onAddToEnd: (() -> Unit)? = null,
+    onAddToPlaylist: (() -> Unit)? = null,
+    onRemoveFromPlaylist: (() -> Unit)? = null,
+    onRemoveFromQueue: (() -> Unit)? = null,
+) {
+    // Cierra y luego actúa: la acción puede abrir otra hoja (playlists).
+    fun run(action: () -> Unit) {
+        onDismiss()
+        action()
+    }
+    ActionSheet(onDismiss) {
+        SongActionHeader(song)
+        if (onAddToNext != null || onAddToEnd != null) {
+            ActionGroup {
+                if (onAddToNext != null) {
+                    ActionRow(Icons.AutoMirrored.Rounded.PlaylistPlay, "Reproducir a continuación", { run(onAddToNext) })
+                }
+                if (onAddToNext != null && onAddToEnd != null) ActionDivider()
+                if (onAddToEnd != null) {
+                    ActionRow(Icons.Rounded.Queue, "Añadir al final de la cola", { run(onAddToEnd) })
+                }
             }
-            if (onRemoveFromPlaylist != null) {
-                GlassMenuItem(
-                    label = "Quitar de la playlist",
-                    icon = Icons.Rounded.RemoveCircleOutline,
-                    onClick = {
-                        menuOpen = false
-                        onRemoveFromPlaylist()
-                    },
-                )
+        }
+        if (onAddToPlaylist != null) {
+            ActionGroup {
+                ActionRow(Icons.AutoMirrored.Rounded.PlaylistAdd, "Añadir a playlist", { run(onAddToPlaylist) })
+            }
+        }
+        if (onRemoveFromPlaylist != null || onRemoveFromQueue != null) {
+            ActionGroup {
+                if (onRemoveFromPlaylist != null) {
+                    ActionRow(
+                        Icons.Rounded.RemoveCircleOutline,
+                        "Quitar de la playlist",
+                        { run(onRemoveFromPlaylist) },
+                        destructive = true,
+                    )
+                }
+                if (onRemoveFromQueue != null) {
+                    ActionRow(
+                        Icons.Rounded.RemoveCircleOutline,
+                        "Quitar de la cola",
+                        { run(onRemoveFromQueue) },
+                        destructive = true,
+                    )
+                }
             }
         }
     }

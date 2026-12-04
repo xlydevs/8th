@@ -52,7 +52,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
@@ -93,7 +92,11 @@ import com.xly.u_8th.domain.Song
 import com.xly.u_8th.ui.theme.EighthTheme
 import com.xly.u_8th.ui.theme.animatedAura
 
-/** Canciones de [playlist] que siguen en la biblioteca, en su orden. */
+/**
+ * Canciones de [playlist] que siguen en la biblioteca, en su orden. Al
+ * cachearlo, la clave es la IDENTIDAD de `songsByPath`: Song.equals solo
+ * compara la ruta, así que un mapa nuevo con portadas sería "igual".
+ */
 fun Playlist.resolve(songsByPath: Map<String, Song>): List<Song> = songPaths.mapNotNull { songsByPath[it] }
 
 private fun summaryOf(songs: List<Song>): String {
@@ -198,7 +201,7 @@ fun PlaylistsTab(
         ) {
             item(key = "create") { NewPlaylistTile(onCreate) }
             items(playlists, key = { it.id }) { playlist ->
-                val songs = remember(playlist, songsByPath) { playlist.resolve(songsByPath) }
+                val songs = remember(playlist, System.identityHashCode(songsByPath)) { playlist.resolve(songsByPath) }
                 PlaylistTile(
                     playlist = playlist,
                     songs = songs,
@@ -381,14 +384,6 @@ fun PlaylistDetailsSheet(
                             onClick = onAddSongs,
                             size = EighthTheme.IconButtonM,
                         )
-                        Spacer(Modifier.width(8.dp))
-                        PlaylistMenu(
-                            hasCustomCover = customCover != null,
-                            onChangeCover = onChangeCover,
-                            onRemoveCover = onRemoveCover,
-                            onRename = onRename,
-                            onDelete = onDelete,
-                        )
                     }
                 }
                 if (songs.isEmpty()) {
@@ -447,7 +442,20 @@ fun PlaylistDetailsSheet(
                 title = playlist.name,
                 coverArt = coverArt,
                 fallbackIcon = Icons.AutoMirrored.Rounded.QueueMusic,
+                endPadding = EighthTheme.IconButtonM + 8.dp,
             )
+            // ··· arriba a la derecha, siempre a mano (también con la barra).
+            Box(Modifier.align(Alignment.TopEnd).padding(top = 4.dp)) {
+                PlaylistMenu(
+                    playlist = playlist,
+                    songs = songs,
+                    customCover = customCover,
+                    onChangeCover = onChangeCover,
+                    onRemoveCover = onRemoveCover,
+                    onRename = onRename,
+                    onDelete = onDelete,
+                )
+            }
         }
     }
 }
@@ -505,57 +513,48 @@ private fun PlaylistHeader(
 
 @Composable
 private fun PlaylistMenu(
-    hasCustomCover: Boolean,
+    playlist: Playlist,
+    songs: List<Song>,
+    customCover: ByteArray?,
     onChangeCover: () -> Unit,
     onRemoveCover: () -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    var menuOpen by remember { mutableStateOf(false) }
-    Box {
-        GlassIconButton(
-            icon = Icons.Rounded.MoreHoriz,
-            contentDescription = "Opciones de la playlist",
-            onClick = { menuOpen = true },
-            size = EighthTheme.IconButtonM,
-            active = menuOpen,
+    var open by remember { mutableStateOf(false) }
+    GlassIconButton(
+        icon = Icons.Rounded.MoreHoriz,
+        contentDescription = "Opciones de la playlist",
+        onClick = { open = true },
+        size = EighthTheme.IconButtonM,
+        active = open,
+    )
+    if (!open) return
+    fun run(action: () -> Unit) {
+        open = false
+        action()
+    }
+    ActionSheet(onDismiss = { open = false }) {
+        ActionSheetHeader(
+            title = playlist.name,
+            subtitle = summaryOf(songs),
+            art = {
+                Box(Modifier.size(52.dp).clip(RoundedCornerShape(EighthTheme.RadiusM))) {
+                    PlaylistArtwork(customCover, songs, 52.dp)
+                }
+            },
         )
-        GlassDropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-            GlassMenuItem(
-                label = "Cambiar portada",
-                icon = Icons.Rounded.Image,
-                onClick = {
-                    menuOpen = false
-                    onChangeCover()
-                },
-            )
-            if (hasCustomCover) {
-                GlassMenuItem(
-                    label = "Quitar portada",
-                    icon = Icons.Rounded.HideImage,
-                    onClick = {
-                        menuOpen = false
-                        onRemoveCover()
-                    },
-                )
+        ActionGroup {
+            ActionRow(Icons.Rounded.Image, "Cambiar portada", { run(onChangeCover) }, subtitle = "Elige una imagen de tu galería")
+            if (customCover != null) {
+                ActionDivider()
+                ActionRow(Icons.Rounded.HideImage, "Quitar portada", { run(onRemoveCover) }, subtitle = "Volver al mosaico de carátulas")
             }
-            GlassMenuItem(
-                label = "Renombrar",
-                icon = Icons.Rounded.Edit,
-                onClick = {
-                    menuOpen = false
-                    onRename()
-                },
-            )
-            GlassMenuItem(
-                label = "Eliminar playlist",
-                icon = Icons.Rounded.DeleteOutline,
-                destructive = true,
-                onClick = {
-                    menuOpen = false
-                    onDelete()
-                },
-            )
+            ActionDivider()
+            ActionRow(Icons.Rounded.Edit, "Renombrar", { run(onRename) })
+        }
+        ActionGroup {
+            ActionRow(Icons.Rounded.DeleteOutline, "Eliminar playlist", { run(onDelete) }, destructive = true)
         }
     }
 }
@@ -606,6 +605,7 @@ private fun PlaylistTrackRow(
             Text(fmtMs(d), fontSize = 13.sp, color = EighthTheme.TextTertiary, maxLines = 1)
         }
         SongMenuButton(
+            song = song,
             onAddToNext = onAddToNext,
             onAddToEnd = onAddToEnd,
             onRemoveFromPlaylist = onRemove,
@@ -825,7 +825,7 @@ internal fun GlassDialog(onDismiss: () -> Unit, content: @Composable () -> Unit)
         ) {
             Column(
                 Modifier
-                    .padding(horizontal = 40.dp)
+                    .padding(horizontal = 28.dp)
                     .fillMaxWidth()
                     .glassPopup()
                     .clickable(
@@ -842,11 +842,23 @@ internal fun GlassDialog(onDismiss: () -> Unit, content: @Composable () -> Unit)
 internal fun DialogTitle(text: String) {
     Text(
         text,
-        fontSize = 12.sp,
-        fontWeight = FontWeight.SemiBold,
-        letterSpacing = 0.3.sp,
-        color = EighthTheme.TextTertiary,
-        modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
+        fontSize = 19.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = (-0.4).sp,
+        color = EighthTheme.TextPrimary,
+        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 6.dp),
+    )
+}
+
+/** Explicación bajo el título de un diálogo. */
+@Composable
+internal fun DialogMessage(text: String) {
+    Text(
+        text,
+        fontSize = 14.sp,
+        lineHeight = 19.sp,
+        color = EighthTheme.TextSecondary,
+        modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 10.dp),
     )
 }
 
@@ -857,14 +869,15 @@ internal fun DialogButtons(
     confirmColor: Color? = null,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
+    dismissLabel: String = "Cancelar",
 ) {
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        PillButton("Cancelar", onDismiss, Modifier.weight(1f))
+        PillButton(dismissLabel, onDismiss, Modifier.weight(1f))
         PillButton(
             label = confirmLabel,
             onClick = onConfirm,
@@ -882,6 +895,7 @@ fun PlaylistNameDialog(
     title: String,
     initialName: String,
     confirmLabel: String,
+    message: String? = null,
     onConfirm: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -906,6 +920,7 @@ fun PlaylistNameDialog(
     }
     GlassDialog(onDismiss) {
         DialogTitle(title)
+        if (message != null) DialogMessage(message)
         BasicTextField(
             value = value,
             onValueChange = { value = it },
@@ -915,18 +930,18 @@ fun PlaylistNameDialog(
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { confirm() }),
             modifier = Modifier
-                .padding(horizontal = 14.dp, vertical = 4.dp)
+                .padding(horizontal = 16.dp, vertical = 4.dp)
                 .fillMaxWidth()
                 .focusRequester(focus),
             decorationBox = { inner ->
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 46.dp)
+                        .heightIn(min = 52.dp)
                         .clip(RoundedCornerShape(EighthTheme.RadiusM))
-                        .background(Color.White.copy(alpha = 0.06f))
-                        .border(BorderStroke(0.8.dp, EighthTheme.accent(aura).copy(alpha = 0.5f)), RoundedCornerShape(EighthTheme.RadiusM))
-                        .padding(horizontal = 14.dp),
+                        .background(Color.White.copy(alpha = 0.07f))
+                        .border(BorderStroke(1.dp, EighthTheme.accent(aura).copy(alpha = 0.55f)), RoundedCornerShape(EighthTheme.RadiusM))
+                        .padding(horizontal = 16.dp),
                     contentAlignment = Alignment.CenterStart,
                 ) {
                     if (value.text.isEmpty()) {
@@ -948,13 +963,8 @@ fun PlaylistNameDialog(
 @Composable
 fun DeletePlaylistDialog(name: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     GlassDialog(onDismiss) {
-        DialogTitle("Eliminar playlist")
-        Text(
-            "¿Eliminar «$name»? Las canciones seguirán en tu biblioteca.",
-            fontSize = 14.sp,
-            color = EighthTheme.TextPrimary,
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
-        )
+        DialogTitle("¿Eliminar «$name»?")
+        DialogMessage("Se borrará la playlist. Las canciones seguirán en tu biblioteca.")
         DialogButtons(
             confirmLabel = "Eliminar",
             confirmEnabled = true,
@@ -969,13 +979,16 @@ fun DeletePlaylistDialog(name: String, onConfirm: () -> Unit, onDismiss: () -> U
 }
 
 /**
- * Elegir playlist destino para [count] canciones. "Nueva playlist" pide el
- * nombre en el mismo diálogo y crea la lista ya con las canciones.
+ * Hoja para elegir la playlist destino de [count] canciones, con la portada
+ * de cada una. "Nueva playlist" pide el nombre y crea la lista ya con las
+ * canciones.
  */
 @Composable
-fun AddToPlaylistDialog(
+fun AddToPlaylistSheet(
     playlists: List<Playlist>,
     count: Int,
+    songsByPath: Map<String, Song>,
+    covers: Map<String, ByteArray>,
     onPick: (Playlist) -> Unit,
     onCreate: (String) -> Unit,
     onDismiss: () -> Unit,
@@ -984,6 +997,7 @@ fun AddToPlaylistDialog(
     if (creating) {
         PlaylistNameDialog(
             title = "Nueva playlist",
+            message = if (count == 1) "Se creará con esta canción." else "Se creará con estas $count canciones.",
             initialName = "",
             confirmLabel = "Crear",
             onConfirm = onCreate,
@@ -991,60 +1005,74 @@ fun AddToPlaylistDialog(
         )
         return
     }
-    val aura = animatedAura()
-    GlassDialog(onDismiss) {
-        DialogTitle(if (count == 1) "Añadir a playlist" else "Añadir $count canciones a playlist")
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                ) { creating = true }
-                .padding(horizontal = 18.dp, vertical = 11.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // El aura puede ser casi gris (portadas oscuras): texto claro siempre.
-            Icon(Icons.Rounded.Add, null, tint = EighthTheme.accent(aura), modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(10.dp))
-            Text("Nueva playlist", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = EighthTheme.TextPrimary)
+    ActionSheet(onDismiss) {
+        ActionSheetHeader(
+            title = "Añadir a playlist",
+            subtitle = if (count == 1) "1 canción" else "$count canciones",
+        )
+        ActionGroup {
+            PlaylistPickRow(
+                title = "Nueva playlist",
+                subtitle = null,
+                onClick = { creating = true },
+            ) {
+                Box(
+                    Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.08f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Rounded.Add, null, tint = EighthTheme.TextPrimary, modifier = Modifier.size(24.dp))
+                }
+            }
         }
-        LazyColumn(Modifier.heightIn(max = 320.dp)) {
-            items(playlists, key = { it.id }) { playlist ->
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                        ) {
+        ActionGroup {
+            LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                items(playlists, key = { it.id }) { playlist ->
+                    val songs = remember(playlist, System.identityHashCode(songsByPath)) { playlist.resolve(songsByPath) }
+                    if (playlist != playlists.first()) ActionDivider()
+                    PlaylistPickRow(
+                        title = playlist.name,
+                        subtitle = summaryOf(songs),
+                        onClick = {
                             onPick(playlist)
                             onDismiss()
-                        }
-                        .padding(horizontal = 18.dp, vertical = 11.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Rounded.PlaylistAdd,
-                        null,
-                        tint = EighthTheme.TextSecondary,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        playlist.name,
-                        fontSize = 14.sp,
-                        color = EighthTheme.TextPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text(
-                        "${playlist.songPaths.size}",
-                        fontSize = 12.sp,
-                        color = EighthTheme.TextTertiary,
-                    )
+                        },
+                    ) {
+                        PlaylistArtwork(covers[playlist.id], songs, 48.dp)
+                    }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlaylistPickRow(
+    title: String,
+    subtitle: String?,
+    onClick: () -> Unit,
+    art: @Composable () -> Unit,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(48.dp).clip(RoundedCornerShape(EighthTheme.RadiusS))) { art() }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                title,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = (-0.2).sp,
+                color = EighthTheme.TextPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (subtitle != null) {
+                Text(subtitle, fontSize = 12.sp, color = EighthTheme.TextTertiary, maxLines = 1)
             }
         }
     }

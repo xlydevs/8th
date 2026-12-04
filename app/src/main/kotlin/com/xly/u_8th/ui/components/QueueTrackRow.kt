@@ -19,13 +19,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DragHandle
-import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
@@ -169,29 +166,9 @@ fun QueueTrackRow(
                 Spacer(Modifier.width(8.dp))
                 Text(fmtMs(d), fontSize = 13.sp, color = EighthTheme.TextTertiary, maxLines = 1)
             }
-            // GlassIconButton consume el down (pressClickable), así que abrir
-            // el menú nunca inicia el arrastre de la fila.
-            var menuOpen by remember { mutableStateOf(false) }
-            Box {
-                RowMoreButton(
-                    open = menuOpen,
-                    onClick = { menuOpen = true },
-                    contentDescription = "Opciones de la canción",
-                )
-                GlassDropdownMenu(
-                    expanded = menuOpen,
-                    onDismissRequest = { menuOpen = false },
-                ) {
-                    GlassMenuItem(
-                        label = "Quitar de la cola",
-                        icon = Icons.Rounded.RemoveCircleOutline,
-                        onClick = {
-                            menuOpen = false
-                            onRemove()
-                        },
-                    )
-                }
-            }
+            // El botón consume el down (clickable), así que abrir el menú
+            // nunca inicia el arrastre de la fila.
+            SongMenuButton(song = song, onRemoveFromQueue = onRemove)
             Box(
                 Modifier
                     .size(EighthTheme.IconButtonS)

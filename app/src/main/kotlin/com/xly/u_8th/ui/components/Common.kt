@@ -74,7 +74,6 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.ui.unit.sp
 import com.xly.u_8th.ui.theme.EighthTheme
-import com.xly.u_8th.ui.theme.animatedAura
 import com.xly.u_8th.ui.theme.auraIf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -265,13 +264,14 @@ fun PillButton(
                     Modifier.glass()
                 },
             )
-            .padding(horizontal = 18.dp, vertical = 11.dp),
+            // 14 dp: en pantallas de ~360 dp "Reproducir" no cabía con 18.
+            .padding(horizontal = 14.dp, vertical = 11.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
             Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(7.dp))
+            Spacer(Modifier.width(6.dp))
         }
         Text(label, color = fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }

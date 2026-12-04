@@ -334,6 +334,7 @@ private fun TrackRow(
             Text(fmtMs(d), fontSize = 13.sp, color = EighthTheme.TextTertiary, maxLines = 1)
         }
         SongMenuButton(
+            song = song,
             onAddToNext = onAddToNext,
             onAddToEnd = onAddToEnd,
             onAddToPlaylist = onAddToPlaylist,
