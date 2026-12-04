@@ -19,6 +19,7 @@ class EighthApplication : Application() {
 
     val prefs: Prefs by lazy { Prefs(this) }
     val artCache: ArtCache by lazy { ArtCache(this) }
+    val playlistCovers: com.xly.u_8th.data.PlaylistCovers by lazy { com.xly.u_8th.data.PlaylistCovers(this) }
     val libraryRepository: LibraryRepository by lazy { LibraryRepository(this, prefs) }
     val lyricsRepository: LyricsRepository by lazy {
         LyricsRepository(this, SharedPreferencesLrcPrefs(prefs))
