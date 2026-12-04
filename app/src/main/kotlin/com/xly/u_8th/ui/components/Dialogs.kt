@@ -1,40 +1,34 @@
 package com.xly.u_8th.ui.components
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import com.xly.u_8th.BuildConfig
+import com.xly.u_8th.R
 import com.xly.u_8th.ui.theme.EighthTheme
 import com.xly.u_8th.ui.theme.animatedAura
 
-/** Diálogo de información con stats y limpieza de caché. */
+/** Diálogo de información: logo y versión, cifras de la biblioteca y limpieza de caché. */
 @Composable
 fun InfoDialog(
     songCount: Int,
@@ -45,251 +39,82 @@ fun InfoDialog(
     onShowNotification: (count: Int) -> Unit,
 ) {
     val aura = animatedAura()
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(dismissOnClickOutside = true),
-    ) {
-        Column(
-            Modifier
-                .glassPopup()
-                .padding(start = 20.dp, top = 22.dp, end = 20.dp, bottom = 14.dp),
+    GlassDialog(onDismiss) {
+        Row(
+            Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier
-                        .size(34.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(aura.copy(alpha = 0.14f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(Icons.Rounded.MusicNote, null, tint = aura, modifier = Modifier.size(18.dp))
-                }
-                Spacer(Modifier.width(10.dp))
+            Image(
+                painter = painterResource(R.drawable.logo_disc),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(EighthTheme.RadiusM))
+                    .background(aura),
+            )
+            Spacer(Modifier.width(14.dp))
+            Column {
                 Text(
                     "8th",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = (-0.3).sp,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.8).sp,
                     color = EighthTheme.TextPrimary,
                 )
-            }
-            Spacer(Modifier.height(20.dp))
-            StatLine("Artistas", artistCount, aura)
-            StatLine("Álbumes", albumCount, aura)
-            StatLine("Canciones", songCount, aura)
-            Spacer(Modifier.height(14.dp))
-            // Explica QUÉ borra exactamente (antes era un botón misterioso).
-            Text(
-                "«Limpiar caché» borra las portadas guardadas en disco; se vuelven a generar solas al navegar. No borra canciones ni letras.",
-                fontSize = 12.sp,
-                color = EighthTheme.TextTertiary,
-                lineHeight = 16.sp,
-            )
-            Spacer(Modifier.height(10.dp))
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                PillButton(
-                    "Limpiar caché",
-                    onClick = {
-                        onClearCache { n ->
-                            onDismiss()
-                            onShowNotification(n)
-                        }
-                    },
-                )
-                Spacer(Modifier.width(8.dp))
-                PillButton("Entendido", onDismiss, primary = true)
+                Text("Versión ${BuildConfig.VERSION_NAME}", fontSize = 13.sp, color = EighthTheme.TextTertiary)
             }
         }
+        Row(
+            Modifier
+                .padding(horizontal = 16.dp)
+                .fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            StatCard("Artistas", artistCount, Modifier.weight(1f))
+            StatCard("Álbumes", albumCount, Modifier.weight(1f))
+            StatCard("Canciones", songCount, Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(14.dp))
+        // Explica QUÉ borra exactamente (antes era un botón misterioso).
+        DialogMessage(
+            "«Limpiar caché» borra las portadas guardadas en disco; se vuelven a generar solas al navegar. No borra canciones ni letras.",
+        )
+        DialogButtons(
+            confirmLabel = "Entendido",
+            confirmEnabled = true,
+            onConfirm = onDismiss,
+            dismissLabel = "Limpiar caché",
+            onDismiss = {
+                onClearCache { n ->
+                    onDismiss()
+                    onShowNotification(n)
+                }
+            },
+        )
     }
 }
 
 @Composable
-private fun StatLine(label: String, value: Int, aura: Color) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(vertical = 5.dp),
-        verticalAlignment = Alignment.CenterVertically,
+private fun StatCard(label: String, value: Int, modifier: Modifier = Modifier) {
+    Column(
+        modifier
+            .clip(RoundedCornerShape(EighthTheme.RadiusM))
+            .background(Color.White.copy(alpha = 0.05f))
+            .padding(vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(
-            Modifier
-                .size(8.dp)
-                .background(aura.copy(alpha = 0.85f), CircleShape),
-        )
-        Spacer(Modifier.width(10.dp))
         Text(
-            label,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Medium,
-            color = EighthTheme.TextSecondary,
-            modifier = Modifier.weight(1f),
-        )
-        Text(
-            "$value",
-            fontSize = 16.sp,
+            formatCount(value),
+            fontSize = 20.sp,
             fontWeight = FontWeight.Bold,
-            letterSpacing = (-0.3).sp,
+            letterSpacing = (-0.5).sp,
             color = EighthTheme.TextPrimary,
+            maxLines = 1,
         )
+        Text(label, fontSize = 12.sp, color = EighthTheme.TextTertiary, maxLines = 1)
     }
 }
 
-/** Opciones del grid: etiqueta -> columnas (null = "Pantalla"/auto). */
-private val GRID_COLUMN_OPTIONS: List<Pair<String, Int?>> = listOf(
-    "Pantalla (auto)" to null,
-    "5 columnas" to 5,
-    "6 columnas" to 6,
-    "7 columnas" to 7,
-)
-
-/**
- * Mini-menú centrado para elegir las columnas del grid de álbumes
- * ("Pantalla" = auto, o fijas 5/6/7). La opción activa lleva check.
- */
-@Composable
-fun GridColumnsDialog(
-    current: Int?,
-    onSelect: (Int?) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val aura = animatedAura()
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        // Scrim manual: tocar fuera cierra; tocar dentro no.
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.32f))
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                ) { onDismiss() },
-            contentAlignment = Alignment.Center,
-        ) {
-            Column(
-                Modifier
-                    .padding(horizontal = 48.dp)
-                    .fillMaxWidth()
-                    .glassPopup()
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                    ) { /* consume el toque dentro de la tarjeta */ }
-                    .padding(vertical = 8.dp),
-            ) {
-                Text(
-                    "Columnas de la cuadrícula",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 0.3.sp,
-                    color = EighthTheme.TextTertiary,
-                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
-                )
-                for ((label, value) in GRID_COLUMN_OPTIONS) {
-                    val selected = current == value
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                            ) {
-                                onSelect(value)
-                                onDismiss()
-                            }
-                            .padding(horizontal = 18.dp, vertical = 11.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(Modifier.size(18.dp), contentAlignment = Alignment.Center) {
-                            if (selected) {
-                                Icon(Icons.Rounded.Check, null, tint = aura, modifier = Modifier.size(18.dp))
-                            }
-                        }
-                        Spacer(Modifier.width(10.dp))
-                        Text(
-                            label,
-                            fontSize = 14.sp,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (selected) EighthTheme.TextPrimary else EighthTheme.TextSecondary,
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-/**
- * Mini-diálogo del crossfade: segundos de fundido entre canciones (0 = no).
- * Aplica el valor al instante mientras se arrastra.
- */
-@Composable
-fun CrossfadeDialog(
-    seconds: Int,
-    max: Int,
-    onChange: (Int) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val aura = animatedAura()
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.32f))
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                ) { onDismiss() },
-            contentAlignment = Alignment.Center,
-        ) {
-            Column(
-                Modifier
-                    .padding(horizontal = 40.dp)
-                    .fillMaxWidth()
-                    .glassPopup()
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                    ) { /* consume el toque dentro de la tarjeta */ }
-                    .padding(horizontal = 18.dp, vertical = 14.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "Crossfade",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 0.3.sp,
-                        color = EighthTheme.TextTertiary,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text(
-                        if (seconds == 0) "No" else "$seconds s",
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (seconds == 0) EighthTheme.TextSecondary else aura,
-                    )
-                }
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "Funde el final de cada canción con el principio de la siguiente.",
-                    fontSize = 13.sp,
-                    color = EighthTheme.TextSecondary,
-                )
-                Spacer(Modifier.height(6.dp))
-                AquaSlider(
-                    progress = seconds / max.toFloat(),
-                    onSeek = { v -> onChange(Math.round(v * max).coerceIn(0, max)) },
-                )
-            }
-        }
-    }
-}
+/** 1799 -> "1.799" (separador de miles español). */
+private fun formatCount(n: Int): String = "%,d".format(n).replace(',', '.')
