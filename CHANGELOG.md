@@ -7,13 +7,24 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Custom playlist covers: tap the cover in a playlist (or use its ··· menu)
+  to pick an image from the gallery; "Quitar portada" goes back to the
+  automatic one.
+- Add songs from inside a playlist: a searchable picker of the whole library
+  where you tick several songs and add them at once.
+
 ### Changed
 
+- The Playlists tab is now a grid of large covers (a 2×2 mosaic of album
+  covers when there is no custom one) with the name and song count below.
+- The playlist sheet matches the album sheet: backdrop and accent from its
+  cover, a large header that folds into a compact bar, and flat rows.
 - The queue now matches the album sheet, both in the full player and in the
   main screen's Queue tab: flat rows with the duration, played songs dimmed,
-  and long-press to reorder in both. In the full player the backdrop and
-  accent come from the playing song's cover and the header folds into a
-  compact bar on scroll.
+  and long-press to reorder in both. The full player's queue drops its
+  header and shows only the list, over the playing song's cover colours.
 
 ## [1.0.2] - 2026-12-02
 
