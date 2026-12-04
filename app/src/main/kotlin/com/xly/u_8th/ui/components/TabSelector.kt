@@ -36,7 +36,7 @@ import com.xly.u_8th.domain.ViewTab
 import com.xly.u_8th.ui.theme.EighthTheme
 
 /**
- * Pestañas Listas/Álbumes/Cola como cápsulas sueltas: la activa en sólido
+ * Pestañas Listas/Álbumes/Cola como cápsulas que se reparten el ancho: la activa en sólido
  * (como el botón Reproducir de las fichas), las demás en cristal tenue. El
  * relleno sigue al pager en vivo ([pagerPosition] = página + fracción), así
  * acompaña al dedo al deslizar en vez de esperar a que la página se asiente.
@@ -54,7 +54,7 @@ fun TabSelector(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         for (tab in ViewTab.entries) {
-            TabPill(tab, pagerPosition) { onTabSelected(tab) }
+            TabPill(tab, pagerPosition, Modifier.weight(1f)) { onTabSelected(tab) }
         }
     }
 }
@@ -63,6 +63,7 @@ fun TabSelector(
 private fun TabPill(
     tab: ViewTab,
     pagerPosition: () -> Float,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     // 1 cuando el pager está en esta pestaña, 0 a una pestaña de distancia.
@@ -72,7 +73,7 @@ private fun TabPill(
     val fg = lerp(EighthTheme.TextPrimary, EighthTheme.OnSolid, amount)
     val bg = lerp(Color.White.copy(alpha = 0.07f), EighthTheme.Solid, amount)
     Row(
-        Modifier
+        modifier
             .height(38.dp)
             .clip(CircleShape)
             .background(bg)
@@ -83,7 +84,8 @@ private fun TabPill(
                 role = Role.Tab,
                 onClick = onClick,
             )
-            .padding(horizontal = 16.dp),
+            // Poco relleno: con tres partes iguales en ~360 dp "Álbumes" justo cabe.
+            .padding(horizontal = 6.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -95,9 +97,9 @@ private fun TabPill(
             },
             null,
             tint = fg,
-            modifier = Modifier.size(17.dp),
+            modifier = Modifier.size(16.dp),
         )
-        Spacer(Modifier.width(7.dp))
+        Spacer(Modifier.width(6.dp))
         Text(
             when (tab) {
                 ViewTab.PLAYLISTS -> "Listas"
