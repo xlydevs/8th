@@ -126,7 +126,7 @@ fun DownloadSheet(
     val accent = EighthTheme.accent(animatedAura())
     val context = LocalContext.current
     var text by remember { mutableStateOf(YoutubeUrls.extract(clipboardText(context)).orEmpty()) }
-    var kind by rememberSaveable { mutableStateOf(SearchKind.SONGS) }
+    var kind by rememberSaveable { mutableStateOf(SearchKind.ALBUMS) }
     var state by remember { mutableStateOf<SearchState>(SearchState.Idle) }
     var attempt by remember { mutableIntStateOf(0) }
     val cache = remember { HashMap<Pair<String, SearchKind>, List<MusicResult>>() }
@@ -216,7 +216,9 @@ fun DownloadSheet(
             }
             query.isNotEmpty() -> {
                 Spacer(Modifier.height(10.dp))
-                SegmentedChoice(listOf("Canciones", "Álbumes"), kind.ordinal) { kind = SearchKind.entries[it] }
+                // Álbumes primero: lo normal es bajar el disco entero.
+                val tabs = listOf(SearchKind.ALBUMS, SearchKind.SONGS)
+                SegmentedChoice(listOf("Álbumes", "Canciones"), tabs.indexOf(kind)) { kind = tabs[it] }
                 Spacer(Modifier.height(6.dp))
                 Results(
                     state = state,
@@ -416,7 +418,7 @@ private fun ResultRow(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(EighthTheme.RadiusM))
-            .clickable(enabled = job == null && canDownload, onClick = onDownload)
+            .clickable(enabled = job == null && !inLibrary && canDownload, onClick = onDownload)
             .heightIn(min = 60.dp)
             .padding(start = 2.dp, end = 2.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -434,9 +436,8 @@ private fun ResultRow(
                 overflow = TextOverflow.Ellipsis,
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (inLibrary) {
-                    Icon(Icons.Rounded.CheckCircle, "En tu biblioteca", tint = Success, modifier = Modifier.size(13.dp))
-                    Spacer(Modifier.width(4.dp))
+                if (inLibrary && job == null) {
+                    Text(if (isAlbum) "Ya lo tienes · " else "Ya la tienes · ", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Success, maxLines = 1)
                 }
                 Text(
                     resultSubtitle(result, job),
@@ -449,6 +450,10 @@ private fun ResultRow(
         }
         Spacer(Modifier.width(8.dp))
         when {
+            // Ya en la biblioteca: no se vuelve a bajar.
+            job == null && inLibrary -> Box(Modifier.size(38.dp), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.CheckCircle, "Ya la tienes", tint = Success, modifier = Modifier.size(24.dp))
+            }
             job == null -> DownloadCircle(enabled = canDownload, primary = false, onClick = onDownload)
             job.active -> Box(
                 Modifier

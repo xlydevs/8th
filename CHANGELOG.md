@@ -17,8 +17,9 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Settings sheet behind the header's ··· button: grid columns and crossfade
   are set right there instead of in separate pop-ups.
 - Search YouTube Music from the download sheet: songs or albums, with
-  cover, artist, album and length; one tap downloads it. Results already in
-  your library are marked, and each row shows its download progress.
+  cover, artist, album and length; one tap downloads it. Albums come first.
+  Results already in your library are marked and can't be downloaded again,
+  and each row shows its download progress.
   Pasting a YouTube link still works.
 
 ### Changed
