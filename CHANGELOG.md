@@ -14,9 +14,17 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   automatic one.
 - Add songs from inside a playlist: a searchable picker of the whole library
   where you tick several songs and add them at once.
+- Settings sheet behind the header's ··· button: grid columns and crossfade
+  are set right there instead of in separate pop-ups.
 
 ### Changed
 
+- Every ··· menu (songs, queue, playlist) now opens an action sheet from the
+  bottom with the song or playlist on top and large rows, instead of a small
+  drop-down. "Añadir a playlist" shows each playlist with its cover.
+- New look for the header (separate round buttons), the tabs (pills, the
+  active one solid white) and the mini player (tinted with the cover colour,
+  solid play button). Dialogs get bold titles and a short explanation.
 - The Playlists tab is now a grid of large covers (a 2×2 mosaic of album
   covers when there is no custom one) with the name and song count below.
 - The playlist sheet matches the album sheet: backdrop and accent from its
@@ -25,6 +33,12 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   main screen's Queue tab: flat rows with the duration, played songs dimmed,
   and long-press to reorder in both. The full player's queue drops its
   header and shows only the list, over the playing song's cover colours.
+
+### Fixed
+
+- Playlist covers and the mini player could stay without artwork after the
+  library finished loading covers.
+- "Reproducir" was cut off in the album sheet on narrow screens.
 
 ## [1.0.2] - 2026-12-02
 
