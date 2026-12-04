@@ -98,7 +98,7 @@ import com.xly.u_8th.ui.components.glassPopup
 import com.xly.u_8th.ui.components.InfoDialog
 import com.xly.u_8th.ui.components.MiniPlayer
 import com.xly.u_8th.ui.components.NotificationState
-import com.xly.u_8th.ui.components.AddToPlaylistDialog
+import com.xly.u_8th.ui.components.AddToPlaylistSheet
 import com.xly.u_8th.ui.components.AddSongsSheet
 import com.xly.u_8th.ui.components.DeletePlaylistDialog
 import com.xly.u_8th.ui.components.PlaylistDetailsSheet
@@ -567,7 +567,7 @@ fun MainScreen(nav: NavController) {
                 // Borrada mientras estaba abierta: se cierra la ficha.
                 LaunchedEffect(id) { playlistSheetId = null }
             } else {
-                val songs = remember(playlist, songsByPath) { playlist.resolve(songsByPath) }
+                val songs = remember(playlist, System.identityHashCode(songsByPath)) { playlist.resolve(songsByPath) }
                 PlaylistDetailsSheet(
                     playlist = playlist,
                     songs = songs,
@@ -606,7 +606,7 @@ fun MainScreen(nav: NavController) {
                 LaunchedEffect(id) { addingSongsTo = null }
             } else {
                 // Biblioteca en el orden de la pestaña Álbumes.
-                val library = remember(state.sortedAlbumKeys, songsByPath) {
+                val library = remember(state.sortedAlbumKeys, System.identityHashCode(songsByPath)) {
                     state.sortedAlbumKeys.flatMap { state.grouped[it].orEmpty() }
                 }
                 AddSongsSheet(
@@ -619,9 +619,11 @@ fun MainScreen(nav: NavController) {
             }
         }
         addToPlaylistSongs?.let { songs ->
-            AddToPlaylistDialog(
+            AddToPlaylistSheet(
                 playlists = state.playlists,
                 count = songs.size,
+                songsByPath = songsByPath,
+                covers = state.playlistCovers,
                 onPick = { vm.addToPlaylist(it.id, songs) },
                 onCreate = { name -> vm.createPlaylist(name, songs) },
                 onDismiss = { addToPlaylistSongs = null },
@@ -630,6 +632,7 @@ fun MainScreen(nav: NavController) {
         if (creatingPlaylist) {
             PlaylistNameDialog(
                 title = "Nueva playlist",
+                message = "Después podrás añadir canciones y elegir una portada.",
                 initialName = "",
                 confirmLabel = "Crear",
                 onConfirm = { vm.createPlaylist(it) },

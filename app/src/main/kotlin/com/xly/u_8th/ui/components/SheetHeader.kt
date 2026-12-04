@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
@@ -196,11 +197,14 @@ fun CollapsedSheetBar(
     fallbackIcon: ImageVector? = null,
     /** Texto a la derecha, en tono terciario (p. ej. "3 de 20"). */
     trailing: String? = null,
+    /** Hueco a la derecha para un botón superpuesto (··· de la playlist). */
+    endPadding: Dp = 0.dp,
 ) {
     if (reveal <= 0f) return
     Row(
         Modifier
             .fillMaxWidth()
+            .padding(end = endPadding)
             .height(COLLAPSED_BAR_HEIGHT)
             // Entra subiendo 10 dp mientras aparece.
             .graphicsLayer {
