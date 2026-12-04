@@ -116,7 +116,8 @@ import com.xly.u_8th.ui.components.UpdateDialog
 import com.xly.u_8th.update.AppUpdater
 import com.xly.u_8th.ui.components.SongTile
 import com.xly.u_8th.ui.components.TabSelector
-import com.xly.u_8th.ui.components.DownloadDialog
+import com.xly.u_8th.ui.components.DownloadSheet
+import com.xly.u_8th.download.LibraryMatch
 import com.xly.u_8th.download.DownloadBus
 import com.xly.u_8th.download.DownloadService
 import com.xly.u_8th.domain.LoopMode
@@ -695,9 +696,19 @@ fun MainScreen(nav: NavController) {
         if (showDownload) {
             val treeUri = remember(folderGrant) { EighthApplication.get(context).prefs.getTreeUri() }
             val canWrite = remember(treeUri, folderGrant) { MusicFolderWriter.canWrite(context, treeUri) }
-            DownloadDialog(
+            // Claves para marcar los resultados que ya están en la biblioteca.
+            val libraryKeys = remember(System.identityHashCode(state.grouped)) {
+                buildSet {
+                    for (songs in state.grouped.values) for (song in songs) {
+                        add(LibraryMatch.key(song.displayTitle, song.artist))
+                        song.album?.let { add("album:" + LibraryMatch.key(it, song.artist)) }
+                    }
+                }
+            }
+            DownloadSheet(
                 status = downloadStatus,
                 folderReady = canWrite,
+                libraryKeys = libraryKeys,
                 onPickFolder = {
                     // Abre el selector ya en la carpeta actual: basta con
                     // pulsar "Usar esta carpeta" para dar el permiso.

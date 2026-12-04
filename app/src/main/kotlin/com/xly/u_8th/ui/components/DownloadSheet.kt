@@ -2,6 +2,29 @@ package com.xly.u_8th.ui.components
 
 import android.content.ClipboardManager
 import android.content.Context
+import android.util.LruCache
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.Dp
+import com.xly.u_8th.data.LyricsHttp
+import com.xly.u_8th.download.LibraryMatch
+import com.xly.u_8th.download.MusicResult
+import com.xly.u_8th.download.MusicSearch
+import com.xly.u_8th.download.SearchKind
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.Request
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -73,189 +96,544 @@ import kotlinx.coroutines.delay
 
 private val Success = Color(0xFF66BB6A)
 
+/** Lo que se ve debajo del buscador. */
+private sealed interface SearchState {
+    data object Idle : SearchState
+    data class Loading(val previous: List<MusicResult>) : SearchState
+    data class Done(val results: List<MusicResult>) : SearchState
+    data object Failed : SearchState
+}
+
 /**
- * Descargador: pegar un enlace de YouTube / YouTube Music lo añade a la
- * cola (la ventana sigue abierta para encolar más). Debajo, la cola: cada
- * enlace con su avance, desplegable canción a canción, y cancelar o
- * reintentar tanto el enlace como cada canción.
+ * Descargador: busca en YouTube Music (canciones o álbumes) y baja con un
+ * toque; pegar un enlace de YouTube sigue funcionando. Sin búsqueda se ve
+ * la cola: cada enlace con su avance, desplegable canción a canción, y
+ * cancelar o reintentar tanto el enlace como cada canción.
+ *
+ * [libraryKeys] son las claves de [LibraryMatch] de las canciones (y
+ * "álbum|artista" de los álbumes) que ya hay en la biblioteca.
  */
 @Composable
-fun DownloadDialog(
+fun DownloadSheet(
     status: DownloadStatus,
     folderReady: Boolean,
+    libraryKeys: Set<String>,
     onPickFolder: () -> Unit,
     onDownload: (String) -> Unit,
     onCancelDownload: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val aura = animatedAura()
-    val accent = EighthTheme.accent(aura)
+    val accent = EighthTheme.accent(animatedAura())
     val context = LocalContext.current
     var text by remember { mutableStateOf(YoutubeUrls.extract(clipboardText(context)).orEmpty()) }
-    var expanded by remember { mutableStateOf(setOf<Long>()) }
+    var kind by rememberSaveable { mutableStateOf(SearchKind.SONGS) }
+    var state by remember { mutableStateOf<SearchState>(SearchState.Idle) }
+    var attempt by remember { mutableIntStateOf(0) }
+    val cache = remember { HashMap<Pair<String, SearchKind>, List<MusicResult>>() }
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
+    val url = YoutubeUrls.extract(text)
+    val query = text.trim()
+
     LaunchedEffect(Unit) {
         if (text.isEmpty() && status.jobs.isEmpty()) {
-            // La ventana tarda un frame en tener foco: sin la espera no sale el teclado.
-            delay(120)
+            // La hoja tarda en tener foco: sin la espera no sale el teclado.
+            delay(250)
             focus.requestFocus()
             keyboard?.show()
         }
     }
-    val url = YoutubeUrls.extract(text)
-    val invalid = text.isNotBlank() && url == null
-    fun confirm() {
-        val u = url ?: return
-        onDownload(u)
-        text = ""
+    LaunchedEffect(query, kind, attempt, url) {
+        if (query.isEmpty() || url != null) {
+            state = SearchState.Idle
+            return@LaunchedEffect
+        }
+        cache[query to kind]?.let {
+            state = SearchState.Done(it)
+            return@LaunchedEffect
+        }
+        // Espera a que se deje de teclear.
+        delay(350)
+        state = SearchState.Loading((state as? SearchState.Done)?.results ?: (state as? SearchState.Loading)?.previous.orEmpty())
+        state = try {
+            SearchState.Done(MusicSearch.search(query, kind).also { cache[query to kind] = it })
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            SearchState.Failed
+        }
+    }
+
+    fun download(target: String) {
+        onDownload(target)
         keyboard?.hide()
     }
 
-    GlassDialog(onDismiss) {
-        Row(Modifier.padding(start = 18.dp, end = 8.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                "Descargar de YouTube",
-                fontSize = 17.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = EighthTheme.TextPrimary,
-                modifier = Modifier.weight(1f),
-            )
-            GlassIconButton(
-                icon = Icons.Rounded.Close,
-                contentDescription = "Cerrar",
-                onClick = onDismiss,
-                iconSize = 20.dp,
-                tint = EighthTheme.TextSecondary,
-                plain = true,
-            )
-        }
-        BasicTextField(
-            value = text,
-            onValueChange = { text = it },
-            singleLine = true,
-            textStyle = TextStyle(color = EighthTheme.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium),
-            cursorBrush = SolidColor(accent),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { if (folderReady) confirm() }),
-            modifier = Modifier
-                .padding(horizontal = 14.dp, vertical = 4.dp)
-                .fillMaxWidth()
-                .focusRequester(focus),
-            decorationBox = { inner ->
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .clip(RoundedCornerShape(EighthTheme.RadiusM))
-                        .background(Color.White.copy(alpha = 0.06f))
-                        .border(
-                            BorderStroke(
-                                EighthTheme.GlassStrokeWidth,
-                                if (invalid) EighthTheme.Danger.copy(alpha = 0.5f) else EighthTheme.GlassStrokeTop,
-                            ),
-                            RoundedCornerShape(EighthTheme.RadiusM),
-                        )
-                        .padding(start = 14.dp, end = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(Modifier.weight(1f)) {
-                        if (text.isEmpty()) {
-                            Text(
-                                "Pega un enlace de YouTube",
-                                color = EighthTheme.TextTertiary,
-                                fontSize = 15.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        inner()
-                    }
-                    if (text.isEmpty()) {
-                        GlassIconButton(
-                            icon = Icons.Rounded.ContentPaste,
-                            contentDescription = "Pegar",
-                            onClick = { text = clipboardText(context).orEmpty().trim() },
-                            iconSize = 20.dp,
-                            tint = EighthTheme.TextSecondary,
-                            plain = true,
-                        )
-                    } else {
-                        // Botón redondo de descarga dentro del campo: acción
-                        // principal, relleno claro con tinta oscura.
-                        val ready = url != null && folderReady
-                        Box(
-                            Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .background(if (ready) EighthTheme.Solid else Color.White.copy(alpha = 0.1f))
-                                .clickable(enabled = ready) { confirm() },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                Icons.Rounded.Download,
-                                "Descargar",
-                                tint = if (ready) EighthTheme.OnSolid else EighthTheme.TextTertiary,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                    }
-                }
-            },
+    GlassBottomSheet(onDismiss = onDismiss, heightFraction = 1f) {
+        Text(
+            "Descargar",
+            fontSize = 22.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = (-0.5).sp,
+            color = EighthTheme.TextPrimary,
         )
         Text(
-            when {
-                invalid -> "Solo enlaces de YouTube o YouTube Music"
-                !folderReady -> "Para guardar canciones, vuelve a elegir tu carpeta de música y dale permiso"
-                else -> "MP3 con metadatos y portada, en tu carpeta de música · 3 a la vez"
-            },
-            fontSize = 12.sp,
-            color = if (invalid || !folderReady) EighthTheme.Danger else EighthTheme.TextTertiary,
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 2.dp),
+            if (folderReady) "MP3 con portada y datos, en tu carpeta de música"
+            else "Para guardar canciones, vuelve a elegir tu carpeta de música y dale permiso",
+            fontSize = 13.sp,
+            color = if (folderReady) EighthTheme.TextSecondary else EighthTheme.Danger,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
         )
         if (!folderReady) {
-            Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
-                PillButton("Dar permiso", onPickFolder, Modifier.weight(1f), primary = true)
-            }
+            Spacer(Modifier.height(10.dp))
+            PillButton("Dar permiso", onPickFolder, Modifier.fillMaxWidth(), primary = true)
         }
-
-        if (status.jobs.isNotEmpty()) {
-            val anyActive = status.running
-            val anyFinished = status.jobs.any { !it.active }
-            Row(
-                Modifier.padding(start = 18.dp, end = 10.dp, top = 12.dp, bottom = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    "COLA",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 0.5.sp,
-                    color = EighthTheme.TextTertiary,
+        Spacer(Modifier.height(12.dp))
+        SearchField(
+            text = text,
+            onText = { text = it },
+            accent = accent,
+            focus = focus,
+            onSearch = {
+                if (url != null && folderReady) {
+                    download(url)
+                    text = ""
+                } else {
+                    keyboard?.hide()
+                }
+            },
+            onPaste = { text = clipboardText(context).orEmpty().trim() },
+        )
+        when {
+            url != null -> {
+                Spacer(Modifier.height(12.dp))
+                LinkCard(url, enabled = folderReady) {
+                    download(url)
+                    text = ""
+                }
+                Spacer(Modifier.weight(1f))
+            }
+            query.isNotEmpty() -> {
+                Spacer(Modifier.height(10.dp))
+                SegmentedChoice(listOf("Canciones", "Álbumes"), kind.ordinal) { kind = SearchKind.entries[it] }
+                Spacer(Modifier.height(6.dp))
+                Results(
+                    state = state,
+                    jobs = status.jobs,
+                    libraryKeys = libraryKeys,
+                    accent = accent,
+                    canDownload = folderReady,
+                    onDownload = ::download,
+                    onRetrySearch = { attempt++ },
                     modifier = Modifier.weight(1f),
                 )
-                if (anyFinished) TextAction("Limpiar") { Downloads.clearFinished() }
-                if (anyActive) TextAction("Cancelar todo", EighthTheme.Danger) { onCancelDownload() }
+                if (status.running) {
+                    QueueStrip(status, accent) { text = "" }
+                }
             }
-            LazyColumn(
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 380.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+            status.jobs.isNotEmpty() -> QueueList(status, accent, onCancelDownload, Modifier.weight(1f))
+            else -> EmptyHint(Modifier.weight(1f))
+        }
+        Spacer(Modifier.navigationBarsPadding().imePadding().height(8.dp))
+    }
+}
+
+@Composable
+private fun SearchField(
+    text: String,
+    onText: (String) -> Unit,
+    accent: Color,
+    focus: FocusRequester,
+    onSearch: () -> Unit,
+    onPaste: () -> Unit,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .glass()
+            .padding(start = 12.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Rounded.Search, null, tint = EighthTheme.TextSecondary, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(10.dp))
+        BasicTextField(
+            value = text,
+            onValueChange = onText,
+            singleLine = true,
+            textStyle = TextStyle(fontSize = 15.sp, color = EighthTheme.TextPrimary),
+            cursorBrush = SolidColor(accent),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { onSearch() }),
+            decorationBox = { inner ->
+                Box(contentAlignment = Alignment.CenterStart, modifier = Modifier.padding(vertical = 12.dp)) {
+                    if (text.isEmpty()) {
+                        Text(
+                            "Busca en YouTube Music o pega un enlace",
+                            fontSize = 15.sp,
+                            color = EighthTheme.TextTertiary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    inner()
+                }
+            },
+            modifier = Modifier
+                .weight(1f)
+                .focusRequester(focus),
+        )
+        GlassIconButton(
+            icon = if (text.isEmpty()) Icons.Rounded.ContentPaste else Icons.Rounded.Close,
+            contentDescription = if (text.isEmpty()) "Pegar" else "Limpiar",
+            onClick = { if (text.isEmpty()) onPaste() else onText("") },
+            iconSize = 19.dp,
+            tint = EighthTheme.TextSecondary,
+            plain = true,
+        )
+    }
+}
+
+/** Enlace pegado: una tarjeta con lo que se va a bajar y el botón. */
+@Composable
+private fun LinkCard(url: String, enabled: Boolean, onDownload: () -> Unit) {
+    val single = YoutubeUrls.isSingleTrack(url)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .glassCard()
+            .padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            if (single) Icons.Rounded.MusicNote else Icons.Rounded.Album,
+            null,
+            tint = EighthTheme.TextSecondary,
+            modifier = Modifier.size(22.dp),
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                when {
+                    single -> "Canción de YouTube"
+                    YoutubeUrls.isMusicAlbum(url) -> "Álbum de YouTube Music"
+                    else -> "Lista de YouTube"
+                },
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = EighthTheme.TextPrimary,
+            )
+            Text(
+                url.substringAfter("://"),
+                fontSize = 12.sp,
+                color = EighthTheme.TextTertiary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        DownloadCircle(enabled = enabled, primary = true, onClick = onDownload)
+    }
+}
+
+@Composable
+private fun Results(
+    state: SearchState,
+    jobs: List<DownloadJob>,
+    libraryKeys: Set<String>,
+    accent: Color,
+    canDownload: Boolean,
+    onDownload: (String) -> Unit,
+    onRetrySearch: () -> Unit,
+    modifier: Modifier,
+) {
+    val results = when (state) {
+        is SearchState.Done -> state.results
+        is SearchState.Loading -> state.previous
+        else -> emptyList()
+    }
+    Box(modifier.fillMaxWidth()) {
+        when {
+            state is SearchState.Failed -> Column(
+                Modifier.align(Alignment.Center),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                // Lo más reciente arriba.
-                items(status.jobs.asReversed(), key = { it.id }) { job ->
-                    JobCard(
-                        job = job,
+                Text("No se pudo buscar", color = EighthTheme.TextSecondary, fontSize = 14.sp)
+                Spacer(Modifier.height(10.dp))
+                PillButton("Reintentar", onRetrySearch, icon = Icons.Rounded.Refresh)
+            }
+            state is SearchState.Done && results.isEmpty() ->
+                Text("Sin resultados", color = EighthTheme.TextSecondary, fontSize = 14.sp, modifier = Modifier.align(Alignment.Center))
+            results.isEmpty() -> CircularProgressIndicator(
+                color = accent,
+                strokeWidth = 2.5.dp,
+                modifier = Modifier.size(28.dp).align(Alignment.Center),
+            )
+            else -> LazyColumn(
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { alpha = if (state is SearchState.Loading) 0.5f else 1f },
+                contentPadding = PaddingValues(vertical = 4.dp),
+            ) {
+                items(results, key = { it.kind.name + it.id }) { r ->
+                    val inLibrary = when (r.kind) {
+                        SearchKind.SONGS -> LibraryMatch.key(r.title, r.artist) in libraryKeys
+                        SearchKind.ALBUMS -> "album:" + LibraryMatch.key(r.title, r.artist) in libraryKeys
+                    }
+                    ResultRow(
+                        result = r,
+                        job = jobs.lastOrNull { it.url == r.url },
+                        inLibrary = inLibrary,
                         accent = accent,
-                        expanded = job.id in expanded,
-                        onToggle = { expanded = if (job.id in expanded) expanded - job.id else expanded + job.id },
+                        canDownload = canDownload,
+                        onDownload = { onDownload(r.url) },
                     )
                 }
             }
         }
-        Spacer(Modifier.height(6.dp))
+        if (state is SearchState.Loading && results.isNotEmpty()) {
+            LinearProgressIndicator(
+                modifier = Modifier.fillMaxWidth().height(2.dp).align(Alignment.TopCenter),
+                color = accent,
+                trackColor = Color.Transparent,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ResultRow(
+    result: MusicResult,
+    job: DownloadJob?,
+    inLibrary: Boolean,
+    accent: Color,
+    canDownload: Boolean,
+    onDownload: () -> Unit,
+) {
+    val context = LocalContext.current
+    val isAlbum = result.kind == SearchKind.ALBUMS
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(EighthTheme.RadiusM))
+            .clickable(enabled = job == null && canDownload, onClick = onDownload)
+            .heightIn(min = 60.dp)
+            .padding(start = 2.dp, end = 2.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RemoteThumb(result.thumbnail, size = 48.dp, fallback = if (isAlbum) Icons.Rounded.Album else Icons.Rounded.MusicNote)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                result.title,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium,
+                letterSpacing = (-0.2).sp,
+                color = EighthTheme.TextPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (inLibrary) {
+                    Icon(Icons.Rounded.CheckCircle, "En tu biblioteca", tint = Success, modifier = Modifier.size(13.dp))
+                    Spacer(Modifier.width(4.dp))
+                }
+                Text(
+                    resultSubtitle(result, job),
+                    fontSize = 13.sp,
+                    color = if (job != null && !job.active && (job.error != null || job.failed > 0)) EighthTheme.Danger else EighthTheme.TextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        Spacer(Modifier.width(8.dp))
+        when {
+            job == null -> DownloadCircle(enabled = canDownload, primary = false, onClick = onDownload)
+            job.active -> Box(
+                Modifier
+                    .size(38.dp)
+                    .clip(CircleShape)
+                    .clickable { Downloads.cancelJob(job.id) },
+                contentAlignment = Alignment.Center,
+            ) {
+                val p = if (job.resolving || (job.single && job.items.firstOrNull()?.progress == null)) null else job.progress
+                if (p == null) {
+                    CircularProgressIndicator(color = accent, strokeWidth = 2.5.dp, modifier = Modifier.size(26.dp))
+                } else {
+                    CircularProgressIndicator(
+                        progress = { p },
+                        color = accent,
+                        trackColor = Color.White.copy(alpha = 0.12f),
+                        strokeWidth = 2.5.dp,
+                        gapSize = 0.dp,
+                        modifier = Modifier.size(26.dp),
+                    )
+                }
+                Icon(Icons.Rounded.Close, "Cancelar", tint = EighthTheme.TextSecondary, modifier = Modifier.size(13.dp))
+            }
+            job.done > 0 && job.failed == 0 -> Box(Modifier.size(38.dp), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.CheckCircle, "Guardada", tint = Success, modifier = Modifier.size(24.dp))
+            }
+            else -> SmallAction(Icons.Rounded.Refresh, "Reintentar") { Downloads.retryJob(context, job.id) }
+        }
+    }
+}
+
+private fun resultSubtitle(r: MusicResult, job: DownloadJob?): String {
+    if (job != null) {
+        when {
+            job.resolving -> return "Leyendo el álbum…"
+            job.active && job.single -> return job.items.firstOrNull()?.let(::itemLabel) ?: "En cola"
+            job.active -> return "${job.done} de ${job.items.count { it.state != ItemState.CANCELED }}"
+            job.error != null -> return job.error
+            job.failed > 0 -> return if (job.single) "Falló" else "${job.failed} ${if (job.failed == 1) "falló" else "fallaron"}"
+            job.done > 0 -> return if (job.single) "Guardada" else "${job.done} canciones guardadas"
+        }
+    }
+    return when (r.kind) {
+        SearchKind.SONGS -> listOfNotNull(r.artist, r.album, r.detail)
+        SearchKind.ALBUMS -> listOfNotNull(r.album, r.artist, r.detail)
+    }.joinToString(" · ")
+}
+
+/** Botón redondo de descarga: claro y sólido en el enlace, de cristal en las filas. */
+@Composable
+private fun DownloadCircle(enabled: Boolean, primary: Boolean, onClick: () -> Unit) {
+    val bg = when {
+        !enabled -> Color.White.copy(alpha = 0.06f)
+        primary -> EighthTheme.Solid
+        else -> Color.White.copy(alpha = 0.09f)
+    }
+    val fg = when {
+        !enabled -> EighthTheme.TextTertiary
+        primary -> EighthTheme.OnSolid
+        else -> EighthTheme.TextPrimary
+    }
+    Box(
+        Modifier
+            .size(38.dp)
+            .clip(CircleShape)
+            .background(bg)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(Icons.Rounded.Download, "Descargar", tint = fg, modifier = Modifier.size(20.dp))
+    }
+}
+
+/** Miniatura de un resultado, bajada de internet y guardada en memoria. */
+@Composable
+private fun RemoteThumb(url: String?, size: Dp, fallback: ImageVector) {
+    val bytes by produceState(RemoteThumbs.peek(url), url) {
+        if (value == null && url != null) value = RemoteThumbs.load(url)
+    }
+    val art = rememberArtBitmap(bytes, targetSize = size)
+    Box(
+        Modifier
+            .size(size)
+            .clip(RoundedCornerShape(EighthTheme.RadiusS))
+            .background(EighthTheme.GlassSurfaceLight),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (art != null) {
+            Image(art, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        } else {
+            Icon(fallback, null, tint = EighthTheme.TextTertiary, modifier = Modifier.size(size * 0.45f))
+        }
+    }
+}
+
+private object RemoteThumbs {
+    private val cache = object : LruCache<String, ByteArray>(6 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: ByteArray) = value.size
+    }
+
+    fun peek(url: String?): ByteArray? = url?.let { cache.get(it) }
+
+    suspend fun load(url: String): ByteArray? = withContext(Dispatchers.IO) {
+        runCatching {
+            LyricsHttp.DefaultClient.newCall(Request.Builder().url(url).build()).execute().use { r ->
+                if (r.isSuccessful) r.body?.bytes() else null
+            }
+        }.getOrNull()?.also { cache.put(url, it) }
+    }
+}
+
+/** Mientras se busca, una franja abajo recuerda que hay descargas en marcha. */
+@Composable
+private fun QueueStrip(status: DownloadStatus, accent: Color, onShow: () -> Unit) {
+    val running = status.jobs.filter { it.active }
+    Row(
+        Modifier
+            .padding(top = 8.dp)
+            .fillMaxWidth()
+            .glassCard()
+            .clickable(onClick = onShow)
+            .padding(start = 14.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CircularProgressIndicator(color = accent, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(10.dp))
+        Text(
+            if (running.size == 1) "Descargando 1 enlace" else "Descargando ${running.size} enlaces",
+            fontSize = 13.5.sp,
+            fontWeight = FontWeight.Medium,
+            color = EighthTheme.TextPrimary,
+            modifier = Modifier.weight(1f),
+        )
+        Text("Ver cola", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = EighthTheme.TextSecondary)
+    }
+}
+
+@Composable
+private fun EmptyHint(modifier: Modifier) {
+    Column(
+        modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(Icons.Rounded.Search, null, tint = EighthTheme.TextTertiary, modifier = Modifier.size(36.dp))
+        Spacer(Modifier.height(10.dp))
+        Text("Busca una canción o un álbum", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = EighthTheme.TextSecondary)
+        Text("o pega un enlace de YouTube", fontSize = 13.sp, color = EighthTheme.TextTertiary)
+    }
+}
+
+/** La cola de descargas: lo más reciente arriba. */
+@Composable
+private fun QueueList(status: DownloadStatus, accent: Color, onCancelAll: () -> Unit, modifier: Modifier) {
+    var expanded by remember { mutableStateOf(setOf<Long>()) }
+    Column(modifier.fillMaxWidth()) {
+        Row(
+            Modifier.padding(start = 4.dp, top = 14.dp, bottom = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "COLA",
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.5.sp,
+                color = EighthTheme.TextTertiary,
+                modifier = Modifier.weight(1f),
+            )
+            if (status.jobs.any { !it.active }) TextAction("Limpiar") { Downloads.clearFinished() }
+            if (status.running) TextAction("Cancelar todo", EighthTheme.Danger) { onCancelAll() }
+        }
+        LazyColumn(
+            Modifier.fillMaxWidth().weight(1f),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(vertical = 6.dp),
+        ) {
+            items(status.jobs.asReversed(), key = { it.id }) { job ->
+                JobCard(
+                    job = job,
+                    accent = accent,
+                    expanded = job.id in expanded,
+                    onToggle = { expanded = if (job.id in expanded) expanded - job.id else expanded + job.id },
+                )
+            }
+        }
     }
 }
 

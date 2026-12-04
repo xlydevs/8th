@@ -424,7 +424,7 @@ private fun CrossfadeRow(accent: Color) {
 
 /** Selector en cápsulas (una activa, en sólido), para opciones cortas. */
 @Composable
-private fun SegmentedChoice(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+internal fun SegmentedChoice(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEachIndexed { i, label ->
             val on = i == selected
