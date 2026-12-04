@@ -4,6 +4,7 @@ import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -110,19 +111,18 @@ fun rememberSheetCollapseState(listState: LazyListState): SheetCollapseState {
 }
 
 /**
- * Portada grande de la cabecera: se encoge y se desvanece al subir, anclada
- * abajo para que no se separe del título.
+ * Marco de la portada grande de la cabecera: se encoge y se desvanece al
+ * subir, anclado abajo para que no se separe del título. [content] pinta
+ * dentro, ya recortado.
  */
 @Composable
-fun SheetHeroCover(
+fun SheetHeroFrame(
     /** 0..1, ver [SheetCollapseState.headerProgress] (lambda: sin recomponer). */
     progress: () -> Float,
-    art: ByteArray?,
     color: Color,
     size: Dp,
-    fallbackIcon: ImageVector,
+    content: @Composable BoxScope.() -> Unit,
 ) {
-    val cover = rememberArtBitmap(art, size)
     val shape = RoundedCornerShape(EighthTheme.RadiusL)
     Box(
         Modifier
@@ -139,7 +139,21 @@ fun SheetHeroCover(
             .clip(shape)
             .background(EighthTheme.GlassSurfaceLight),
         contentAlignment = Alignment.Center,
-    ) {
+        content = content,
+    )
+}
+
+/** [SheetHeroFrame] con una carátula (o un icono si no hay). */
+@Composable
+fun SheetHeroCover(
+    progress: () -> Float,
+    art: ByteArray?,
+    color: Color,
+    size: Dp,
+    fallbackIcon: ImageVector,
+) {
+    val cover = rememberArtBitmap(art, size)
+    SheetHeroFrame(progress, color, size) {
         if (cover != null) {
             Image(cover, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         } else {

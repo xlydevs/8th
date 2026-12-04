@@ -1,6 +1,31 @@
 package com.xly.u_8th.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.HideImage
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.style.TextAlign
+import com.xly.u_8th.util.AppStrings
+import com.xly.u_8th.util.fmtMs
+import com.xly.u_8th.util.normSearch
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -28,9 +53,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
-import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -46,7 +69,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -78,271 +100,703 @@ private fun summaryOf(songs: List<Song>): String {
     val totalMs = songs.sumOf { it.durationMs ?: 0L }
     return buildString {
         append(if (songs.size == 1) "1 canción" else "${songs.size} canciones")
-        if (totalMs > 0) append(" · ").append(totalMs / 60_000).append(" min")
+        if (totalMs > 0) append(" · ").append(formatListLength(totalMs))
     }
 }
+
+/**
+ * Carátulas de hasta 4 álbumes distintos de la lista, para el mosaico. Sin
+ * `remember`: Song.equals solo compara la ruta y una portada que llega
+ * después no invalidaría la caché; parar en 4 lo deja barato.
+ */
+private fun mosaicArts(songs: List<Song>): List<ByteArray> {
+    val seen = HashSet<String>()
+    val out = ArrayList<ByteArray>(4)
+    for (song in songs) {
+        val art = song.albumArt ?: continue
+        if (seen.add(song.album ?: song.path)) {
+            out += art
+            if (out.size == 4) break
+        }
+    }
+    return out
+}
+
+/**
+ * Portada de una playlist, a todo el hueco del padre: la elegida por el
+ * usuario; si no, un mosaico 2×2 con 4 álbumes distintos, la única carátula
+ * que haya o un icono.
+ */
+@Composable
+private fun PlaylistArtwork(customCover: ByteArray?, songs: List<Song>, size: Dp) {
+    val arts = if (customCover != null) listOf(customCover) else mosaicArts(songs)
+    Box(Modifier.fillMaxSize().background(EighthTheme.GlassSurfaceLight), contentAlignment = Alignment.Center) {
+        when {
+            arts.size >= 4 -> Column(Modifier.fillMaxSize()) {
+                for (rowArts in arts.chunked(2)) {
+                    Row(Modifier.weight(1f).fillMaxWidth()) {
+                        for (art in rowArts) {
+                            val bmp = rememberArtBitmap(art, size / 2)
+                            Box(Modifier.weight(1f).fillMaxHeight()) {
+                                if (bmp != null) {
+                                    Image(bmp, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            arts.isNotEmpty() -> {
+                val bmp = rememberArtBitmap(arts.first(), size)
+                if (bmp != null) {
+                    Image(bmp, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                }
+            }
+            else -> Icon(
+                Icons.AutoMirrored.Rounded.QueueMusic,
+                null,
+                tint = EighthTheme.TextTertiary,
+                modifier = Modifier.size(size * 0.3f),
+            )
+        }
+    }
+}
+
+/** Carátula representativa (fondo, color de acento): la propia o la primera. */
+private fun playlistCoverArt(customCover: ByteArray?, songs: List<Song>): ByteArray? =
+    customCover ?: songs.firstOrNull { it.albumArt != null }?.albumArt
 
 // ---------------------------------------------------------------------------
 // Pestaña
 // ---------------------------------------------------------------------------
 
+/**
+ * Pestaña Listas: cuadrícula de portadas grandes con nombre y recuento
+ * debajo, como la biblioteca de los reproductores actuales. La primera
+ * celda crea una playlist nueva.
+ */
 @Composable
 fun PlaylistsTab(
     playlists: List<Playlist>,
     songsByPath: Map<String, Song>,
+    covers: Map<String, ByteArray>,
     onCreate: () -> Unit,
     onOpen: (Playlist) -> Unit,
     modifier: Modifier = Modifier,
     bottomContentPadding: Dp = 8.dp,
 ) {
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp + bottomContentPadding),
-    ) {
-        item(key = "create") { NewPlaylistRow(onCreate) }
-        if (playlists.isEmpty()) {
-            item(key = "empty") {
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(top = 48.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Rounded.PlaylistPlay,
-                        null,
-                        tint = EighthTheme.TextTertiary,
-                        modifier = Modifier.size(44.dp),
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Text("Sin playlists", color = EighthTheme.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(4.dp))
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        // 2 columnas en móvil, más en pantallas anchas.
+        val columns = ((maxWidth - 32.dp) / 170.dp).toInt().coerceAtLeast(2)
+        val cellSize = (maxWidth - 32.dp - 14.dp * (columns - 1)) / columns
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(columns),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp + bottomContentPadding),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            item(key = "create") { NewPlaylistTile(onCreate) }
+            items(playlists, key = { it.id }) { playlist ->
+                val songs = remember(playlist, songsByPath) { playlist.resolve(songsByPath) }
+                PlaylistTile(
+                    playlist = playlist,
+                    songs = songs,
+                    customCover = covers[playlist.id],
+                    cellSize = cellSize,
+                    onClick = { onOpen(playlist) },
+                )
+            }
+            if (playlists.isEmpty()) {
+                item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
                     Text(
-                        "Crea una y añade canciones desde su menú ···",
+                        "Crea una playlist y añade canciones desde ella\no desde el menú ··· de cualquier canción",
                         color = EighthTheme.TextSecondary,
                         fontSize = 13.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
                     )
                 }
             }
         }
-        items(playlists, key = { it.id }) { playlist ->
-            val songs = remember(playlist, songsByPath) { playlist.resolve(songsByPath) }
-            PlaylistRow(playlist, songs, onClick = { onOpen(playlist) })
-        }
     }
 }
 
 @Composable
-private fun NewPlaylistRow(onClick: () -> Unit) {
-    Row(
-        Modifier
-            .padding(bottom = 7.dp)
-            .fillMaxWidth()
-            .glassCard()
-            .pressClickable(pressedScale = 0.97f, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        // Mismo hueco que la carátula de una playlist (52 dp): las filas alinean.
+private fun NewPlaylistTile(onClick: () -> Unit) {
+    val shape = RoundedCornerShape(EighthTheme.RadiusL)
+    Column(Modifier.pressClickable(pressedScale = 0.96f, onClick = onClick)) {
         Box(
             Modifier
-                .size(52.dp)
-                .clip(RoundedCornerShape(EighthTheme.RadiusS))
-                .background(Color.White.copy(alpha = 0.06f)),
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .clip(shape)
+                .background(Color.White.copy(alpha = 0.05f))
+                .border(BorderStroke(0.8.dp, EighthTheme.GlassBorderStrong), shape),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Rounded.Add, null, tint = EighthTheme.TextPrimary, modifier = Modifier.size(24.dp))
+            Box(
+                Modifier
+                    .size(52.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.08f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Rounded.Add, null, tint = EighthTheme.TextPrimary, modifier = Modifier.size(28.dp))
+            }
         }
-        Spacer(Modifier.width(12.dp))
-        Text(
-            "Nueva playlist",
-            fontSize = 15.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = (-0.2).sp,
-            color = EighthTheme.TextPrimary,
-        )
+        TileLabels("Nueva playlist", "Crear")
     }
 }
 
 @Composable
-private fun PlaylistRow(playlist: Playlist, songs: List<Song>, onClick: () -> Unit) {
-    Row(
-        Modifier
-            .padding(bottom = 7.dp)
-            .fillMaxWidth()
-            .glassCard()
-            .pressClickable(pressedScale = 0.97f, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        PlaylistCover(songs, 52.dp)
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                playlist.name,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = (-0.2).sp,
-                color = EighthTheme.TextPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(summaryOf(songs), fontSize = 12.sp, color = EighthTheme.TextSecondary, maxLines = 1)
+private fun PlaylistTile(
+    playlist: Playlist,
+    songs: List<Song>,
+    customCover: ByteArray?,
+    cellSize: Dp,
+    onClick: () -> Unit,
+) {
+    Column(Modifier.pressClickable(pressedScale = 0.96f, onClick = onClick)) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .clip(RoundedCornerShape(EighthTheme.RadiusL)),
+        ) {
+            PlaylistArtwork(customCover, songs, cellSize)
         }
-        Icon(Icons.Rounded.ChevronRight, null, tint = EighthTheme.TextTertiary, modifier = Modifier.size(20.dp))
+        TileLabels(playlist.name, summaryOf(songs))
     }
 }
 
-/** Portada: la primera carátula disponible de la lista, o un icono. */
 @Composable
-private fun PlaylistCover(songs: List<Song>, size: Dp) {
-    val aura = animatedAura()
-    val cover = rememberArtBitmap(songs.firstOrNull { it.albumArt != null }?.albumArt, size)
-    val shape = RoundedCornerShape(size * 0.2f)
-    Box(
-        Modifier
-            .size(size)
-            .clip(shape)
-            .background(EighthTheme.GlassSurfaceLight)
-            .border(BorderStroke(0.7.dp, EighthTheme.GlassBorderStrong), shape),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (cover != null) {
-            Image(cover, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-        } else {
-            Icon(Icons.AutoMirrored.Rounded.PlaylistPlay, null, tint = EighthTheme.accent(aura), modifier = Modifier.size(size * 0.42f))
-        }
-    }
+private fun TileLabels(title: String, subtitle: String) {
+    Spacer(Modifier.height(8.dp))
+    Text(
+        title,
+        fontSize = 14.sp,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = (-0.2).sp,
+        color = EighthTheme.TextPrimary,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.padding(horizontal = 2.dp),
+    )
+    Text(
+        subtitle,
+        fontSize = 12.sp,
+        color = EighthTheme.TextTertiary,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.padding(horizontal = 2.dp),
+    )
 }
 
 // ---------------------------------------------------------------------------
 // Ficha de playlist
 // ---------------------------------------------------------------------------
 
+/**
+ * Ficha de playlist con el mismo lenguaje que la del álbum: fondo y acento
+ * de su portada, portada grande que se recoge en una barra al bajar,
+ * acciones y filas planas. La portada se cambia tocándola (o desde ···).
+ */
 @Composable
 fun PlaylistDetailsSheet(
     playlist: Playlist,
     songs: List<Song>,
+    customCover: ByteArray?,
     currentSongPath: String?,
     onPlay: (Int) -> Unit,
     onPlayShuffled: () -> Unit,
     onAddToNext: (Song) -> Unit,
     onAddToEnd: (Song) -> Unit,
     onRemove: (Song) -> Unit,
+    onAddSongs: () -> Unit,
+    onChangeCover: () -> Unit,
+    onRemoveCover: () -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val aura = animatedAura()
-    GlassBottomSheet(onDismiss = onDismiss, heightFraction = 1f) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.shadow(12.dp, RoundedCornerShape(15.dp), spotColor = aura.copy(alpha = 0.4f), ambientColor = Color.Transparent),
+    val coverArt = playlistCoverArt(customCover, songs)
+    val coverColor = rememberCoverColor(coverArt) ?: aura
+    val accent by animateColorAsState(EighthTheme.accent(coverColor), tween(300), label = "playlistAccent")
+    val listState = rememberLazyListState()
+    val collapse = rememberSheetCollapseState(listState)
+
+    GlassBottomSheet(
+        onDismiss = onDismiss,
+        heightFraction = 1f,
+        backdrop = { LibraryBackdrop(art = coverArt, aura = { coverColor }) },
+    ) {
+        Box(Modifier.weight(1f)) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .fadeUnderBar { collapse.barReveal },
             ) {
-                PlaylistCover(songs, 76.dp)
-            }
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    playlist.name,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.4).sp,
-                    color = EighthTheme.TextPrimary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text("Playlist", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = EighthTheme.accent(aura))
-                Text(summaryOf(songs), fontSize = 12.sp, color = EighthTheme.TextTertiary)
-            }
-            var menuOpen by remember { mutableStateOf(false) }
-            Box {
-                RowMoreButton(
-                    open = menuOpen,
-                    onClick = { menuOpen = true },
-                    contentDescription = "Opciones de la playlist",
-                )
-                GlassDropdownMenu(
-                    expanded = menuOpen,
-                    onDismissRequest = { menuOpen = false },
-                ) {
-                    GlassMenuItem(
-                        label = "Renombrar",
-                        icon = Icons.Rounded.Edit,
-                        onClick = {
-                            menuOpen = false
-                            onRename()
-                        },
-                    )
-                    GlassMenuItem(
-                        label = "Eliminar playlist",
-                        icon = Icons.Rounded.DeleteOutline,
-                        destructive = true,
-                        onClick = {
-                            menuOpen = false
-                            onDelete()
-                        },
+                item(key = SHEET_HEADER_KEY) {
+                    PlaylistHeader(
+                        progress = { collapse.headerProgress },
+                        playlist = playlist,
+                        songs = songs,
+                        customCover = customCover,
+                        coverColor = coverColor,
+                        accent = accent,
+                        onChangeCover = onChangeCover,
                     )
                 }
-            }
-        }
-        Spacer(Modifier.height(14.dp))
-        Row {
-            PillButton(
-                label = "Reproducir",
-                onClick = {
-                    onDismiss()
-                    onPlay(0)
-                },
-                modifier = Modifier.weight(1f),
-                icon = Icons.Rounded.PlayArrow,
-                primary = true,
-                enabled = songs.isNotEmpty(),
-            )
-            Spacer(Modifier.width(10.dp))
-            PillButton(
-                label = "Aleatorio",
-                onClick = {
-                    onDismiss()
-                    onPlayShuffled()
-                },
-                modifier = Modifier.weight(1f),
-                icon = Icons.Rounded.Shuffle,
-                enabled = songs.isNotEmpty(),
-            )
-        }
-        Spacer(Modifier.height(12.dp))
-        SheetDivider()
-        Spacer(Modifier.height(12.dp))
-        if (songs.isEmpty()) {
-            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                Text(
-                    "Añade canciones con «Añadir a playlist»\nen el menú ··· de cualquier canción",
-                    color = EighthTheme.TextSecondary,
-                    fontSize = 13.sp,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                )
-            }
-        } else {
-            LazyColumn(Modifier.weight(1f)) {
+                item(key = "actions") {
+                    Row(Modifier.padding(top = 18.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        PillButton(
+                            label = "Reproducir",
+                            onClick = {
+                                onDismiss()
+                                onPlay(0)
+                            },
+                            modifier = Modifier.weight(1f),
+                            icon = Icons.Rounded.PlayArrow,
+                            primary = true,
+                            enabled = songs.isNotEmpty(),
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        PillButton(
+                            label = "Aleatorio",
+                            onClick = {
+                                onDismiss()
+                                onPlayShuffled()
+                            },
+                            modifier = Modifier.weight(1f),
+                            icon = Icons.Rounded.Shuffle,
+                            enabled = songs.isNotEmpty(),
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        GlassIconButton(
+                            icon = Icons.Rounded.Add,
+                            contentDescription = "Añadir canciones",
+                            onClick = onAddSongs,
+                            size = EighthTheme.IconButtonM,
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        PlaylistMenu(
+                            hasCustomCover = customCover != null,
+                            onChangeCover = onChangeCover,
+                            onRemoveCover = onRemoveCover,
+                            onRename = onRename,
+                            onDelete = onDelete,
+                        )
+                    }
+                }
+                if (songs.isEmpty()) {
+                    item(key = "empty") {
+                        Column(
+                            Modifier.fillMaxWidth().padding(top = 28.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text(
+                                "Esta playlist está vacía",
+                                color = EighthTheme.TextPrimary,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                "Busca en tu biblioteca y elige qué añadir",
+                                color = EighthTheme.TextSecondary,
+                                fontSize = 13.sp,
+                            )
+                            Spacer(Modifier.height(14.dp))
+                            PillButton(
+                                label = "Añadir canciones",
+                                onClick = onAddSongs,
+                                icon = Icons.Rounded.Add,
+                                primary = true,
+                                color = accent,
+                            )
+                        }
+                    }
+                }
                 items(
                     count = songs.size,
                     key = { index -> songs[index].path },
                 ) { index ->
                     val song = songs[index]
-                    SongTile(
+                    PlaylistTrackRow(
                         song = song,
                         isCurrent = currentSongPath != null && currentSongPath == song.playUri,
+                        accent = accent,
                         onTap = {
                             onDismiss()
                             onPlay(index)
                         },
                         onAddToNext = { onAddToNext(song) },
                         onAddToEnd = { onAddToEnd(song) },
-                        onRemoveFromPlaylist = { onRemove(song) },
+                        onRemove = { onRemove(song) },
+                    )
+                }
+                item(key = "bottom") {
+                    Spacer(Modifier.navigationBarsPadding().height(16.dp))
+                }
+            }
+            CollapsedSheetBar(
+                reveal = collapse.barReveal,
+                title = playlist.name,
+                coverArt = coverArt,
+                fallbackIcon = Icons.AutoMirrored.Rounded.QueueMusic,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PlaylistHeader(
+    progress: () -> Float,
+    playlist: Playlist,
+    songs: List<Song>,
+    customCover: ByteArray?,
+    coverColor: Color,
+    accent: Color,
+    onChangeCover: () -> Unit,
+) {
+    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+        val coverSize = (maxWidth * 0.62f).coerceAtMost(260.dp)
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+            Spacer(Modifier.height(4.dp))
+            Box(Modifier.pressClickable(pressedScale = 0.97f, onClickLabel = "Cambiar portada", onClick = onChangeCover)) {
+                SheetHeroFrame(progress = progress, color = coverColor, size = coverSize) {
+                    PlaylistArtwork(customCover, songs, coverSize)
+                    // Pista de que la portada se puede cambiar.
+                    Box(
+                        Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(10.dp)
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(Color.Black.copy(alpha = 0.45f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.Rounded.Edit, null, tint = Color.White, modifier = Modifier.size(17.dp))
+                    }
+                }
+            }
+            Spacer(Modifier.height(20.dp))
+            Text(
+                playlist.name,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.5).sp,
+                lineHeight = 26.sp,
+                color = EighthTheme.TextPrimary,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text("Playlist", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = accent)
+            Spacer(Modifier.height(2.dp))
+            Text(summaryOf(songs), fontSize = 12.sp, color = EighthTheme.TextTertiary)
+        }
+    }
+}
+
+@Composable
+private fun PlaylistMenu(
+    hasCustomCover: Boolean,
+    onChangeCover: () -> Unit,
+    onRemoveCover: () -> Unit,
+    onRename: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    var menuOpen by remember { mutableStateOf(false) }
+    Box {
+        GlassIconButton(
+            icon = Icons.Rounded.MoreHoriz,
+            contentDescription = "Opciones de la playlist",
+            onClick = { menuOpen = true },
+            size = EighthTheme.IconButtonM,
+            active = menuOpen,
+        )
+        GlassDropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            GlassMenuItem(
+                label = "Cambiar portada",
+                icon = Icons.Rounded.Image,
+                onClick = {
+                    menuOpen = false
+                    onChangeCover()
+                },
+            )
+            if (hasCustomCover) {
+                GlassMenuItem(
+                    label = "Quitar portada",
+                    icon = Icons.Rounded.HideImage,
+                    onClick = {
+                        menuOpen = false
+                        onRemoveCover()
+                    },
+                )
+            }
+            GlassMenuItem(
+                label = "Renombrar",
+                icon = Icons.Rounded.Edit,
+                onClick = {
+                    menuOpen = false
+                    onRename()
+                },
+            )
+            GlassMenuItem(
+                label = "Eliminar playlist",
+                icon = Icons.Rounded.DeleteOutline,
+                destructive = true,
+                onClick = {
+                    menuOpen = false
+                    onDelete()
+                },
+            )
+        }
+    }
+}
+
+/** Fila plana de canción, como las pistas del álbum pero con carátula (la lista mezcla álbumes). */
+@Composable
+private fun PlaylistTrackRow(
+    song: Song,
+    isCurrent: Boolean,
+    accent: Color,
+    onTap: () -> Unit,
+    onAddToNext: () -> Unit,
+    onAddToEnd: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(EighthTheme.RadiusM))
+            .background(if (isCurrent) accent.copy(alpha = 0.12f) else Color.Transparent)
+            .clickable(onClick = onTap)
+            .heightIn(min = 56.dp)
+            .padding(start = 4.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SongArtThumb(song, isCurrent = isCurrent, size = 44.dp, radius = EighthTheme.RadiusS)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                song.displayTitle,
+                fontSize = 15.sp,
+                fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Medium,
+                letterSpacing = (-0.2).sp,
+                color = if (isCurrent) accent else EighthTheme.TextPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                song.artist ?: song.album ?: AppStrings.UNKNOWN,
+                fontSize = 12.sp,
+                color = EighthTheme.TextSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        song.durationMs?.takeIf { it > 0 }?.let { d ->
+            Spacer(Modifier.width(8.dp))
+            Text(fmtMs(d), fontSize = 13.sp, color = EighthTheme.TextTertiary, maxLines = 1)
+        }
+        SongMenuButton(
+            onAddToNext = onAddToNext,
+            onAddToEnd = onAddToEnd,
+            onRemoveFromPlaylist = onRemove,
+        )
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Añadir canciones desde la playlist
+// ---------------------------------------------------------------------------
+
+/**
+ * Buscador de la biblioteca para añadir canciones a una playlist: se marcan
+ * varias y se añaden de una vez, en el orden en que se marcaron. Las que
+ * ya están en la lista salen marcadas y no se pueden tocar.
+ */
+@Composable
+fun AddSongsSheet(
+    playlistName: String,
+    library: List<Song>,
+    alreadyIn: Set<String>,
+    onAdd: (List<Song>) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val accent = EighthTheme.accent(animatedAura())
+    var query by remember { mutableStateOf("") }
+    var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
+    // Texto normalizado una vez por canción: filtrar al teclear es barato.
+    val haystack = remember(library) {
+        library.map { normSearch(listOfNotNull(it.displayTitle, it.artist, it.album).joinToString(" ")) }
+    }
+    val visible = remember(library, haystack, query) {
+        val terms = normSearch(query).split(' ').filter { it.isNotEmpty() }
+        if (terms.isEmpty()) library
+        else library.filterIndexed { i, _ -> terms.all { it in haystack[i] } }
+    }
+    val focusManager = LocalFocusManager.current
+
+    GlassBottomSheet(onDismiss = onDismiss, heightFraction = 1f) {
+        Text(
+            "Añadir canciones",
+            fontSize = 22.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = (-0.5).sp,
+            color = EighthTheme.TextPrimary,
+        )
+        Text(
+            "a $playlistName",
+            fontSize = 13.sp,
+            color = EighthTheme.TextSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(12.dp))
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .glass()
+                .padding(horizontal = 12.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Rounded.Search, null, tint = EighthTheme.TextSecondary, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(10.dp))
+            BasicTextField(
+                value = query,
+                onValueChange = { query = it },
+                singleLine = true,
+                textStyle = TextStyle(fontSize = 15.sp, color = EighthTheme.TextPrimary),
+                cursorBrush = SolidColor(accent),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+                decorationBox = { inner ->
+                    Box(contentAlignment = Alignment.CenterStart, modifier = Modifier.padding(vertical = 10.dp)) {
+                        if (query.isEmpty()) {
+                            Text("Canciones, artistas o álbumes", fontSize = 15.sp, color = EighthTheme.TextTertiary, maxLines = 1)
+                        }
+                        inner()
+                    }
+                },
+                modifier = Modifier.weight(1f),
+            )
+            if (query.isNotEmpty()) {
+                Box(
+                    Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .clickable { query = "" },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Rounded.Close, "Limpiar", tint = EighthTheme.TextSecondary, modifier = Modifier.size(18.dp))
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        if (visible.isEmpty()) {
+            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                Text(
+                    if (library.isEmpty()) "Tu biblioteca está vacía" else "Sin resultados",
+                    color = EighthTheme.TextSecondary,
+                    fontSize = 14.sp,
+                )
+            }
+        } else {
+            LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+                items(visible, key = { it.path }) { song ->
+                    val inPlaylist = song.path in alreadyIn
+                    val isSelected = song.path in selected
+                    PickSongRow(
+                        song = song,
+                        inPlaylist = inPlaylist,
+                        selected = isSelected,
+                        accent = accent,
+                        onToggle = {
+                            selected = if (isSelected) selected - song.path else selected + song.path
+                        },
                     )
                 }
             }
+        }
+        Spacer(Modifier.height(10.dp))
+        val count = selected.size
+        PillButton(
+            label = when (count) {
+                0 -> "Elige canciones"
+                1 -> "Añadir 1 canción"
+                else -> "Añadir $count canciones"
+            },
+            onClick = {
+                val byPath = library.associateBy { it.path }
+                onAdd(selected.mapNotNull { byPath[it] })
+                onDismiss()
+            },
+            modifier = Modifier.fillMaxWidth(),
+            icon = Icons.Rounded.Add,
+            primary = true,
+            enabled = count > 0,
+        )
+        Spacer(Modifier.navigationBarsPadding().imePadding().height(10.dp))
+    }
+}
+
+@Composable
+private fun PickSongRow(
+    song: Song,
+    inPlaylist: Boolean,
+    selected: Boolean,
+    accent: Color,
+    onToggle: () -> Unit,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(EighthTheme.RadiusM))
+            .background(if (selected) accent.copy(alpha = 0.10f) else Color.Transparent)
+            .clickable(enabled = !inPlaylist, onClick = onToggle)
+            .graphicsLayer { alpha = if (inPlaylist) 0.45f else 1f }
+            .heightIn(min = 56.dp)
+            .padding(start = 4.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SongArtThumb(song, isCurrent = false, size = 44.dp, radius = EighthTheme.RadiusS)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                song.displayTitle,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium,
+                letterSpacing = (-0.2).sp,
+                color = EighthTheme.TextPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                if (inPlaylist) "Ya en la playlist" else song.artist ?: song.album ?: AppStrings.UNKNOWN,
+                fontSize = 12.sp,
+                color = EighthTheme.TextSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        val checked = selected || inPlaylist
+        Box(
+            Modifier
+                .size(24.dp)
+                .clip(CircleShape)
+                .background(if (checked) accent else Color.Transparent)
+                .border(BorderStroke(1.5.dp, if (checked) accent else EighthTheme.TextTertiary), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (checked) Icon(Icons.Rounded.Check, null, tint = EighthTheme.OnSolid, modifier = Modifier.size(16.dp))
         }
     }
 }
