@@ -99,7 +99,8 @@ fun rememberSheetCollapseState(listState: LazyListState): SheetCollapseState {
                 when {
                     listState.firstVisibleItemIndex > 0 || h == null -> 1f
                     else -> {
-                        val start = h.size - revealSpanPx * 2
+                        // Cabeceras bajas (sin portada): desde el principio.
+                        val start = (h.size - revealSpanPx * 2).coerceAtLeast(0f)
                         ((listState.firstVisibleItemScrollOffset - start) / revealSpanPx).coerceIn(0f, 1f)
                     }
                 }
@@ -177,7 +178,8 @@ fun CollapsedSheetBar(
     reveal: Float,
     title: String,
     coverArt: ByteArray?,
-    fallbackIcon: ImageVector,
+    /** Sin icono ni portada, la barra va solo con el título. */
+    fallbackIcon: ImageVector? = null,
     /** Texto a la derecha, en tono terciario (p. ej. "3 de 20"). */
     trailing: String? = null,
 ) {
@@ -193,21 +195,23 @@ fun CollapsedSheetBar(
             },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val mini = rememberArtBitmap(coverArt, 32.dp)
-        Box(
-            Modifier
-                .size(32.dp)
-                .clip(RoundedCornerShape(EighthTheme.RadiusS))
-                .background(EighthTheme.GlassSurfaceLight),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (mini != null) {
-                Image(mini, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            } else {
-                Icon(fallbackIcon, null, tint = EighthTheme.TextTertiary, modifier = Modifier.size(16.dp))
+        if (coverArt != null || fallbackIcon != null) {
+            val mini = rememberArtBitmap(coverArt, 32.dp)
+            Box(
+                Modifier
+                    .size(32.dp)
+                    .clip(RoundedCornerShape(EighthTheme.RadiusS))
+                    .background(EighthTheme.GlassSurfaceLight),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (mini != null) {
+                    Image(mini, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                } else {
+                    fallbackIcon?.let { Icon(it, null, tint = EighthTheme.TextTertiary, modifier = Modifier.size(16.dp)) }
+                }
             }
+            Spacer(Modifier.width(10.dp))
         }
-        Spacer(Modifier.width(10.dp))
         Text(
             title,
             fontSize = 15.sp,

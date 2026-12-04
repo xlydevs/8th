@@ -3,23 +3,18 @@ package com.xly.u_8th.ui.components
 import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -28,28 +23,22 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.zIndex
 import com.xly.u_8th.domain.Song
 import com.xly.u_8th.ui.theme.EighthTheme
 import com.xly.u_8th.ui.theme.animatedAura
-import com.xly.u_8th.ui.theme.auraIf
 
 /**
- * Cola de reproducción: cabecera con
- * shuffle, filas reordenables por tirador y eliminación.
+ * Cola de reproducción: cabecera con título, resumen y aleatorio; filas
+ * planas como las de la ficha de la cola (reordenar y quitar).
  */
 @Composable
 fun QueueTab(
@@ -83,37 +72,45 @@ fun QueueTab(
         }
         return
     }
+    val accent = EighthTheme.accent(aura)
     Column(modifier.fillMaxSize()) {
-        Box(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .glassCard(shape = RoundedCornerShape(EighthTheme.RadiusM))
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+        // Cabecera con el lenguaje de las fichas (álbum, cola del reproductor):
+        // título en grande, resumen discreto y la pastilla de aleatorio.
+        Row(
+            Modifier.padding(start = 20.dp, end = 16.dp, top = 6.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
                 Text(
                     queueLabel.ifEmpty { "Cola actual" },
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = (-0.2).sp,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.4).sp,
                     color = EighthTheme.TextPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
                 )
-                Spacer(Modifier.width(8.dp))
-                GlassIconButton(
-                    icon = Icons.Rounded.Shuffle,
-                    contentDescription = if (isShuffled) "Restaurar orden original" else "Aleatorizar cola",
-                    active = isShuffled,
-                    onClick = onToggleShuffle,
+                Text(
+                    queueSummary(queue, queueIndex),
+                    fontSize = 12.sp,
+                    color = EighthTheme.TextTertiary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
+            Spacer(Modifier.width(12.dp))
+            PillButton(
+                label = "Aleatorio",
+                onClick = onToggleShuffle,
+                icon = Icons.Rounded.Shuffle,
+                primary = isShuffled,
+                color = accent,
+            )
         }
         QueueList(
             queue = queue,
             queueIndex = queueIndex,
+            accent = accent,
             onReorder = onReorder,
             onRemove = onRemove,
             onTapRow = onTapRow,
@@ -129,6 +126,7 @@ fun QueueTab(
 private fun QueueList(
     queue: List<Song>,
     queueIndex: Int,
+    accent: Color,
     onReorder: (Int, Int) -> Unit,
     onRemove: (Int) -> Unit,
     onTapRow: (Int) -> Unit,
@@ -191,6 +189,7 @@ private fun QueueList(
     // "Sonando" por identidad de entrada: la lista local puede ir por
     // delante del índice del servicio.
     val playingKey = remember(queue, queueIndex) { Song.queueEntryKeys(queue).getOrNull(queueIndex) }
+    val playingIndex = entryKeys.indexOf(playingKey)
 
     LazyColumn(
         state = listState,
@@ -206,117 +205,23 @@ private fun QueueList(
             count = rows.size,
             key = { entryKeys[it] },
         ) { index ->
-            val song = rows[index]
-            val isPlaying = entryKeys[index] == playingKey
-            val isDragging = draggingIndex == index
-            Box(
-                Modifier
-                    .padding(bottom = 5.dp)
-                    .zIndex(if (isDragging) 1f else 0f)
-                    .graphicsLayer {
-                        if (isDragging) {
-                            translationY = dragOffsetY
-                            scaleX = 1.03f
-                            scaleY = 1.03f
-                            shape = androidx.compose.ui.graphics.RectangleShape
-                            shadowElevation = 6.dp.toPx()
-                        }
-                    },
-            ) {
-                QueueRow(
-                    song = song,
-                    index = index,
-                    isPlaying = isPlaying,
-                    onTap = { onTapRow(index) },
-                    onRemove = { onRemove(index) },
-                    onDragStart = {
-                        dragFrom = index
-                        draggingIndex = index
-                        dragOffsetY = 0f
-                    },
-                    onDrag = { amount -> dragStep(amount.y) },
-                    onDragEnd = { endDrag() },
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun QueueRow(
-    song: Song,
-    index: Int,
-    isPlaying: Boolean,
-    onTap: () -> Unit,
-    onRemove: () -> Unit,
-    onDragStart: () -> Unit,
-    onDrag: (Offset) -> Unit,
-    onDragEnd: () -> Unit,
-) {
-    val aura = auraIf(isPlaying)
-    val accent = EighthTheme.accent(aura)
-    // La fila conserva su composición al cambiar de índice (clave estable):
-    // el detector no se reinicia y lee siempre los callbacks actuales.
-    val dragStart by rememberUpdatedState(onDragStart)
-    val drag by rememberUpdatedState(onDrag)
-    val dragEnd by rememberUpdatedState(onDragEnd)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .glassCard(active = isPlaying, accent = accent)
-            .pressClickable(pressedScale = 0.98f, onClick = onTap)
-            .padding(start = 8.dp, end = 12.dp, top = 7.dp, bottom = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        SongArtThumb(song, isCurrent = isPlaying)
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                song.displayTitle,
-                fontSize = 14.sp,
-                fontWeight = if (isPlaying) FontWeight.SemiBold else FontWeight.Medium,
-                letterSpacing = (-0.2).sp,
-                color = if (isPlaying) accent else EighthTheme.TextPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                songSubtitle(song),
-                fontSize = 12.sp,
-                color = EighthTheme.TextSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        // X + tirador: el tirador captura el arrastre (Main pass), el resto
-        // de la fila queda libre para el tap.
-        Box(
-            Modifier
-                .size(36.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .pressClickable(pressedScale = 0.8f, onClick = onRemove),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.Rounded.Close, "Quitar", tint = EighthTheme.TextTertiary, modifier = Modifier.size(18.dp))
-        }
-        Spacer(Modifier.width(2.dp))
-        Box(
-            Modifier
-                .size(36.dp)
-                .pointerInput(Unit) {
-                    detectDragGestures(
-                        onDragStart = { dragStart() },
-                        onDrag = { change, amount ->
-                            change.consume()
-                            drag(amount)
-                        },
-                        onDragEnd = { dragEnd() },
-                        onDragCancel = { dragEnd() },
-                    )
+            QueueTrackRow(
+                song = rows[index],
+                isPlaying = entryKeys[index] == playingKey,
+                played = playingIndex >= 0 && index < playingIndex,
+                accent = accent,
+                isDragging = draggingIndex == index,
+                dragOffset = { dragOffsetY },
+                onStartDrag = {
+                    dragFrom = index
+                    draggingIndex = index
+                    dragOffsetY = 0f
                 },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.Rounded.DragHandle, "Mover", tint = EighthTheme.TextSecondary, modifier = Modifier.size(20.dp))
+                onDragStep = { dragStep(it) },
+                onEndDrag = { endDrag() },
+                onTap = { onTapRow(index) },
+                onRemove = { onRemove(index) },
+            )
         }
     }
 }
