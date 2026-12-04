@@ -9,9 +9,11 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
-- The queue sheet in the full player now matches the album sheet: backdrop
-  and accent from the playing song's cover, a large header that folds into a
-  compact bar on scroll, and flat rows with the duration.
+- The queue now matches the album sheet, both in the full player and in the
+  main screen's Queue tab: flat rows with the duration, played songs dimmed,
+  and long-press to reorder in both. In the full player the backdrop and
+  accent come from the playing song's cover and the header folds into a
+  compact bar on scroll.
 
 ## [1.0.2] - 2026-12-02
 
