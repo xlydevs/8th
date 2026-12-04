@@ -76,6 +76,8 @@ data class MainUiState(
     /** Columnas fijas del grid; null = "pantalla" (auto según el ancho). */
     val gridColumns: Int? = null,
     val playlists: List<Playlist> = emptyList(),
+    /** Portadas elegidas por el usuario, por id de playlist (JPEG). */
+    val playlistCovers: Map<String, ByteArray> = emptyMap(),
     /**
      * Se incrementa cada vez que llega arte nuevo. Song.equals solo compara
      * path: sin este contador, Compose ve el mapa "igual" y se salta la
@@ -114,6 +116,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val application = app as EighthApplication
     private val prefs = application.prefs
     private val artCache = application.artCache
+    private val playlistCovers = application.playlistCovers
     private val libraryRepository = application.libraryRepository
     private val lyricsRepository = application.lyricsRepository
     private val connection: PlayerConnection = application.playerConnection
@@ -191,6 +194,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val savedPlaylists = prefs.getPlaylists()
             updateState {
                 it.copy(albumOrder = savedAlbumOrder, gridColumns = savedGridColumns, playlists = savedPlaylists)
+            }
+            if (savedPlaylists.isNotEmpty()) {
+                viewModelScope.launch {
+                    val covers = withContext(Dispatchers.IO) { playlistCovers.loadAll(savedPlaylists.map { it.id }) }
+                    if (covers.isNotEmpty()) updateState { it.copy(playlistCovers = covers) }
+                }
             }
 
             if (!treeUri.isNullOrEmpty()) {
@@ -630,7 +639,34 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun deletePlaylist(id: String) {
         val removed = _state.value.playlists.firstOrNull { it.id == id } ?: return
         savePlaylists(_state.value.playlists.filterNot { it.id == id })
+        if (id in _state.value.playlistCovers) {
+            updateState { it.copy(playlistCovers = it.playlistCovers - id) }
+        }
+        viewModelScope.launch(Dispatchers.IO) { playlistCovers.delete(id) }
         eventChannel.trySend(UiEvent.ShowSnackbar("Playlist eliminada: ${removed.name}"))
+    }
+
+    /** Portada propia desde una imagen elegida por el usuario (recortada al cuadrado). */
+    fun setPlaylistCover(id: String, image: android.net.Uri) {
+        viewModelScope.launch {
+            val bytes = withContext(Dispatchers.IO) { playlistCovers.save(id, image) }
+            if (bytes == null) {
+                eventChannel.trySend(UiEvent.ShowSnackbar("No se pudo usar esa imagen"))
+                return@launch
+            }
+            // Borrada mientras se guardaba: no deja una portada huérfana.
+            if (_state.value.playlists.none { it.id == id }) {
+                withContext(Dispatchers.IO) { playlistCovers.delete(id) }
+                return@launch
+            }
+            updateState { it.copy(playlistCovers = it.playlistCovers + (id to bytes)) }
+        }
+    }
+
+    /** Vuelve a la portada automática (carátulas de sus canciones). */
+    fun removePlaylistCover(id: String) {
+        updateState { it.copy(playlistCovers = it.playlistCovers - id) }
+        viewModelScope.launch(Dispatchers.IO) { playlistCovers.delete(id) }
     }
 
     /** Añade al final, sin duplicar canciones que ya estaban. */
