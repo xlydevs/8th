@@ -7,7 +7,7 @@ plugins {
 
 // Versión: el CI la pasa desde el tag (-PappVersion=1.2.3); en local vale
 // la de por defecto. versionCode sale de ella para que siempre crezca.
-val appVersion: String = (project.findProperty("appVersion") as String?) ?: "1.1.0"
+val appVersion: String = (project.findProperty("appVersion") as String?) ?: "1.2.0"
 val appVersionCode: Int = appVersion.split(".").map { it.toIntOrNull() ?: 0 }
     .let { (it + listOf(0, 0, 0)).take(3) }
     .let { (major, minor, patch) -> major * 10_000 + minor * 100 + patch }
