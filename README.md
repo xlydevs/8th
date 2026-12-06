@@ -61,7 +61,9 @@
 - On a tablet, the same layout as the web player on a computer: sidebar with search and playlists, album, artist and playlist pages, lyrics next to the cover, the queue as a side panel and a player bar along the bottom.
 
 **Android Auto**
-- Library, albums with covers, all songs, queue and "shuffle all" (`androidx.car.app`).
+- Tabs for albums and songs (covers), playlists and artists, plus search, the queue, shuffle and repeat, in the car's own media UI (Media3 `MediaLibraryService`).
+- Voice: "play <song> on 8th" plays it with its album.
+- Installed outside the Play Store, it only shows up after you turn on "Unknown sources" in the Android Auto developer settings (tap the version 10 times to unlock them).
 
 **Remote from a computer** (in development)
 - The phone serves a web player over WiFi, with PIN pairing. From a computer you can browse the library and lyrics and control playback.
@@ -88,7 +90,7 @@ It needs Android 7.0+. Do not install anything else or change other settings.
 - **Library**: covers from the tags, albums, artists and a grid whose order you can change and keep.
 - **Search**: songs, artists and albums at once, with accents ignored; it also searches inside downloaded lyrics.
 - **Player**: background playback with the media notification, editable queue, shuffle, playlists and synced lyrics you can shift by up to ±60 s or import from `.lrc`.
-- **Android Auto**: library, albums, all songs, queue and shuffle on the car screen.
+- **Android Auto**: albums, songs, playlists and artists with covers, search, queue, shuffle and repeat on the car screen.
 - **Remote**: the phone serves a web player on your WiFi with PIN pairing (in development).
 
 ## Privacy
@@ -99,7 +101,7 @@ It needs Android 7.0+. Do not install anything else or change other settings.
 
 ## Stack
 
-`Kotlin` · `Jetpack Compose` · `Media3 (ExoPlayer + MediaSession)` · `androidx.car.app` · `Coroutines` · `OkHttp`
+`Kotlin` · `Jetpack Compose` · `Media3 (ExoPlayer + MediaLibraryService)` · `Coroutines` · `OkHttp`
 
 ## Structure
 

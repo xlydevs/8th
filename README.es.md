@@ -61,7 +61,9 @@
 - En tablet, la misma disposición que el reproductor web del ordenador: barra lateral con búsqueda y playlists, páginas de álbum, artista y playlist, la letra junto a la portada, la cola en un panel lateral y la barra de reproducción abajo.
 
 **Android Auto**
-- Biblioteca, álbumes con carátulas, todas las canciones, cola y "aleatorio total" (`androidx.car.app`).
+- Pestañas de álbumes y canciones (con carátulas), playlists y artistas, más búsqueda, cola, aleatorio y repetir, con la interfaz multimedia del propio coche (`MediaLibraryService` de Media3).
+- Voz: "pon <canción> en 8th" la reproduce con su álbum.
+- Instalada fuera de Play Store solo aparece tras activar "Fuentes desconocidas" en los ajustes de desarrollador de Android Auto (se desbloquean tocando 10 veces la versión).
 
 **Mando desde el ordenador** (en desarrollo)
 - El teléfono sirve un reproductor web por WiFi, con emparejamiento por PIN. Desde el ordenador puedes ver la biblioteca, las letras y controlar la reproducción.
@@ -88,7 +90,7 @@ Necesita Android 7.0 o superior. No instales nada más ni cambies otros ajustes.
 - **Biblioteca**: carátulas de las etiquetas, álbumes, artistas y una cuadrícula cuyo orden puedes cambiar y se guarda.
 - **Búsqueda**: canciones, artistas y álbumes a la vez, sin importar tildes; también busca dentro de las letras ya descargadas.
 - **Reproductor**: fondo con notificación multimedia, cola editable, aleatorio, listas y letras sincronizadas que puedes desfasar hasta ±60 s o importar desde `.lrc`.
-- **Android Auto**: biblioteca, álbumes, todas las canciones, cola y aleatorio en la pantalla del coche.
+- **Android Auto**: álbumes, canciones, playlists y artistas con carátulas, búsqueda, cola, aleatorio y repetir en la pantalla del coche.
 - **Mando**: el teléfono sirve un reproductor web por WiFi con PIN (en desarrollo).
 
 ## Privacidad
@@ -99,7 +101,7 @@ Necesita Android 7.0 o superior. No instales nada más ni cambies otros ajustes.
 
 ## Stack
 
-`Kotlin` · `Jetpack Compose` · `Media3 (ExoPlayer + MediaSession)` · `androidx.car.app` · `Coroutines` · `OkHttp`
+`Kotlin` · `Jetpack Compose` · `Media3 (ExoPlayer + MediaLibraryService)` · `Coroutines` · `OkHttp`
 
 ## Estructura
 

@@ -22,11 +22,17 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - The queue is no longer a tab: open it from the new button on the mini
   player. The Songs tab takes its place.
+- Android Auto works again, rebuilt as a media library: Auto now draws its own
+  media UI with tabs for albums, songs, playlists and artists (covers
+  included), search, the queue, and shuffle and repeat buttons. The phone
+  notification gets the same shuffle and repeat buttons.
 - Singles and untagged songs are no longer albums: they leave the album grid,
   artist pages, Android Auto and web search, and count as loose songs.
 
 ### Fixed
 
+- Android Auto didn't list or open 8th: it was registered as a template app
+  without a category, which Auto ignores for music.
 - The "playing" highlight in lists no longer stays on the first song played.
 - Dialogs and notices no longer stretch across the whole screen on tablets.
 
