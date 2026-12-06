@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xly.u_8th.data.AlbumGrouper
 import com.xly.u_8th.data.Artists
+import com.xly.u_8th.util.AppStrings
 import com.xly.u_8th.domain.Playlist
 import com.xly.u_8th.domain.Song
 import com.xly.u_8th.ui.LibrarySearch
@@ -58,7 +59,8 @@ import com.xly.u_8th.ui.theme.EighthTheme
 /** Lo que las vistas leen de la biblioteca, ya derivado en MainScreen. */
 internal class TabletLibrary(
     val grouped: Map<String, List<Song>>,
-    val sortedAlbumKeys: List<String>,
+    /** Álbumes del grid, en su orden, sin singles ni sin etiqueta. */
+    val albumKeys: List<String>,
     val playlists: List<Playlist>,
     val playlistCovers: Map<String, ByteArray>,
     val songsByPath: Map<String, Song>,
@@ -176,11 +178,11 @@ private fun LazyGridScope.trackRows(
 internal fun AlbumsView(lib: TabletLibrary, nav: TabletNav, actions: TabletActions) {
     ViewGrid(lib.gridColumns) {
         full("head") {
-            ViewHead("Álbumes", countLabel(lib.sortedAlbumKeys.size, "álbum", "álbumes")) {
+            ViewHead("Álbumes", countLabel(lib.albumKeys.size, "álbum", "álbumes")) {
                 PillButton("Aleatorio todo", { actions.shuffleAll() }, icon = Icons.Rounded.Shuffle, primary = true)
             }
         }
-        albumCells(lib.sortedAlbumKeys, lib, nav, actions)
+        albumCells(lib.albumKeys, lib, nav, actions)
     }
 }
 
@@ -191,13 +193,30 @@ internal fun SongsView(lib: TabletLibrary, nav: TabletNav, actions: TabletAction
         EmptyView("No hay canciones sueltas", "Aquí salen los singles y las canciones sin álbum. Las de tus álbumes están en Álbumes.")
         return
     }
-    ViewGrid(lib.gridColumns) { wide ->
+    ViewGrid(lib.gridColumns) {
         full("head") {
             ViewHead("Canciones", countLabel(songs.size, "canción", "canciones")) {
                 PlayButtons(true, { actions.play(SONGS_LABEL, songs) }, { actions.shuffle(SONGS_LABEL, songs) })
             }
         }
-        trackRows("s", songs, SONGS_LABEL, lib, nav, actions, wide)
+        // Una carátula por canción, como los álbumes. Un single abre la
+        // página de su álbum; una sin etiqueta no tiene página: suena.
+        items(songs.size, key = { "so:" + songs[it].path }) { i ->
+            val song = songs[i]
+            val key = lib.albumKeyByPath[song.path]
+            val play = { actions.play(SONGS_LABEL, songs, i) }
+            Box(Modifier.padding(bottom = 20.dp)) {
+                AlbumCell(
+                    title = song.displayTitle,
+                    artist = Artists.primaryArtist(song.artist),
+                    art = song.albumArt ?: key?.let { lib.coverOf(it) },
+                    playing = lib.isCurrent(song),
+                    onOpen = if (key != null && key != AppStrings.UNKNOWN) ({ nav.go(TabletRoute.Album(key)) }) else play,
+                    onPlay = play,
+                    onArtist = { nav.go(TabletRoute.Artist(it)) },
+                )
+            }
+        }
     }
 }
 
