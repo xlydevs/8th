@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import com.xly.u_8th.EighthApplication
+import com.xly.u_8th.util.AppStrings
 import kotlinx.coroutines.runBlocking
 import java.util.concurrent.Executors
 
@@ -93,7 +94,8 @@ object LibraryProvider {
 
     fun tracks(): List<Track> = snapshot.tracks
 
-    fun albums(): List<Album> = snapshot.albums
+    /** Álbumes de verdad: sin singles ni "Desconocido" (como el grid de la app). */
+    fun albums(): List<Album> = snapshot.albums.filter { it.trackCount > 1 && it.title != AppStrings.UNKNOWN }
 
     /** Pistas del álbum [key] ("id:123" / "unk:desconocido"), por nº de pista. */
     fun tracksForAlbum(key: String): List<Track> =
