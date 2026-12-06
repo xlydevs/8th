@@ -258,11 +258,52 @@ private fun OverflowMenuButton(
         },
     )
     if (!open) return
+    SettingsSheet(
+        hasSongs = hasSongs,
+        showReorder = hasSongs && currentTab == ViewTab.ALBUMS,
+        isReorderingAlbums = isReorderingAlbums,
+        isSyncing = isSyncing,
+        syncDone = syncDone,
+        syncTotal = syncTotal,
+        onPickFolder = onPickFolder,
+        onShowInfo = onShowInfo,
+        onToggleReorder = onToggleReorder,
+        onSyncLyrics = onSyncLyrics,
+        gridColumns = gridColumns,
+        onSetGridColumns = onSetGridColumns,
+        onRemoteAccess = onRemoteAccess,
+        onDismiss = { open = false },
+    )
+}
+
+/**
+ * Hoja de ajustes y herramientas: la abre el "···" de la cabecera en el
+ * móvil y el botón Ajustes de la barra lateral en tablet.
+ */
+@Composable
+internal fun SettingsSheet(
+    hasSongs: Boolean,
+    showReorder: Boolean,
+    isReorderingAlbums: Boolean,
+    isSyncing: Boolean,
+    syncDone: Int,
+    syncTotal: Int,
+    onPickFolder: () -> Unit,
+    onShowInfo: () -> Unit,
+    onToggleReorder: () -> Unit,
+    onSyncLyrics: () -> Unit,
+    gridColumns: Int?,
+    onSetGridColumns: (Int?) -> Unit,
+    onRemoteAccess: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val accent = EighthTheme.accent(animatedAura())
+    val syncFraction = if (syncTotal > 0) (syncDone.toFloat() / syncTotal).coerceIn(0f, 1f) else 0f
     fun run(action: () -> Unit) {
-        open = false
+        onDismiss()
         action()
     }
-    ActionSheet(onDismiss = { open = false }) {
+    ActionSheet(onDismiss = onDismiss) {
         ActionSheetHeader(
             title = "8th",
             subtitle = "Ajustes y herramientas",
@@ -307,7 +348,7 @@ private fun OverflowMenuButton(
                     null
                 },
             )
-            if (hasSongs && currentTab == ViewTab.ALBUMS) {
+            if (showReorder) {
                 ActionDivider()
                 ActionRow(
                     if (isReorderingAlbums) Icons.Rounded.Check else Icons.Rounded.SwapVert,
