@@ -157,7 +157,8 @@ object Artists {
     fun albumsOf(artist: String, grouped: Map<String, List<Song>>): List<Pair<String, List<Song>>> {
         val wanted = parseArtists(artist)
         return grouped.entries
-            .filter { (_, songs) -> albumMatchesArtist(songs, wanted) }
+            // Singles y sin etiqueta no son álbumes: van a las canciones sueltas.
+            .filter { (key, songs) -> !AlbumGrouper.isLooseGroup(key, songs) && albumMatchesArtist(songs, wanted) }
             .map { it.key to it.value }
     }
 

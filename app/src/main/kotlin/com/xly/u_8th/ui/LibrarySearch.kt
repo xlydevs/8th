@@ -1,5 +1,6 @@
 package com.xly.u_8th.ui
 
+import com.xly.u_8th.data.AlbumGrouper
 import com.xly.u_8th.data.Artists
 import com.xly.u_8th.domain.Song
 import com.xly.u_8th.util.normSearch
@@ -113,7 +114,7 @@ class LibrarySearch {
             val albumsByArtistKey = HashMap<String, MutableSet<String>>()
             val albumOfPath = HashMap<String, String>()
             for ((albumKey, albumSongs) in grouped) {
-                for (k in Artists.albumArtistKeys(albumSongs)) {
+                if (!AlbumGrouper.isLooseGroup(albumKey, albumSongs)) for (k in Artists.albumArtistKeys(albumSongs)) {
                     albumsByArtistKey.getOrPut(k) { HashSet() }.add(albumKey)
                 }
                 for (s in albumSongs) albumOfPath[s.path] = albumKey

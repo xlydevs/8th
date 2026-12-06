@@ -88,9 +88,10 @@ class SearchFeaturesTest {
         val cudi = index.single { it.key == "kid cudi" }
         assertEquals(7, cudi.songCount)
         assertEquals(Artists.albumsOf("Kid Cudi", grouped).size, cudi.albumCount)
-        assertEquals(3, cudi.albumCount)
-        assertEquals(1, cudi.looseSongCount)
-        assertEquals("3 álbumes + 1 canción", LibrarySearch.artistCountLabel(cudi.albumCount, cudi.looseSongCount))
+        // "Single A" (una canción) no es un álbum: cuenta como canción suelta.
+        assertEquals(2, cudi.albumCount)
+        assertEquals(2, cudi.looseSongCount)
+        assertEquals("2 álbumes + 2 canciones", LibrarySearch.artistCountLabel(cudi.albumCount, cudi.looseSongCount))
     }
 
     // ---- Lyrics search ----

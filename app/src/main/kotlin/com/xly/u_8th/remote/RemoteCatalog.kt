@@ -93,6 +93,7 @@ class RemoteCatalog(songs: List<Song>, grouped: Map<String, List<Song>> = AlbumG
             for (key in sortedKeys) {
                 val albumSongs = grouped[key] ?: continue
                 val id = albumIdByKey[key] ?: continue
+                if (AlbumGrouper.isLooseGroup(key, albumSongs)) continue
                 for (k in Artists.albumArtistKeys(albumSongs)) albumIdsByArtistKey.getOrPut(k) { ArrayList() }.add(id)
             }
             // Canciones de cada artista (colaboraciones incluidas), en orden del grid.
