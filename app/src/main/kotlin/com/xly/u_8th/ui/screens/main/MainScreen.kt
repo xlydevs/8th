@@ -56,7 +56,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -163,13 +162,11 @@ fun MainScreen(nav: NavController) {
     val playing by PlayerBus.playing.collectAsStateWithLifecycle()
     val shuffleEnabled by PlayerBus.shuffleEnabled.collectAsStateWithLifecycle()
 
-    // Lectura derivada con invalidación real: `PlayerBus.currentSong`
-    // lee .value directamente y NO registra dependencia de snapshot, así
-    // que el resaltado de "sonando" solo se refrescaba por casualidad
-    // (cuando otro estado emitido lo obligaba).
-    val currentSongUri by remember {
-        derivedStateOf { PlayerBus.queue.value.getOrNull(PlayerBus.queueIndex.value)?.playUri }
-    }
+    // De la cola y el índice ya recogidos arriba: un derivedStateOf sobre
+    // `PlayerBus.queue.value` no registraba dependencia de snapshot (un
+    // StateFlow no es estado de Compose) y el resaltado se quedaba fijo en
+    // la primera canción que sonó.
+    val currentSongUri = queue.getOrNull(queueIndex)?.playUri
 
     // Álbum (clave del grid) de la canción en curso, para resaltarlo.
     // Por ruta (igual que Song.equals): la cola restaurada puede traer otra
