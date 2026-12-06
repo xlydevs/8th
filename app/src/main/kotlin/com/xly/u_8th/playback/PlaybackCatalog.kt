@@ -54,10 +54,20 @@ object PlaybackCatalog {
     /** Registry contents (the artist albums sheet groups from here). */
     fun contents(): List<Song> = map.values.toList()
 
+    /**
+     * true cuando el catálogo tiene la biblioteca entera ([replaceAll]); antes
+     * puede tener solo la cola restaurada. Android Auto carga la biblioteca
+     * él mismo si la app aún no lo hizo.
+     */
+    @Volatile
+    var libraryLoaded: Boolean = false
+        private set
+
     /** Sustituye el contenido (biblioteca recargada) con una sola revisión. */
     fun replaceAll(songs: List<Song>) {
         map.clear()
         for (song in songs) map[song.playUri] = song
+        libraryLoaded = true
         _revision.value++
     }
 }
