@@ -125,6 +125,13 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.launch
+import com.xly.u_8th.ui.components.SettingsSheet
+import com.xly.u_8th.ui.screens.tablet.TabletActions
+import com.xly.u_8th.ui.screens.tablet.TabletLibrary
+import com.xly.u_8th.ui.screens.tablet.TabletNav
+import com.xly.u_8th.ui.screens.tablet.TabletRoute
+import com.xly.u_8th.ui.screens.tablet.TabletShell
+import com.xly.u_8th.ui.screens.tablet.isTabletLayout
 
 /** Espera máxima a que el teclado se oculte antes de abrir el sheet de artista. */
 private const val IME_HIDE_TIMEOUT_MS = 350L
@@ -311,234 +318,338 @@ fun MainScreen(nav: NavController) {
         }
     }
 
-    Box(Modifier.fillMaxSize()) {
-        LibraryBackdrop(art = currentArt, aura = { auraState.value })
-        // Barras del sistema + notch (sin IME): la cabecera arranca bajo la
-        // barra de estado y el mini-player sobre la de navegación; el fondo
-        // queda full-bleed. FullPlayer/Lyrics gestionan sus propios insets.
-        Column(
-            Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)),
-        ) {
-            AppHeader(
-                isSearching = state.searching,
-                hasSongs = state.songs.isNotEmpty(),
-                currentTab = state.currentTab,
-                isReorderingAlbums = state.reordering,
-                selectedAlbumCount = state.selectedAlbums.size,
-                isSyncing = state.lyricsSyncing,
-                syncDone = state.lyricsSyncedCount,
-                syncTotal = state.lyricsTotalToSync,
-                onSearchToggle = if (state.searching) {
-                    {
-                        vm.closeSearch()
-                    }
-                } else {
-                    {
-                        vm.startSearch()
-                    }
-                },
-                onShuffle = { vm.playShuffled() },
-                onPlaySelected = { vm.playSelectedShuffle() },
-                onPickFolder = { requestFolderPick() },
-                onShowInfo = { showInfo = true },
-                onRemoteAccess = { showRemoteAccess = true },
-                gridColumns = state.gridColumns,
-                onSetGridColumns = { vm.setGridColumns(it) },
-                onToggleReorder = {
-                    val wasReordering = state.reordering
-                    vm.setReordering(!wasReordering)
-                    if (wasReordering && state.albumOrderChanged) {
-                        vm.consumeAlbumOrderChanged()
-                        notificationState.show(
-                            "Se han reordenado los álbumes",
-                            Icons.Rounded.CheckCircle,
-                            Color(0xFF66BB6A),
-                        )
-                    }
-                },
-                onSyncLyrics = { vm.syncLyrics() },
-            )
-            // Fuera del pager para que el selector lea su posición en vivo.
-            val pagerState = rememberPagerState(
-                initialPage = state.currentTab.ordinal,
-                pageCount = { ViewTab.entries.size },
-            )
-            if (state.searching) {
-                SearchBarWidget(
-                    query = searchText,
-                    onQueryChanged = { q ->
-                        vm.updateSearchQuery(q)
-                    },
-                    onClear = {
-                        vm.updateSearchQuery("")
-                    },
-                    onClose = {
-                        vm.closeSearch()
-                    },
-                )
-            } else {
-                TabSelector(
-                    pagerPosition = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
-                    onTabSelected = { tab -> vm.setTab(tab) },
-                )
+    // ---- Tablet: diseño de la web de escritorio ----
+    val isTablet = isTabletLayout()
+    val tabletNav = remember { TabletNav() }
+    var tabletQueueOpen by rememberSaveable { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
+    // artVersion como clave: Song.equals solo mira la ruta, así que el mapa
+    // con portadas nuevas parece "igual" y remember no lo vería.
+    val tabletLib = remember(
+        state.grouped, state.artVersion, state.sortedAlbumKeys, state.playlists, state.playlistCovers,
+        currentSongUri, playingAlbumKey, state.gridColumns,
+    ) {
+        TabletLibrary(
+            grouped = state.grouped,
+            sortedAlbumKeys = state.sortedAlbumKeys,
+            playlists = state.playlists,
+            playlistCovers = state.playlistCovers,
+            songsByPath = songsByPath,
+            currentSongUri = currentSongUri,
+            playingAlbumKey = playingAlbumKey,
+            gridColumns = state.gridColumns,
+        )
+    }
+    val tabletActions = remember(vm) {
+        object : TabletActions {
+            override fun play(label: String, songs: List<Song>, index: Int) = vm.playAlbum(label, songs, index)
+            override fun shuffle(label: String, songs: List<Song>) = vm.playAlbumShuffled(label, songs)
+            override fun shuffleAll() = vm.playShuffled()
+            override fun addNext(song: Song) = vm.addToQueueNext(song)
+            override fun addEnd(song: Song) = vm.addToQueueEnd(song)
+            override fun addToPlaylist(songs: List<Song>) {
+                addToPlaylistSongs = songs
             }
-            Box(Modifier.weight(1f)) {
-                contentStateHolder.SaveableStateProvider(if (state.searching) "search" else "library") {
-                when {
-                    // Cargando: fondo vacío, sin indicador (dura un instante).
-                    !state.initialized || state.loading -> Box(Modifier.fillMaxSize())
-                    state.songs.isEmpty() -> EmptyState(onPickFolder = { requestFolderPick() })
-                    state.searching -> SearchResultsView(
-                        query = searchText.trim(),
-                        bottomContentPadding = contentBottomPadding,
-                        results = state.searchResults,
-                        artFor = { key -> state.grouped[key]?.firstOrNull { it.albumArt != null }?.albumArt },
-                        currentSongUri = currentSongUri,
-                        onOpenArtist = { artist ->
-                            focusManager.clearFocus(force = true)
-                            keyboard?.hide()
-                            pendingArtist = artist
-                        },
-                        onPlay = { albumKey, song ->
-                            val albumSongs = state.grouped[albumKey] ?: return@SearchResultsView
-                            val idx = albumSongs.indexOf(song).coerceAtLeast(0)
-                            focusManager.clearFocus(force = true)
-                            keyboard?.hide()
-                            vm.playAlbum(albumKey, albumSongs, idx)
-                            // Sin openFullPlayer(): la cola aún no se ha
-                            // actualizado y su comprobación lo impediría.
-                            nav.push(AppScreen.FullPlayer)
-                        },
-                        onAddToNext = { vm.addToQueueNext(it) },
-                        onAddToEnd = { vm.addToQueueEnd(it) },
-                        onAddToPlaylist = { addToPlaylistSongs = listOf(it) },
-                    )
-                    else -> {
-                        // Sincroniza la página si el tab cambió por otra vía
-                        // (playSelectedShuffle fuerza Álbumes desde la Cola).
-                        LaunchedEffect(state.currentTab) {
-                            val target = state.currentTab.ordinal
-                            if (pagerState.currentPage != target || pagerState.currentPageOffsetFraction != 0f) {
-                                pagerState.animateScrollToPage(
-                                    target,
-                                    animationSpec = tween(280, easing = EighthTheme.EasingOutCubic),
-                                )
-                            }
-                        }
-                        LaunchedEffect(pagerState) {
-                            // Página ASENTADA, no currentPage: al saltar de Listas a
-                            // Cola el pager pasa por Álbumes y currentPage reescribía
-                            // la pestaña a mitad de animación, dejándola a medias.
-                            snapshotFlow { pagerState.settledPage }
-                                .collect { page -> vm.setTab(ViewTab.entries[page]) }
-                        }
-                        HorizontalPager(
-                            state = pagerState,
-                            // Mantiene las pestañas vivas (scroll/estado) al cambiar.
-                            beyondViewportPageCount = 2,
-                            // Cambia de pestaña con un deslizamiento corto (por
-                            // defecto pedía media pantalla si el gesto era lento).
-                            flingBehavior = PagerDefaults.flingBehavior(
-                                state = pagerState,
-                                snapPositionalThreshold = 0.18f,
-                            ),
-                            userScrollEnabled = !state.reordering,
-                            modifier = Modifier.fillMaxSize(),
-                        ) { page ->
-                            if (ViewTab.entries[page] == ViewTab.PLAYLISTS) {
-                                PlaylistsTab(
-                                    playlists = state.playlists,
-                                    songsByPath = songsByPath,
-                                    covers = state.playlistCovers,
-                                    onCreate = { creatingPlaylist = true },
-                                    onOpen = { playlistSheetId = it.id },
-                                    bottomContentPadding = contentBottomPadding,
-                                    modifier = Modifier.fillMaxSize(),
-                                )
-                            } else if (ViewTab.entries[page] == ViewTab.ALBUMS) {
-                                AlbumGrid(
-                                    grouped = state.grouped,
-                                    sortedAlbumKeys = state.sortedAlbumKeys,
-                                    selectedAlbums = state.selectedAlbums,
-                                    isReordering = state.reordering,
-                                    onToggleAlbum = { vm.toggleAlbum(it) },
-                                    onOpenDetails = { name, songs -> albumSheet = name to songs },
-                                    onReorder = { vm.reorderAlbums(it) },
-                                    columnsSetting = state.gridColumns,
-                                    artVersion = state.artVersion,
-                                    coversReady = state.coversReady,
-                                    bottomContentPadding = contentBottomPadding,
-                                    playingAlbumKey = playingAlbumKey,
-                                    modifier = Modifier.fillMaxSize(),
-                                )
-                            } else {
-                                QueueTab(
-                                    queue = queue,
-                                    queueIndex = queueIndex,
-                                    queueLabel = queueLabel,
-                                    isShuffled = shuffleEnabled,
-                                    onToggleShuffle = { vm.toggleQueueShuffle(!shuffleEnabled) },
-                                    onReorder = { o, n -> vm.reorderQueue(o, n) },
-                                    onRemove = { vm.removeFromQueue(it) },
-                                    onTapRow = { vm.seekToIndex(it) },
-                                    bottomContentPadding = contentBottomPadding,
-                                    modifier = Modifier.fillMaxSize(),
-                                )
-                            }
-                        }
-                    }
-                }
-                }
+            override fun removeFromPlaylist(playlist: Playlist, song: Song) = vm.removeFromPlaylist(playlist.id, song.path)
+            override fun addSongsTo(playlist: Playlist) {
+                addingSongsTo = playlist.id
+            }
+            override fun changeCover(playlist: Playlist) {
+                coverPickFor = playlist.id
+                coverPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            }
+            override fun removeCover(playlist: Playlist) = vm.removePlaylistCover(playlist.id)
+            override fun rename(playlist: Playlist) {
+                renamingPlaylist = playlist
+            }
+            override fun delete(playlist: Playlist) {
+                deletingPlaylist = playlist
             }
         }
+    }
+    // Playlist borrada mientras su vista estaba abierta: se quita del historial.
+    LaunchedEffect(state.playlists) {
+        tabletNav.stack.filterIsInstance<TabletRoute.Playlist>()
+            .filter { r -> state.playlists.none { it.id == r.id } }
+            .forEach { tabletNav.drop(it) }
+    }
 
-        // Mini player FLOTANTE: tarjeta suelta sobre el contenido (los
-        // álbumes pasan por detrás), centrada abajo y sobre la barra de
-        // navegación. Ya no ocupa hueco en el layout de la Column.
-        AnimatedVisibility(
-            visible = queue.isNotEmpty(),
-            enter = fadeIn(tween(320, easing = EighthTheme.EasingStandard)) +
-                slideInVertically(tween(320, easing = EighthTheme.EasingStandard)) { it },
-            exit = fadeOut(tween(320)) +
-                slideOutVertically(tween(320)) { it },
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding(),
-        ) {
-            val positionMs by PlayerBus.positionMs.collectAsStateWithLifecycle()
-            val durationMs by PlayerBus.durationMs.collectAsStateWithLifecycle()
-            val loopMode by PlayerBus.loopMode.collectAsStateWithLifecycle()
-            val expansion = LocalPlayerExpansion.current
-            val song = queue.getOrNull(queueIndex)?.rememberWithCatalogArt()
-            if (song != null) {
-                // Vecinos reales para el carrusel: solo se da la vuelta a la
-                // cola con "repetir todo" (seekToNext no salta si no).
-                val loopAll = loopMode == LoopMode.ALL && queue.size > 1
-                val nextSong = (queue.getOrNull(queueIndex + 1) ?: queue.first().takeIf { loopAll })
-                    ?.rememberWithCatalogArt()
-                val prevSong = (queue.getOrNull(queueIndex - 1) ?: queue.last().takeIf { loopAll })
-                    ?.rememberWithCatalogArt()
-                MiniPlayer(
-                    song = song,
-                    nextSong = nextSong,
-                    previousSong = prevSong,
-                    playing = playing,
-                    positionMs = positionMs,
-                    durationMs = durationMs,
-                    onTap = { openFullPlayer() },
-                    onPrevious = { connection.launch { prev() } },
-                    onNext = { connection.launch { next() } },
-                    onTogglePlay = { connection.launch { togglePlay() } },
-                    onSeek = { ms -> connection.launch { seekTo(ms) } },
-                    onExpandDrag = expansion::dragFromCollapsed,
-                    onExpandRelease = { vy -> expansion.release(vy, nav) },
-                    onExpandCancel = { expansion.cancel(nav) },
-                    expandedFraction = { expansion.fraction.value },
-                    modifier = Modifier.padding(start = 6.dp, end = 6.dp, bottom = 10.dp),
-                    onCardBounds = { expansion.miniBounds = it },
+    Box(Modifier.fillMaxSize()) {
+        LibraryBackdrop(art = currentArt, aura = { auraState.value })
+        if (isTablet) {
+            TabletShell(
+                nav = tabletNav,
+                lib = tabletLib,
+                actions = tabletActions,
+                song = queue.getOrNull(queueIndex)?.rememberWithCatalogArt(),
+                ready = state.initialized && !state.loading && state.songs.isNotEmpty(),
+                emptyLibrary = {
+                    if (state.initialized && !state.loading) EmptyState(onPickFolder = { requestFolderPick() })
+                },
+                searchQuery = if (state.searching) searchText else "",
+                searchResults = state.searchResults,
+                onSearchChange = { q ->
+                    if (q.isEmpty()) {
+                        vm.closeSearch()
+                        tabletNav.drop(TabletRoute.Search)
+                    } else {
+                        if (!state.searching) vm.startSearch()
+                        vm.updateSearchQuery(q)
+                        tabletNav.go(TabletRoute.Search)
+                    }
+                },
+                onCreatePlaylist = { creatingPlaylist = true },
+                onSettings = { showSettings = true },
+                queueOpen = tabletQueueOpen,
+                onQueueOpenChange = { tabletQueueOpen = it },
+                queueContent = { mod ->
+                    QueueTab(
+                        queue = queue,
+                        queueIndex = queueIndex,
+                        queueLabel = queueLabel,
+                        isShuffled = shuffleEnabled,
+                        onToggleShuffle = { vm.toggleQueueShuffle(!shuffleEnabled) },
+                        onReorder = { o, n -> vm.reorderQueue(o, n) },
+                        onRemove = { vm.removeFromQueue(it) },
+                        onTapRow = { vm.seekToIndex(it) },
+                        modifier = mod,
+                    )
+                },
+                onTogglePlay = { connection.launch { togglePlay() } },
+                onPrev = { connection.launch { prev() } },
+                onNext = { connection.launch { next() } },
+                onSeek = { ms -> connection.launch { seekTo(ms) } },
+                onToggleShuffle = { vm.toggleQueueShuffle(!shuffleEnabled) },
+                onCycleLoop = { vm.cycleLoopMode() },
+            )
+        } else {
+            // Barras del sistema + notch (sin IME): la cabecera arranca bajo la
+            // barra de estado y el mini-player sobre la de navegación; el fondo
+            // queda full-bleed. FullPlayer/Lyrics gestionan sus propios insets.
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)),
+            ) {
+                AppHeader(
+                    isSearching = state.searching,
+                    hasSongs = state.songs.isNotEmpty(),
+                    currentTab = state.currentTab,
+                    isReorderingAlbums = state.reordering,
+                    selectedAlbumCount = state.selectedAlbums.size,
+                    isSyncing = state.lyricsSyncing,
+                    syncDone = state.lyricsSyncedCount,
+                    syncTotal = state.lyricsTotalToSync,
+                    onSearchToggle = if (state.searching) {
+                        {
+                            vm.closeSearch()
+                        }
+                    } else {
+                        {
+                            vm.startSearch()
+                        }
+                    },
+                    onShuffle = { vm.playShuffled() },
+                    onPlaySelected = { vm.playSelectedShuffle() },
+                    onPickFolder = { requestFolderPick() },
+                    onShowInfo = { showInfo = true },
+                    onRemoteAccess = { showRemoteAccess = true },
+                    gridColumns = state.gridColumns,
+                    onSetGridColumns = { vm.setGridColumns(it) },
+                    onToggleReorder = {
+                        val wasReordering = state.reordering
+                        vm.setReordering(!wasReordering)
+                        if (wasReordering && state.albumOrderChanged) {
+                            vm.consumeAlbumOrderChanged()
+                            notificationState.show(
+                                "Se han reordenado los álbumes",
+                                Icons.Rounded.CheckCircle,
+                                Color(0xFF66BB6A),
+                            )
+                        }
+                    },
+                    onSyncLyrics = { vm.syncLyrics() },
                 )
+                // Fuera del pager para que el selector lea su posición en vivo.
+                val pagerState = rememberPagerState(
+                    initialPage = state.currentTab.ordinal,
+                    pageCount = { ViewTab.entries.size },
+                )
+                if (state.searching) {
+                    SearchBarWidget(
+                        query = searchText,
+                        onQueryChanged = { q ->
+                            vm.updateSearchQuery(q)
+                        },
+                        onClear = {
+                            vm.updateSearchQuery("")
+                        },
+                        onClose = {
+                            vm.closeSearch()
+                        },
+                    )
+                } else {
+                    TabSelector(
+                        pagerPosition = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
+                        onTabSelected = { tab -> vm.setTab(tab) },
+                    )
+                }
+                Box(Modifier.weight(1f)) {
+                    contentStateHolder.SaveableStateProvider(if (state.searching) "search" else "library") {
+                    when {
+                        // Cargando: fondo vacío, sin indicador (dura un instante).
+                        !state.initialized || state.loading -> Box(Modifier.fillMaxSize())
+                        state.songs.isEmpty() -> EmptyState(onPickFolder = { requestFolderPick() })
+                        state.searching -> SearchResultsView(
+                            query = searchText.trim(),
+                            bottomContentPadding = contentBottomPadding,
+                            results = state.searchResults,
+                            artFor = { key -> state.grouped[key]?.firstOrNull { it.albumArt != null }?.albumArt },
+                            currentSongUri = currentSongUri,
+                            onOpenArtist = { artist ->
+                                focusManager.clearFocus(force = true)
+                                keyboard?.hide()
+                                pendingArtist = artist
+                            },
+                            onPlay = { albumKey, song ->
+                                val albumSongs = state.grouped[albumKey] ?: return@SearchResultsView
+                                val idx = albumSongs.indexOf(song).coerceAtLeast(0)
+                                focusManager.clearFocus(force = true)
+                                keyboard?.hide()
+                                vm.playAlbum(albumKey, albumSongs, idx)
+                                // Sin openFullPlayer(): la cola aún no se ha
+                                // actualizado y su comprobación lo impediría.
+                                nav.push(AppScreen.FullPlayer)
+                            },
+                            onAddToNext = { vm.addToQueueNext(it) },
+                            onAddToEnd = { vm.addToQueueEnd(it) },
+                            onAddToPlaylist = { addToPlaylistSongs = listOf(it) },
+                        )
+                        else -> {
+                            // Sincroniza la página si el tab cambió por otra vía
+                            // (playSelectedShuffle fuerza Álbumes desde la Cola).
+                            LaunchedEffect(state.currentTab) {
+                                val target = state.currentTab.ordinal
+                                if (pagerState.currentPage != target || pagerState.currentPageOffsetFraction != 0f) {
+                                    pagerState.animateScrollToPage(
+                                        target,
+                                        animationSpec = tween(280, easing = EighthTheme.EasingOutCubic),
+                                    )
+                                }
+                            }
+                            LaunchedEffect(pagerState) {
+                                // Página ASENTADA, no currentPage: al saltar de Listas a
+                                // Cola el pager pasa por Álbumes y currentPage reescribía
+                                // la pestaña a mitad de animación, dejándola a medias.
+                                snapshotFlow { pagerState.settledPage }
+                                    .collect { page -> vm.setTab(ViewTab.entries[page]) }
+                            }
+                            HorizontalPager(
+                                state = pagerState,
+                                // Mantiene las pestañas vivas (scroll/estado) al cambiar.
+                                beyondViewportPageCount = 2,
+                                // Cambia de pestaña con un deslizamiento corto (por
+                                // defecto pedía media pantalla si el gesto era lento).
+                                flingBehavior = PagerDefaults.flingBehavior(
+                                    state = pagerState,
+                                    snapPositionalThreshold = 0.18f,
+                                ),
+                                userScrollEnabled = !state.reordering,
+                                modifier = Modifier.fillMaxSize(),
+                            ) { page ->
+                                if (ViewTab.entries[page] == ViewTab.PLAYLISTS) {
+                                    PlaylistsTab(
+                                        playlists = state.playlists,
+                                        songsByPath = songsByPath,
+                                        covers = state.playlistCovers,
+                                        onCreate = { creatingPlaylist = true },
+                                        onOpen = { playlistSheetId = it.id },
+                                        bottomContentPadding = contentBottomPadding,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                } else if (ViewTab.entries[page] == ViewTab.ALBUMS) {
+                                    AlbumGrid(
+                                        grouped = state.grouped,
+                                        sortedAlbumKeys = state.sortedAlbumKeys,
+                                        selectedAlbums = state.selectedAlbums,
+                                        isReordering = state.reordering,
+                                        onToggleAlbum = { vm.toggleAlbum(it) },
+                                        onOpenDetails = { name, songs -> albumSheet = name to songs },
+                                        onReorder = { vm.reorderAlbums(it) },
+                                        columnsSetting = state.gridColumns,
+                                        artVersion = state.artVersion,
+                                        coversReady = state.coversReady,
+                                        bottomContentPadding = contentBottomPadding,
+                                        playingAlbumKey = playingAlbumKey,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                } else {
+                                    QueueTab(
+                                        queue = queue,
+                                        queueIndex = queueIndex,
+                                        queueLabel = queueLabel,
+                                        isShuffled = shuffleEnabled,
+                                        onToggleShuffle = { vm.toggleQueueShuffle(!shuffleEnabled) },
+                                        onReorder = { o, n -> vm.reorderQueue(o, n) },
+                                        onRemove = { vm.removeFromQueue(it) },
+                                        onTapRow = { vm.seekToIndex(it) },
+                                        bottomContentPadding = contentBottomPadding,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    }
+                }
+            }
+
+            // Mini player FLOTANTE: tarjeta suelta sobre el contenido (los
+            // álbumes pasan por detrás), centrada abajo y sobre la barra de
+            // navegación. Ya no ocupa hueco en el layout de la Column.
+            AnimatedVisibility(
+                visible = queue.isNotEmpty(),
+                enter = fadeIn(tween(320, easing = EighthTheme.EasingStandard)) +
+                    slideInVertically(tween(320, easing = EighthTheme.EasingStandard)) { it },
+                exit = fadeOut(tween(320)) +
+                    slideOutVertically(tween(320)) { it },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding(),
+            ) {
+                val positionMs by PlayerBus.positionMs.collectAsStateWithLifecycle()
+                val durationMs by PlayerBus.durationMs.collectAsStateWithLifecycle()
+                val loopMode by PlayerBus.loopMode.collectAsStateWithLifecycle()
+                val expansion = LocalPlayerExpansion.current
+                val song = queue.getOrNull(queueIndex)?.rememberWithCatalogArt()
+                if (song != null) {
+                    // Vecinos reales para el carrusel: solo se da la vuelta a la
+                    // cola con "repetir todo" (seekToNext no salta si no).
+                    val loopAll = loopMode == LoopMode.ALL && queue.size > 1
+                    val nextSong = (queue.getOrNull(queueIndex + 1) ?: queue.first().takeIf { loopAll })
+                        ?.rememberWithCatalogArt()
+                    val prevSong = (queue.getOrNull(queueIndex - 1) ?: queue.last().takeIf { loopAll })
+                        ?.rememberWithCatalogArt()
+                    MiniPlayer(
+                        song = song,
+                        nextSong = nextSong,
+                        previousSong = prevSong,
+                        playing = playing,
+                        positionMs = positionMs,
+                        durationMs = durationMs,
+                        onTap = { openFullPlayer() },
+                        onPrevious = { connection.launch { prev() } },
+                        onNext = { connection.launch { next() } },
+                        onTogglePlay = { connection.launch { togglePlay() } },
+                        onSeek = { ms -> connection.launch { seekTo(ms) } },
+                        onExpandDrag = expansion::dragFromCollapsed,
+                        onExpandRelease = { vy -> expansion.release(vy, nav) },
+                        onExpandCancel = { expansion.cancel(nav) },
+                        expandedFraction = { expansion.fraction.value },
+                        modifier = Modifier.padding(start = 6.dp, end = 6.dp, bottom = 10.dp),
+                        onCardBounds = { expansion.miniBounds = it },
+                    )
+                }
             }
         }
 
@@ -678,6 +789,25 @@ fun MainScreen(nav: NavController) {
                 onDismiss = { artistSheet = null },
             )
         }
+        if (showSettings) {
+            SettingsSheet(
+                hasSongs = state.songs.isNotEmpty(),
+                // La rejilla de tablet no se reordena (aún): la opción solo en móvil.
+                showReorder = false,
+                isReorderingAlbums = false,
+                isSyncing = state.lyricsSyncing,
+                syncDone = state.lyricsSyncedCount,
+                syncTotal = state.lyricsTotalToSync,
+                onPickFolder = { requestFolderPick() },
+                onShowInfo = { showInfo = true },
+                onToggleReorder = {},
+                onSyncLyrics = { vm.syncLyrics() },
+                gridColumns = state.gridColumns,
+                onSetGridColumns = { vm.setGridColumns(it) },
+                onRemoteAccess = { showRemoteAccess = true },
+                onDismiss = { showSettings = false },
+            )
+        }
         if (showRemoteAccess) {
             RemoteAccessDialog(onDismiss = { showRemoteAccess = false })
         }
@@ -712,7 +842,7 @@ fun MainScreen(nav: NavController) {
         // 96dp: justo por encima del mini player flotante (≈84dp de alto).
         GlassNotification(
             state = notificationState,
-            bottomPadding = 104.dp,
+            bottomPadding = if (isTablet) 120.dp else 104.dp,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding(),
@@ -722,7 +852,7 @@ fun MainScreen(nav: NavController) {
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(bottom = 96.dp),
+                .padding(bottom = if (isTablet) 120.dp else 96.dp),
         ) { data ->
             Box(
                 Modifier

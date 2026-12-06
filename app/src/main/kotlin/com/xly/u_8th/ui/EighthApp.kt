@@ -7,7 +7,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import com.xly.u_8th.ui.screens.tablet.isTabletLayout
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.xly.u_8th.ui.theme.AuraProvider
 import androidx.compose.ui.Modifier
@@ -56,6 +58,10 @@ fun EighthApp() = AuraProvider {
         )
     }
     MaterialTheme(colorScheme = scheme) {
+        // Tablet: el reproductor y la letra viven en la vista "Reproduciendo"
+        // del diseño de escritorio; no se apilan pantallas encima.
+        val tablet = isTabletLayout()
+        LaunchedEffect(tablet) { if (tablet) while (nav.stack.size > 1) nav.pop() }
         BackHandler(enabled = nav.stack.size > 1) { nav.pop() }
         Box(Modifier.fillMaxSize().background(backdrop)) {
             AppNavHost(nav) { screen ->
