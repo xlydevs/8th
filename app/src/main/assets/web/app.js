@@ -799,6 +799,7 @@ const ui = {
     const cur = player.current();
     document.querySelectorAll('.tr[data-id]').forEach((r) => r.classList.toggle('playing', !!cur && r.dataset.id === cur.id));
     document.querySelectorAll('.cell[data-album]').forEach((c) => c.classList.toggle('playing', !!cur && c.dataset.album === cur.al));
+    document.querySelectorAll('.cell[data-song]').forEach((c) => c.classList.toggle('playing', !!cur && c.dataset.song === cur.id));
   },
 
   renderQueue() {
@@ -1067,6 +1068,31 @@ function albumCell(a) {
   return c;
 }
 
+// Celda de la vista Canciones: carátula como un álbum. Un single abre la
+// página de su álbum; una canción sin etiqueta no tiene página y suena.
+function songCell(sid, ids, index) {
+  const s = lib.songs.get(sid);
+  const album = lib.albums.get(s.al);
+  const context = { ids, label: 'Canciones' };
+  const play = () => player.play(ids, index, { label: 'Canciones' });
+  const c = el('div', 'cell');
+  c.dataset.song = sid;
+  const cover = coverEl(s.al, s.t);
+  const btn = el('button', 'cell-play');
+  btn.title = 'Reproducir';
+  btn.appendChild(svg('i-play'));
+  btn.onclick = (e) => { e.stopPropagation(); play(); };
+  cover.appendChild(btn);
+  c.appendChild(cover);
+  c.appendChild(el('div', 'cell-title', s.t));
+  const sub = el('div', 'cell-sub');
+  sub.appendChild(artistLink(songArtistName(s)));
+  c.appendChild(sub);
+  c.onclick = () => (album && album.songs.length === 1 ? router.go('#/album/' + album.id) : play());
+  c.oncontextmenu = (e) => songMenu(e, [sid], { context, index });
+  return c;
+}
+
 function albumGrid(albums) {
   const grid = el('div', 'grid');
   for (const a of albums) grid.appendChild(albumCell(a));
@@ -1108,7 +1134,9 @@ const views = {
     const head = el('div', 'view-head');
     const h = el('div');
     h.appendChild(el('h1', null, 'Álbumes'));
-    h.appendChild(el('div', 'sub', plural(lib.albumOrder.length, 'álbum', 'álbumes')));
+    // Singles y sin etiqueta no son álbumes: están en Canciones.
+    const albumIds = lib.albumOrder.filter((id) => !lib.albums.get(id).single);
+    h.appendChild(el('div', 'sub', plural(albumIds.length, 'álbum', 'álbumes')));
     head.appendChild(h);
     const all = lib.albumOrder.flatMap((id) => lib.albums.get(id).songs);
     const sh = el('button', 'pill primary');
@@ -1120,7 +1148,7 @@ const views = {
       v.appendChild(emptyState('Biblioteca vacía', 'Elige la carpeta de música en la app del móvil.'));
       return v;
     }
-    v.appendChild(albumGrid(lib.albumOrder.map((id) => lib.albums.get(id))));
+    v.appendChild(albumGrid(albumIds.map((id) => lib.albums.get(id))));
     return v;
   },
 
@@ -1215,7 +1243,9 @@ const views = {
     head.appendChild(h);
     head.appendChild(playButtons(ids, 'Canciones'));
     v.appendChild(head);
-    v.appendChild(trackList(ids, { label: 'Canciones', sortable: true }));
+    const grid = el('div', 'grid');
+    ids.forEach((sid, i) => grid.appendChild(songCell(sid, ids, i)));
+    v.appendChild(grid);
     return v;
   },
 
@@ -1250,7 +1280,7 @@ const views = {
       .filter((a) => a.key.includes(nq))
       .sort((a, b) => (b.key.startsWith(nq) - a.key.startsWith(nq)) || b.songs - a.songs)
       .slice(0, 8);
-    const albums = lib.albumOrder.map((id) => lib.albums.get(id)).filter((a) => a.s.includes(nq)).slice(0, 12);
+    const albums = lib.albumOrder.map((id) => lib.albums.get(id)).filter((a) => !a.single && a.s.includes(nq)).slice(0, 12);
     const songs = [];
     for (const id of lib.albumOrder) {
       for (const sid of lib.albums.get(id).songs) {
