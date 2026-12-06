@@ -38,9 +38,6 @@
             android:name="com.google.android.gms.car.application"
             android:resource="@xml/automotive_app_desc" />
         <meta-data
-            android:name="androidx.car.app.minCarApiLevel"
-            android:value="1" />
-        <meta-data
             android:name="com.google.android.gms.car.notification.SmallIcon"
             android:resource="@drawable/ic_auto_notif" />
 
@@ -54,6 +51,11 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- "Pon X en 8th" desde el asistente. -->
+            <intent-filter>
+                <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
         </activity>
 
         <!-- exported es obligatorio para MediaSessionService (los
@@ -65,9 +67,18 @@
             android:foregroundServiceType="mediaPlayback"
             tools:ignore="ExportedService">
             <intent-filter>
+                <action android:name="androidx.media3.session.MediaLibraryService" />
                 <action android:name="androidx.media3.session.MediaSessionService" />
+                <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
+
+        <!-- Portadas para Android Auto (otro proceso): solo lectura. -->
+        <provider
+            android:name=".auto.AutoArtProvider"
+            android:authorities="${applicationId}.autoart"
+            android:exported="true"
+            tools:ignore="ExportedContentProvider" />
 
         <!-- APK descargada por el aviso de actualización, para el instalador. -->
         <provider
@@ -84,16 +95,5 @@
             android:name=".remote.RemoteAccessService"
             android:exported="false"
             android:foregroundServiceType="connectedDevice" />
-
-        <!-- exported lo exige la librería car-app para que el host del
-             coche pueda enlazar; solo acciones de reproducción. -->
-        <service
-            android:name=".auto.EighthCarAppService"
-            android:exported="true"
-            tools:ignore="ExportedService">
-            <intent-filter>
-                <action android:name="androidx.car.app.CarAppService" />
-            </intent-filter>
-        </service>
     </application>
 </manifest>

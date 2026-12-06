@@ -99,7 +99,6 @@ dependencies {
     implementation("androidx.media3:media3-common:1.8.0")
 
     implementation("androidx.palette:palette-ktx:1.0.0")
-    implementation("androidx.car.app:app:1.7.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
 

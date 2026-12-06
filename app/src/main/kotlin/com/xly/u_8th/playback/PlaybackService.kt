@@ -8,12 +8,27 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.PlaybackException
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.common.ForwardingPlayer
+import androidx.media3.common.MediaMetadata
+import androidx.media3.session.CommandButton
+import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaConstants
+import androidx.media3.session.MediaLibraryService
+import androidx.media3.session.MediaLibraryService.LibraryParams
+import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
-import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionError
 import androidx.media3.session.SessionResult
+import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import com.google.common.util.concurrent.SettableFuture
+import com.xly.u_8th.auto.AutoArtProvider
+import com.xly.u_8th.auto.AutoLibrary
+import com.xly.u_8th.auto.AutoLibraryStore
+import com.xly.u_8th.auto.AutoNode
+import com.xly.u_8th.auto.AutoQueue
 import com.xly.u_8th.data.ArtCache
 import com.xly.u_8th.domain.LoopMode
 import com.xly.u_8th.domain.Song
@@ -41,13 +56,14 @@ object PlaybackGraph {
 }
 
 /**
- * Media3 MediaSessionService owning the ExoPlayer + MediaSession. UI and car
- * screens talk to it through a MediaController (see [PlayerConnection]);
- * shared observable state is published to [PlayerBus] and the car snapshot
- * lives in AutoPlaybackState (via [AutoStateSync]).
+ * Media3 MediaLibraryService owning the ExoPlayer + session. The UI talks to
+ * it through a MediaController (see [PlayerConnection]) and shared state is
+ * published to [PlayerBus]. Android Auto browses the library exposed here
+ * ([AutoLibrary]) and draws its own media UI; whatever it plays goes through
+ * [QueueManager] like the app's own commands (see [SessionPlayer]).
  */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-class PlaybackService : MediaSessionService() {
+class PlaybackService : MediaLibraryService() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -57,8 +73,7 @@ class PlaybackService : MediaSessionService() {
     private var fadeJob: Job? = null
     private lateinit var ops: ExoPlayerOps
     private lateinit var queueManager: QueueManager
-    private lateinit var session: MediaSession
-    private lateinit var autoSync: AutoStateSync
+    private lateinit var session: MediaLibrarySession
     private lateinit var sessionStore: PlaybackSessionStore
     private lateinit var sessionSaver: SessionSaveScheduler
     private val restoreGate = RestoreGate()
@@ -102,9 +117,7 @@ class PlaybackService : MediaSessionService() {
                 .setChannelName(androidx.media3.session.R.string.default_notification_channel_name)
                 .build(),
         )
-        session = MediaSession.Builder(this, player)
-            .setCallback(sessionCallback)
-            .build()
+        session = MediaLibrarySession.Builder(this, SessionPlayer(player), sessionCallback).build()
         player.addListener(playerListener)
         // Vinculado con un ordenador: sigue la cola mudo y sin foco de audio.
         scope.launch {
@@ -115,14 +128,13 @@ class PlaybackService : MediaSessionService() {
                 player.setHandleAudioBecomingNoisy(!silent)
             }
         }
-        autoSync = AutoStateSync(scope, player, queueManager)
         sessionStore = EighthApplication.get(this).playbackSessionStore
         sessionSaver = EighthApplication.get(this).playbackSessionSaver
         pushFullState()
         restoreSession()
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession = session
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession = session
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         super.onTaskRemoved(rootIntent)
@@ -143,13 +155,9 @@ class PlaybackService : MediaSessionService() {
         destroying = true
         scope.cancel()
         player.removeListener(playerListener)
-        autoSync.release()
         session.release()
         player.release()
         PlayerBus.setPlaying(false)
-        com.xly.u_8th.auto.AutoPlaybackState.update(
-            com.xly.u_8th.auto.AutoPlaybackState.current().copy(playing = false),
-        )
         super.onDestroy()
     }
 
@@ -382,13 +390,13 @@ class PlaybackService : MediaSessionService() {
             if (player.mediaItemCount == 0) -1 else player.currentMediaItemIndex,
         )
         PlayerBus.updatePosition(ops.positionMs)
-        if (::autoSync.isInitialized) autoSync.push()
+        updateButtons()
         saveSession()
     }
 
     // ---- Custom session commands ----
 
-    private val sessionCallback = object : MediaSession.Callback {
+    private val sessionCallback = object : MediaLibrarySession.Callback {
 
         override fun onConnect(
             session: MediaSession,
@@ -406,16 +414,116 @@ class PlaybackService : MediaSessionService() {
                     .add(SessionCommand(ACTION_CYCLE_LOOP, Bundle.EMPTY))
                     .add(SessionCommand(ACTION_REFRESH_ART, Bundle.EMPTY))
                     .add(SessionCommand(ACTION_SHUFFLE_ALL, Bundle.EMPTY))
+                    .add(SessionCommand(ACTION_TOGGLE_SHUFFLE, Bundle.EMPTY))
                     .build()
+            // Todos los comandos del player: cambiar la cola, aleatorio o
+            // repetir desde Android Auto o los controles del sistema pasa por
+            // SessionPlayer, que lo lleva a QueueManager.
             return MediaSession.ConnectionResult.accept(
                 sessionCommands,
-                MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS.buildUpon()
-                    .remove(Player.COMMAND_CHANGE_MEDIA_ITEMS)
-                    .remove(Player.COMMAND_SET_MEDIA_ITEM)
-                    .remove(Player.COMMAND_SET_SHUFFLE_MODE)
-                    .remove(Player.COMMAND_SET_REPEAT_MODE)
-                    .build(),
+                MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS,
             )
+        }
+
+        // ---- Biblioteca para Android Auto ----
+
+        override fun onGetLibraryRoot(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<MediaItem>> {
+            val extras = Bundle().apply {
+                putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_BROWSABLE, MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM)
+                putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_PLAYABLE, MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM)
+                putBoolean(EXTRA_SEARCH_SUPPORTED, true)
+            }
+            val root = AutoNode(AutoLibrary.ROOT, "8th", browsable = true).toMediaItem()
+            return Futures.immediateFuture(LibraryResult.ofItem(root, LibraryParams.Builder().setExtras(extras).build()))
+        }
+
+        override fun onGetChildren(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            parentId: String,
+            page: Int,
+            pageSize: Int,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = future {
+            val nodes = AutoLibraryStore.get(this@PlaybackService).children(parentId)
+            if (nodes == null) {
+                LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
+            } else {
+                LibraryResult.ofItemList(nodes.page(page, pageSize).map { it.toMediaItem() }, params)
+            }
+        }
+
+        override fun onGetItem(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            mediaId: String,
+        ): ListenableFuture<LibraryResult<MediaItem>> = future {
+            val node = AutoLibraryStore.get(this@PlaybackService).node(mediaId)
+            if (node == null) LibraryResult.ofError(SessionError.ERROR_BAD_VALUE) else LibraryResult.ofItem(node.toMediaItem(), null)
+        }
+
+        override fun onSearch(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            query: String,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<Void>> = future {
+            val count = AutoLibraryStore.get(this@PlaybackService).search(query).size
+            session.notifySearchResultChanged(browser, query, count, params)
+            LibraryResult.ofVoid()
+        }
+
+        override fun onGetSearchResult(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            query: String,
+            page: Int,
+            pageSize: Int,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = future {
+            val nodes = AutoLibraryStore.get(this@PlaybackService).search(query)
+            LibraryResult.ofItemList(nodes.page(page, pageSize).map { it.toMediaItem() }, params)
+        }
+
+        /**
+         * Auto toca una canción (o pide algo por voz): se resuelve a la lista
+         * entera de su contenedor. Los items devueltos los recibe
+         * [SessionPlayer.setMediaItems], que los pasa a QueueManager con
+         * [pendingQueue] (nombre de la cola, aleatorio).
+         */
+        override fun onSetMediaItems(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            mediaItems: List<MediaItem>,
+            startIndex: Int,
+            startPositionMs: Long,
+        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = future {
+            val library = AutoLibraryStore.get(this@PlaybackService)
+            val wanted = mediaItems.getOrNull(startIndex.coerceAtLeast(0)) ?: mediaItems.firstOrNull()
+            val queue = when {
+                wanted == null -> null
+                wanted.mediaId.isNotEmpty() -> library.queueFor(wanted.mediaId)
+                else -> library.queueForSearch(wanted.requestMetadata.searchQuery.orEmpty())
+            } ?: throw IllegalArgumentException("Nada que reproducir")
+            val index = if (queue.shuffled) kotlin.random.Random.nextInt(queue.songs.size) else queue.index
+            pendingQueue = queue.copy(index = index)
+            MediaSession.MediaItemsWithStartPosition(queue.songs.map { it.queueItem() }, index, C.TIME_UNSET)
+        }
+
+        /** Añadir a la cola desde un controlador externo: cada id a su canción. */
+        override fun onAddMediaItems(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            mediaItems: List<MediaItem>,
+        ): ListenableFuture<List<MediaItem>> = future {
+            val library = AutoLibraryStore.get(this@PlaybackService)
+            mediaItems.mapNotNull { item ->
+                library.queueFor(item.mediaId)?.let { q -> q.songs[q.index].queueItem() }
+            }
         }
 
         // Deprecado en media3 1.8 (sustituido por la negociación
@@ -515,8 +623,197 @@ class PlaybackService : MediaSessionService() {
             ACTION_REFRESH_ART -> resolveArtworkForCurrent()
 
             ACTION_SHUFFLE_ALL -> shuffleAll()
+
+            ACTION_TOGGLE_SHUFFLE -> scope.launch {
+                queueManager.toggleShuffle(!queueManager.queueShuffled)
+                pushFullState()
+            }
         }
         return true
+    }
+
+    // ---- Android Auto y controles del sistema ----
+
+    /** Cola que Auto acaba de pedir: la recoge [SessionPlayer.setMediaItems]. */
+    private var pendingQueue: AutoQueue? = null
+
+    /** Cola en camino a QueueManager: hasta entonces no vale play/prepare del controlador. */
+    private var externalPending = false
+
+    /**
+     * El player que ve la sesión. Lo que cambia la cola o el modo
+     * (Android Auto, controles del sistema) no toca el ExoPlayer directamente:
+     * va a QueueManager, igual que los comandos de la app, para que la cola,
+     * la sesión guardada y la interfaz no se desincronicen.
+     */
+    private inner class SessionPlayer(player: Player) : ForwardingPlayer(player) {
+        override fun setMediaItems(mediaItems: List<MediaItem>, startIndex: Int, startPositionMs: Long) =
+            playExternal(mediaItems, startIndex)
+        override fun setMediaItems(mediaItems: List<MediaItem>, resetPosition: Boolean) = playExternal(mediaItems, 0)
+        override fun setMediaItems(mediaItems: List<MediaItem>) = playExternal(mediaItems, 0)
+        override fun setMediaItem(mediaItem: MediaItem) = playExternal(listOf(mediaItem), 0)
+        override fun setMediaItem(mediaItem: MediaItem, startPositionMs: Long) = playExternal(listOf(mediaItem), 0)
+        override fun setMediaItem(mediaItem: MediaItem, resetPosition: Boolean) = playExternal(listOf(mediaItem), 0)
+        override fun addMediaItem(mediaItem: MediaItem) = addExternal(listOf(mediaItem))
+        override fun addMediaItem(index: Int, mediaItem: MediaItem) = addExternal(listOf(mediaItem))
+        override fun addMediaItems(mediaItems: List<MediaItem>) = addExternal(mediaItems)
+        override fun addMediaItems(index: Int, mediaItems: List<MediaItem>) = addExternal(mediaItems)
+
+        override fun prepare() {
+            if (!externalPending) super.prepare()
+        }
+
+        override fun play() {
+            if (!externalPending) super.play()
+        }
+
+        override fun getShuffleModeEnabled(): Boolean = queueManager.queueShuffled
+
+        override fun setShuffleModeEnabled(shuffleModeEnabled: Boolean) {
+            newCommand()
+            scope.launch {
+                queueManager.toggleShuffle(shuffleModeEnabled)
+                pushFullState()
+            }
+        }
+
+        override fun setRepeatMode(repeatMode: Int) {
+            newCommand()
+            val target = when (repeatMode) {
+                Player.REPEAT_MODE_ONE -> LoopMode.ONE
+                Player.REPEAT_MODE_ALL -> LoopMode.ALL
+                else -> LoopMode.OFF
+            }
+            repeat(LoopMode.entries.size) { if (queueManager.loopMode != target) queueManager.cycleLoopMode() }
+            pushFullState()
+        }
+    }
+
+    private fun playExternal(items: List<MediaItem>, startIndex: Int) {
+        newCommand()
+        val pending = pendingQueue?.takeIf { q -> q.songs.size == items.size }
+        pendingQueue = null
+        val songs = pending?.songs ?: items.mapNotNull { PlaybackCatalog.get(it.mediaId) }
+        if (songs.isEmpty()) return
+        externalPending = true
+        scope.launch {
+            try {
+                val failed = queueManager.playQueueList(
+                    songs,
+                    initialIndex = (pending?.index ?: startIndex).coerceIn(0, songs.size - 1),
+                    label = pending?.label ?: "Auto",
+                    autoPlay = true,
+                    shuffled = pending?.shuffled ?: false,
+                )
+                PlayerBus.completeResult(failed)
+                pushFullState()
+                resolveArtworkForCurrent()
+            } finally {
+                externalPending = false
+            }
+        }
+    }
+
+    private fun addExternal(items: List<MediaItem>) {
+        newCommand()
+        val songs = items.mapNotNull { PlaybackCatalog.get(it.mediaId) }
+        scope.launch {
+            for (song in songs) queueManager.addToQueueEnd(song)
+            pushFullState()
+        }
+    }
+
+    /** Item de cola que viaja a [SessionPlayer]: solo el id, la canción sale del catálogo. */
+    private fun Song.queueItem(): MediaItem {
+        PlaybackCatalog.put(this)
+        return MediaItem.Builder().setMediaId(playUri).build()
+    }
+
+    private fun AutoNode.toMediaItem(): MediaItem {
+        val extras = Bundle().apply {
+            if (browsable) {
+                val grid = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM
+                val list = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM
+                putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_BROWSABLE, if (gridChildren) grid else list)
+                putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_PLAYABLE, if (id == AutoLibrary.SONGS) grid else list)
+            }
+            group?.let { putString(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_GROUP_TITLE, it) }
+        }
+        val type = when {
+            playable && artSong != null -> MediaMetadata.MEDIA_TYPE_MUSIC
+            id.startsWith(AutoLibrary.ALBUM) -> MediaMetadata.MEDIA_TYPE_ALBUM
+            id.startsWith(AutoLibrary.ARTIST) -> MediaMetadata.MEDIA_TYPE_ARTIST
+            id.startsWith(AutoLibrary.PLAYLIST) -> MediaMetadata.MEDIA_TYPE_PLAYLIST
+            else -> MediaMetadata.MEDIA_TYPE_FOLDER_MIXED
+        }
+        val metadata = MediaMetadata.Builder()
+            .setTitle(title)
+            .setSubtitle(subtitle)
+            .setArtist(subtitle)
+            .setIsBrowsable(browsable)
+            .setIsPlayable(playable)
+            .setMediaType(type)
+            .setArtworkUri(artSong?.let { AutoArtProvider.uriFor(this@PlaybackService, it.path) })
+            .setExtras(extras)
+            .build()
+        return MediaItem.Builder().setMediaId(id).setMediaMetadata(metadata).build()
+    }
+
+    private fun <T> List<T>.page(page: Int, pageSize: Int): List<T> {
+        if (pageSize <= 0 || pageSize == Int.MAX_VALUE) return this
+        val from = page.toLong() * pageSize
+        if (from >= size) return emptyList()
+        return subList(from.toInt(), minOf(size, from.toInt() + pageSize))
+    }
+
+    /** Futuro de guava resuelto en el scope del servicio (carga de biblioteca en IO). */
+    private fun <T> future(block: suspend () -> T): ListenableFuture<T> {
+        val result = SettableFuture.create<T>()
+        scope.launch {
+            try {
+                result.set(block())
+            } catch (e: CancellationException) {
+                result.cancel(false)
+                throw e
+            } catch (e: Exception) {
+                result.setException(e)
+            }
+        }
+        return result
+    }
+
+    /** Aleatorio y repetir como botones: Android Auto y la notificación los muestran. */
+    private var buttonsState: Pair<Boolean, LoopMode>? = null
+
+    private fun updateButtons() {
+        val state = queueManager.queueShuffled to queueManager.loopMode
+        if (state == buttonsState || !::session.isInitialized) return
+        buttonsState = state
+        val shuffle = CommandButton.Builder(
+            if (state.first) CommandButton.ICON_SHUFFLE_ON else CommandButton.ICON_SHUFFLE_OFF,
+        )
+            .setDisplayName(if (state.first) "Quitar aleatorio" else "Aleatorio")
+            .setSessionCommand(SessionCommand(ACTION_TOGGLE_SHUFFLE, Bundle.EMPTY))
+            .setSlots(CommandButton.SLOT_OVERFLOW)
+            .build()
+        val repeat = CommandButton.Builder(
+            when (state.second) {
+                LoopMode.OFF -> CommandButton.ICON_REPEAT_OFF
+                LoopMode.ALL -> CommandButton.ICON_REPEAT_ALL
+                LoopMode.ONE -> CommandButton.ICON_REPEAT_ONE
+            },
+        )
+            .setDisplayName(
+                when (state.second) {
+                    LoopMode.OFF -> "Repetir"
+                    LoopMode.ALL -> "Repetir una"
+                    LoopMode.ONE -> "No repetir"
+                },
+            )
+            .setSessionCommand(SessionCommand(ACTION_CYCLE_LOOP, Bundle.EMPTY))
+            .setSlots(CommandButton.SLOT_OVERFLOW)
+            .build()
+        session.setMediaButtonPreferences(listOf(shuffle, repeat))
     }
 
     private fun enqueuePlayQueue(songs: List<Song>, args: Bundle) {
@@ -589,6 +886,10 @@ class PlaybackService : MediaSessionService() {
         const val ACTION_CYCLE_LOOP = "com.xly.u_8th.CYCLE_LOOP"
         const val ACTION_REFRESH_ART = "com.xly.u_8th.REFRESH_ART"
         const val ACTION_SHUFFLE_ALL = "com.xly.u_8th.SHUFFLE_ALL"
+        const val ACTION_TOGGLE_SHUFFLE = "com.xly.u_8th.TOGGLE_SHUFFLE"
+
+        /** Extra de la raíz con el que Auto muestra la búsqueda. */
+        private const val EXTRA_SEARCH_SUPPORTED = "android.media.browse.SEARCH_SUPPORTED"
 
         internal const val ARG_QUEUE_TOKEN = "queueToken"
         internal const val ARG_URI = "uri"

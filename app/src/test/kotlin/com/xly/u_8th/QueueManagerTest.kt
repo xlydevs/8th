@@ -523,28 +523,6 @@ class QueueManagerTest {
     }
 
     @Test
-    fun autoSnapshotsClearEmptyQueueCacheItemsAndIncludeRevision() = runTest {
-        val manager = QueueManager(FakePlayerOps())
-        val cache = com.xly.u_8th.playback.AutoSnapshotCache()
-        manager.playQueueList(listOf(song("aa"), song("bb"), song("cc")), label = "Test", autoPlay = false)
-        val first = cache.snapshot(manager, 0, 10000, false)
-        val seek = cache.snapshot(manager, 1500, 10000, false)
-        org.junit.Assert.assertSame(first.queue, seek.queue)
-        assertEquals(1500L, seek.positionMs)
-        val revisionBefore = manager.queueRevision
-        manager.reorderQueue(1, 3)
-        val reordered = cache.snapshot(manager, 1500, 10000, false)
-        assertTrue(revisionBefore != manager.queueRevision)
-        assertEquals(listOf("aa", "cc", "bb"), reordered.queue.map { it.uri })
-        repeat(3) { manager.removeFromQueue(0) }
-        val empty = cache.snapshot(manager, 1500, 10000, true)
-        assertEquals("", empty.uri)
-        assertTrue(empty.queue.isEmpty())
-        assertFalse(empty.playing)
-        assertEquals(0L, empty.positionMs)
-    }
-
-    @Test
     fun skipTargetFor_wrapsBothDirections() {
         assertEquals(1, QueueManager.skipTargetFor(0, 5, 1))
         assertEquals(4, QueueManager.skipTargetFor(0, 5, -1))
