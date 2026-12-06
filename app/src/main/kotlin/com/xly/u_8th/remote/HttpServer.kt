@@ -24,8 +24,12 @@ import java.util.zip.GZIPOutputStream
  */
 class HttpServer(private val handler: (HttpRequest) -> HttpResponse) {
 
-    private var serverSocket: ServerSocket? = null
+    @Volatile private var serverSocket: ServerSocket? = null
     private var acceptThread: Thread? = null
+
+    // Conexiones abiertas: stop() las corta. Si no, un navegador con
+    // keep-alive seguiría recibiendo respuestas con el acceso ya apagado.
+    private val clients = java.util.concurrent.ConcurrentHashMap.newKeySet<Socket>()
 
     // Pocos clientes (un navegador), pero cada <audio>/<img> abre conexión.
     private val pool = ThreadPoolExecutor(
@@ -65,6 +69,8 @@ class HttpServer(private val handler: (HttpRequest) -> HttpResponse) {
         runCatching { serverSocket?.close() }
         serverSocket = null
         acceptThread = null
+        clients.forEach { runCatching { it.close() } }
+        clients.clear()
         pool.shutdownNow()
     }
 
@@ -85,6 +91,8 @@ class HttpServer(private val handler: (HttpRequest) -> HttpResponse) {
     }
 
     private fun serve(socket: Socket) {
+        clients += socket
+        if (serverSocket == null) runCatching { socket.close() }
         socket.use { s ->
             try {
                 s.soTimeout = IDLE_TIMEOUT_MS
@@ -107,6 +115,8 @@ class HttpServer(private val handler: (HttpRequest) -> HttpResponse) {
             } catch (_: SocketException) {
                 // El navegador corta conexiones de audio al saltar: normal.
             } catch (_: IOException) {
+            } finally {
+                clients -= s
             }
         }
     }

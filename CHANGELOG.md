@@ -7,6 +7,11 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- Turning off computer access now also cuts the connections a browser kept
+  open; before, they kept answering for up to 20 seconds.
+
 ## [1.2.0] - 2026-12-06
 
 ### Added

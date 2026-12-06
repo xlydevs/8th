@@ -243,6 +243,27 @@ class RemoteServerTest {
     }
 
     @Test
+    fun `stopping cuts open keep alive connections`() {
+        java.net.Socket("127.0.0.1", base.substringAfterLast(':').toInt()).use { s ->
+            s.soTimeout = 5_000
+            val out = s.getOutputStream()
+            val input = s.getInputStream()
+            out.write("GET /api/session HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n".toByteArray())
+            out.flush()
+            val buf = ByteArray(4096)
+            assertTrue(String(buf, 0, input.read(buf), Charsets.ISO_8859_1).startsWith("HTTP/1.1 200"))
+            server.stop()
+            // La conexión ya no sirve: o se cierra o la escritura falla.
+            val cut = runCatching {
+                out.write("GET /api/session HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n".toByteArray())
+                out.flush()
+                input.read(buf)
+            }.getOrDefault(-1)
+            assertEquals(-1, cut)
+        }
+    }
+
+    @Test
     fun `byte range parsing`() {
         assertEquals(ByteRange(0, 99), ByteRange.parse("bytes=0-99", 1000))
         assertEquals(ByteRange(500, 999), ByteRange.parse("bytes=500-", 1000))
