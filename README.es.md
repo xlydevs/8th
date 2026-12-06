@@ -33,7 +33,7 @@
 **Biblioteca**
 - Vista por álbumes con portadas extraídas de los metadatos, con caché en disco.
 - Artistas, incluidas las colaboraciones (`feat.`, `&`, etc.).
-- Rejilla adaptativa: 5 columnas en móvil y hasta 16 en tablet o en horizontal. El orden se guarda.
+- Rejilla adaptativa: 5 columnas en móvil y hasta 16 en horizontal. El orden se guarda.
 - Carpeta de música (SAF) o archivos sueltos, recordados entre sesiones.
 
 **Búsqueda**
@@ -57,6 +57,7 @@
 
 **Aspecto**
 - Tema oscuro con color dinámico tomado de la portada de la canción en reproducción.
+- En tablet, la misma disposición que el reproductor web del ordenador: barra lateral con búsqueda y playlists, páginas de álbum, artista y playlist, la letra junto a la portada, la cola en un panel lateral y la barra de reproducción abajo.
 
 **Android Auto**
 - Biblioteca, álbumes con carátulas, todas las canciones, cola y "aleatorio total" (`androidx.car.app`).

@@ -33,7 +33,7 @@
 **Library**
 - Album view with covers taken from the metadata, cached on disk.
 - Artists, including features (`feat.`, `&`, etc.).
-- Adaptive grid: 5 columns on a phone and up to 16 on a tablet or in landscape. The order is saved.
+- Adaptive grid: 5 columns on a phone and up to 16 in landscape. The order is saved.
 - Music folder (SAF) or loose files, remembered between sessions.
 
 **Search**
@@ -57,6 +57,7 @@
 
 **Look**
 - Dark theme with dynamic colour taken from the cover of the song that is playing.
+- On a tablet, the same layout as the web player on a computer: sidebar with search and playlists, album, artist and playlist pages, lyrics next to the cover, the queue as a side panel and a player bar along the bottom.
 
 **Android Auto**
 - Library, albums with covers, all songs, queue and "shuffle all" (`androidx.car.app`).

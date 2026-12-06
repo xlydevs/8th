@@ -7,6 +7,19 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Tablet layout: on screens whose short side is 600 dp or more, 8th uses the
+  same layout as the web player on a computer. A sidebar with search, albums,
+  now playing and playlists; album, artist, playlist and search
+  pages; cover and synced lyrics side by side; the queue as a side panel; and
+  a full-width player bar with the system volume. Phones keep their layout.
+
+### Fixed
+
+- The "playing" highlight in lists no longer stays on the first song played.
+- Dialogs and notices no longer stretch across the whole screen on tablets.
+
 ## [1.1.0] - 2026-12-04
 
 ### Added
