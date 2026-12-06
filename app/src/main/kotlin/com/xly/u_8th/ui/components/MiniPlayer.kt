@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.runtime.Composable
@@ -75,6 +76,8 @@ fun MiniPlayer(
     modifier: Modifier = Modifier,
     /** Posición de la tarjeta (raíz): origen de la animación del player. */
     onCardBounds: (Rect) -> Unit = {},
+    /** Abre la cola. Null: sin botón (tablet usa su propio panel). */
+    onQueue: (() -> Unit)? = null,
 ) {
     val carousel = rememberSongCarouselState()
     var scrubbing by remember(song.playUri) { mutableStateOf(false) }
@@ -186,6 +189,9 @@ fun MiniPlayer(
                         AnimatedPlayPauseIcon(playing, tint = EighthTheme.OnSolid, size = 24.dp)
                     }
                     MiniIconButton(Icons.Rounded.SkipNext, "Siguiente", onNext)
+                    if (onQueue != null) {
+                        MiniIconButton(Icons.AutoMirrored.Rounded.QueueMusic, "Cola", onQueue)
+                    }
                     Spacer(Modifier.width(2.dp))
                 }
                 // Barra de progreso superpuesta al borde inferior.

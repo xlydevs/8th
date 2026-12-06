@@ -125,6 +125,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.launch
+import com.xly.u_8th.data.AlbumGrouper
+import com.xly.u_8th.ui.components.SongsTab
+import com.xly.u_8th.ui.screens.fullplayer.QueueSheetForFullPlayer
 import com.xly.u_8th.ui.components.SettingsSheet
 import com.xly.u_8th.ui.screens.tablet.TabletActions
 import com.xly.u_8th.ui.screens.tablet.TabletLibrary
@@ -132,6 +135,9 @@ import com.xly.u_8th.ui.screens.tablet.TabletNav
 import com.xly.u_8th.ui.screens.tablet.TabletRoute
 import com.xly.u_8th.ui.screens.tablet.TabletShell
 import com.xly.u_8th.ui.screens.tablet.isTabletLayout
+
+/** Etiqueta de la cola al reproducir desde la pestaña Canciones. */
+private const val SONGS_LABEL = "Canciones"
 
 /** Espera máxima a que el teclado se oculte antes de abrir el sheet de artista. */
 private const val IME_HIDE_TIMEOUT_MS = 350L
@@ -321,6 +327,10 @@ fun MainScreen(nav: NavController) {
     val tabletNav = remember { TabletNav() }
     var tabletQueueOpen by rememberSaveable { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
+    // Cola en hoja: la abre el botón del mini player (antes era una pestaña).
+    var showQueue by remember { mutableStateOf(false) }
+    // Pestaña Canciones: singles y canciones sin álbum.
+    val looseSongs = remember(state.grouped, state.artVersion) { AlbumGrouper.looseSongs(state.grouped) }
     // artVersion como clave: Song.equals solo mira la ruta, así que el mapa
     // con portadas nuevas parece "igual" y remember no lo vería.
     val tabletLib = remember(
@@ -582,15 +592,14 @@ fun MainScreen(nav: NavController) {
                                         modifier = Modifier.fillMaxSize(),
                                     )
                                 } else {
-                                    QueueTab(
-                                        queue = queue,
-                                        queueIndex = queueIndex,
-                                        queueLabel = queueLabel,
-                                        isShuffled = shuffleEnabled,
-                                        onToggleShuffle = { vm.toggleQueueShuffle(!shuffleEnabled) },
-                                        onReorder = { o, n -> vm.reorderQueue(o, n) },
-                                        onRemove = { vm.removeFromQueue(it) },
-                                        onTapRow = { vm.seekToIndex(it) },
+                                    SongsTab(
+                                        songs = looseSongs,
+                                        currentSongUri = currentSongUri,
+                                        onPlay = { idx -> vm.playAlbum(SONGS_LABEL, looseSongs, idx) },
+                                        onShuffle = { vm.playAlbumShuffled(SONGS_LABEL, looseSongs) },
+                                        onAddToNext = { vm.addToQueueNext(it) },
+                                        onAddToEnd = { vm.addToQueueEnd(it) },
+                                        onAddToPlaylist = { addToPlaylistSongs = listOf(it) },
                                         bottomContentPadding = contentBottomPadding,
                                         modifier = Modifier.fillMaxSize(),
                                     )
@@ -646,6 +655,7 @@ fun MainScreen(nav: NavController) {
                         expandedFraction = { expansion.fraction.value },
                         modifier = Modifier.padding(start = 6.dp, end = 6.dp, bottom = 10.dp),
                         onCardBounds = { expansion.miniBounds = it },
+                        onQueue = { showQueue = true },
                     )
                 }
             }
@@ -805,6 +815,9 @@ fun MainScreen(nav: NavController) {
                 onRemoteAccess = { showRemoteAccess = true },
                 onDismiss = { showSettings = false },
             )
+        }
+        if (showQueue) {
+            QueueSheetForFullPlayer(onDismiss = { showQueue = false })
         }
         if (showRemoteAccess) {
             RemoteAccessDialog(onDismiss = { showRemoteAccess = false })
