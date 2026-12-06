@@ -12,4 +12,4 @@ enum class LoopMode(val wire: Int) {
 }
 
 /** Main screen tabs, in pager order. */
-enum class ViewTab { PLAYLISTS, ALBUMS, QUEUE }
+enum class ViewTab { PLAYLISTS, ALBUMS, SONGS }

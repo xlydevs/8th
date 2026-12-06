@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Album
-import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -93,7 +93,7 @@ private fun TabPill(
             when (tab) {
                 ViewTab.PLAYLISTS -> Icons.AutoMirrored.Rounded.PlaylistPlay
                 ViewTab.ALBUMS -> Icons.Rounded.Album
-                ViewTab.QUEUE -> Icons.AutoMirrored.Rounded.QueueMusic
+                ViewTab.SONGS -> Icons.Rounded.MusicNote
             },
             null,
             tint = fg,
@@ -104,7 +104,7 @@ private fun TabPill(
             when (tab) {
                 ViewTab.PLAYLISTS -> "Listas"
                 ViewTab.ALBUMS -> "Álbumes"
-                ViewTab.QUEUE -> "Cola"
+                ViewTab.SONGS -> "Canciones"
             },
             fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold,
