@@ -164,6 +164,9 @@ class RemoteServerTest {
         // albumOrder pone "Otro" primero.
         assertTrue(json.indexOf("\"name\":\"Otro\"") < json.indexOf("\"name\":\"Disco\""))
         assertTrue(json.contains("\"t\":\"Canción\""))
+        // "Otro" tiene una sola canción: sale en Canciones; "Disco" no.
+        assertTrue(json.contains("\"name\":\"Otro\",\"artist\":\"Bea\",\"s\":\"otro\",\"single\":true"))
+        assertTrue(json.contains("\"s\":\"disco\",\"single\":false"))
         assertTrue(json.contains("\"name\":\"Favs\""))
         // Artistas parseados: "Ana feat. Bea" cuenta para Ana y para Bea.
         assertTrue(json.contains("\"key\":\"ana\""))

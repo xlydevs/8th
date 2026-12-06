@@ -80,6 +80,8 @@ class RemoteCatalog(songs: List<Song>, grouped: Map<String, List<Song>> = AlbumG
                     put("name", key)
                     put("artist", Artists.albumArtistFor(albumSongs))
                     put("s", normSearch(key))
+                    // Single o sin etiquetar: sale en la vista Canciones.
+                    put("single", AlbumGrouper.isLooseGroup(key, albumSongs))
                     arr("songs") { for (s in albumSongs) idByPath[s.path]?.let { value(it) } }
                 }
             }

@@ -1201,15 +1201,21 @@ const views = {
 
   songs() {
     const v = document.createDocumentFragment();
-    const ids = lib.albumOrder.flatMap((id) => lib.albums.get(id).songs);
+    // Solo singles y canciones sin álbum; las de un álbum con más temas están en Álbumes.
+    const title = (id) => (lib.songs.get(id)?.s || '').split('\u0001')[0];
+    const ids = lib.albumOrder
+      .filter((id) => lib.albums.get(id).single)
+      .flatMap((id) => lib.albums.get(id).songs)
+      .sort((a, b) => title(a).localeCompare(title(b)));
+    if (!ids.length) return emptyState('No hay canciones sueltas', 'Aquí salen los singles y las canciones sin álbum. Las de tus álbumes están en Álbumes.');
     const head = el('div', 'view-head');
     const h = el('div');
     h.appendChild(el('h1', null, 'Canciones'));
     h.appendChild(el('div', 'sub', plural(ids.length, 'canción', 'canciones')));
     head.appendChild(h);
-    head.appendChild(playButtons(ids, 'Todas'));
+    head.appendChild(playButtons(ids, 'Canciones'));
     v.appendChild(head);
-    v.appendChild(trackList(ids, { label: 'Todas', sortable: true }));
+    v.appendChild(trackList(ids, { label: 'Canciones', sortable: true }));
     return v;
   },
 
