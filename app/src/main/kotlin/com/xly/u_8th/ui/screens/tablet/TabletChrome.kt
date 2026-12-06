@@ -98,11 +98,16 @@ internal fun TabletSidebar(
     modifier: Modifier = Modifier,
 ) {
     val current = nav.current
+    // Una entrada de la barra lateral empieza de cero: también deja la búsqueda.
+    fun goRoot(route: TabletRoute) {
+        if (searchQuery.isNotEmpty()) onSearchChange("")
+        nav.root(route)
+    }
     Column(modifier.width(SidebarWidth).fillMaxHeight().padding(start = 18.dp, end = 14.dp, top = 22.dp, bottom = ContentBottomInset - 16.dp)) {
         Row(
             Modifier
                 .clip(CircleShape)
-                .clickable { nav.root(TabletRoute.Albums) }
+                .clickable { goRoot(TabletRoute.Albums) }
                 .padding(horizontal = 8.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -118,8 +123,8 @@ internal fun TabletSidebar(
         Spacer(Modifier.height(18.dp))
         SearchField(searchQuery, onSearchChange)
         Spacer(Modifier.height(14.dp))
-        NavItem(Icons.Rounded.Album, "Álbumes", current == TabletRoute.Albums) { nav.root(TabletRoute.Albums) }
-        NavItem(Icons.Rounded.Equalizer, "Reproduciendo", current == TabletRoute.Now) { nav.root(TabletRoute.Now) }
+        NavItem(Icons.Rounded.Album, "Álbumes", current == TabletRoute.Albums) { goRoot(TabletRoute.Albums) }
+        NavItem(Icons.Rounded.Equalizer, "Reproduciendo", current == TabletRoute.Now) { goRoot(TabletRoute.Now) }
         Row(Modifier.fillMaxWidth().padding(start = 10.dp, top = 20.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "PLAYLISTS",
@@ -149,7 +154,7 @@ internal fun TabletSidebar(
             }
             items(lib.playlists, key = { it.id }) { p: Playlist ->
                 val route = TabletRoute.Playlist(p.id)
-                NavRow(selected = current == route, onClick = { nav.root(route) }) {
+                NavRow(selected = current == route, onClick = { goRoot(route) }) {
                     PlaylistArt(p, lib)
                     Spacer(Modifier.width(10.dp))
                     NavLabel(p.name, current == route)
@@ -294,7 +299,7 @@ internal fun TabletPlayerBar(
                         .size(42.dp)
                         .clip(CircleShape)
                         .background(EighthTheme.Solid)
-                        .pressClickable(enabled = song != null, pressedScale = 0.9f, onClick = onTogglePlay),
+                        .pressClickable(pressedScale = 0.9f, onClick = onTogglePlay),
                     contentAlignment = Alignment.Center,
                 ) {
                     AnimatedPlayPauseIcon(playing, EighthTheme.OnSolid, 22.dp)

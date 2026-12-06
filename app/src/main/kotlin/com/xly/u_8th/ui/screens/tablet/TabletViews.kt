@@ -292,8 +292,14 @@ internal fun PlaylistView(id: String, lib: TabletLibrary, nav: TabletNav, action
         }
         if (songs.isEmpty()) {
             full("empty") {
-                Column(Modifier.fillMaxWidth().padding(vertical = 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    EmptyView("Playlist vacía", modifier = Modifier.padding(0.dp))
+                Column(Modifier.fillMaxWidth().padding(vertical = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("Playlist vacía", color = EighthTheme.TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "Añade canciones desde aquí o con el menú ⋯ de cualquier canción.",
+                        color = EighthTheme.TextSecondary,
+                        fontSize = 14.sp,
+                        modifier = Modifier.padding(top = 6.dp, bottom = 18.dp),
+                    )
                     PillButton("Añadir canciones", { actions.addSongsTo(playlist) }, icon = Icons.AutoMirrored.Rounded.PlaylistAdd)
                 }
             }

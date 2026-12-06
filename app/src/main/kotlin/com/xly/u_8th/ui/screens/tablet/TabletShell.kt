@@ -87,7 +87,9 @@ internal fun BoxScope.TabletShell(
         )
         Box(Modifier.weight(1f).fillMaxHeight()) {
             if (!ready) {
-                emptyLibrary()
+                Box(Modifier.fillMaxSize().padding(bottom = ContentBottomInset), contentAlignment = Alignment.Center) {
+                    emptyLibrary()
+                }
             } else {
                 AnimatedContent(
                     targetState = nav.current,
