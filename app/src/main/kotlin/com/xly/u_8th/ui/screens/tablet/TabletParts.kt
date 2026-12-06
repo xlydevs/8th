@@ -378,9 +378,9 @@ internal fun TrackRow(
 
 /** Mensaje centrado de una vista vacía (`.empty-state`). */
 @Composable
-internal fun EmptyView(title: String, text: String? = null, modifier: Modifier = Modifier) {
+internal fun EmptyView(title: String, text: String? = null) {
     Column(
-        modifier.fillMaxWidth().padding(vertical = 80.dp),
+        Modifier.fillMaxWidth().padding(vertical = 80.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(title, color = EighthTheme.TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
