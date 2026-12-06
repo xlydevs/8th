@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.Lyrics
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Search
@@ -124,6 +125,7 @@ internal fun TabletSidebar(
         SearchField(searchQuery, onSearchChange)
         Spacer(Modifier.height(14.dp))
         NavItem(Icons.Rounded.Album, "Álbumes", current == TabletRoute.Albums) { goRoot(TabletRoute.Albums) }
+        NavItem(Icons.Rounded.MusicNote, "Canciones", current == TabletRoute.Songs) { goRoot(TabletRoute.Songs) }
         NavItem(Icons.Rounded.Equalizer, "Reproduciendo", current == TabletRoute.Now) { goRoot(TabletRoute.Now) }
         Row(Modifier.fillMaxWidth().padding(start = 10.dp, top = 20.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(

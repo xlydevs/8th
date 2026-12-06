@@ -99,6 +99,7 @@ internal fun BoxScope.TabletShell(
                     holder.SaveableStateProvider(route.toString()) {
                         when (route) {
                             TabletRoute.Albums -> AlbumsView(lib, nav, actions)
+                            TabletRoute.Songs -> SongsView(lib, nav, actions)
                             TabletRoute.Now -> NowView(song, lib, nav)
                             TabletRoute.Search -> SearchView(searchQuery, searchResults, lib, nav, actions)
                             is TabletRoute.Album -> AlbumView(route.key, lib, nav, actions)

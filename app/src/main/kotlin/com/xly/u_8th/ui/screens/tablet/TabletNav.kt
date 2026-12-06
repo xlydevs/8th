@@ -15,6 +15,7 @@ fun isTabletLayout(): Boolean = LocalConfiguration.current.smallestScreenWidthDp
 /** Vistas del panel central, las mismas rutas que la web (`#/album/…`). */
 sealed interface TabletRoute {
     data object Albums : TabletRoute
+    data object Songs : TabletRoute
     data object Now : TabletRoute
     data object Search : TabletRoute
     data class Album(val key: String) : TabletRoute

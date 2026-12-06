@@ -41,6 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.xly.u_8th.data.AlbumGrouper
 import com.xly.u_8th.data.Artists
 import com.xly.u_8th.domain.Playlist
 import com.xly.u_8th.domain.Song
@@ -71,6 +72,9 @@ internal class TabletLibrary(
             for ((key, songs) in grouped) for (song in songs) put(song.path, key)
         }
     }
+
+    /** Singles y canciones sin álbum: la vista Canciones. */
+    val looseSongs: List<Song> by lazy { AlbumGrouper.looseSongs(grouped) }
 
     fun coverOf(key: String): ByteArray? = grouped[key]?.firstOrNull { it.albumArt != null }?.albumArt
     fun isCurrent(song: Song) = currentSongUri != null && currentSongUri == song.playUri
@@ -179,6 +183,26 @@ internal fun AlbumsView(lib: TabletLibrary, nav: TabletNav, actions: TabletActio
         albumCells(lib.sortedAlbumKeys, lib, nav, actions)
     }
 }
+
+@Composable
+internal fun SongsView(lib: TabletLibrary, nav: TabletNav, actions: TabletActions) {
+    val songs = lib.looseSongs
+    if (songs.isEmpty()) {
+        EmptyView("No hay canciones sueltas", "Aquí salen los singles y las canciones sin álbum. Las de tus álbumes están en Álbumes.")
+        return
+    }
+    ViewGrid(lib.gridColumns) { wide ->
+        full("head") {
+            ViewHead("Canciones", countLabel(songs.size, "canción", "canciones")) {
+                PlayButtons(true, { actions.play(SONGS_LABEL, songs) }, { actions.shuffle(SONGS_LABEL, songs) })
+            }
+        }
+        trackRows("s", songs, SONGS_LABEL, lib, nav, actions, wide)
+    }
+}
+
+/** Etiqueta de la cola al reproducir desde la vista Canciones. */
+private const val SONGS_LABEL = "Canciones"
 
 @Composable
 internal fun AlbumView(key: String, lib: TabletLibrary, nav: TabletNav, actions: TabletActions) {
