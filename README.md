@@ -33,6 +33,7 @@
 **Library**
 - Album view with covers taken from the metadata, cached on disk.
 - Artists, including features (`feat.`, `&`, etc.).
+- Songs tab with only the singles and untagged songs, so tracks from your albums don't repeat there.
 - Adaptive grid: 5 columns on a phone and up to 16 in landscape. The order is saved.
 - Music folder (SAF) or loose files, remembered between sessions.
 
@@ -47,7 +48,7 @@
 
 **Playback and queue**
 - Background playback with a media notification (Media3 + `MediaSessionService`).
-- Editable queue: add next or last, remove, reorder and shuffle without stopping playback.
+- Editable queue: add next or last, remove, reorder and shuffle without stopping playback. Open it from the button on the mini player.
 - Custom playlists.
 
 **Lyrics**

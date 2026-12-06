@@ -14,6 +14,13 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   now playing and playlists; album, artist, playlist and search
   pages; cover and synced lyrics side by side; the queue as a side panel; and
   a full-width player bar with the system volume. Phones keep their layout.
+- Songs tab, in the app, on tablets and in the web player: only singles and
+  untagged songs, the ones that don't belong to an album with more tracks.
+
+### Changed
+
+- The queue is no longer a tab: open it from the new button on the mini
+  player. The Songs tab takes its place.
 
 ### Fixed
 

@@ -33,6 +33,7 @@
 **Biblioteca**
 - Vista por álbumes con portadas extraídas de los metadatos, con caché en disco.
 - Artistas, incluidas las colaboraciones (`feat.`, `&`, etc.).
+- Pestaña Canciones solo con los singles y las canciones sin etiquetar, sin repetir las de tus álbumes.
 - Rejilla adaptativa: 5 columnas en móvil y hasta 16 en horizontal. El orden se guarda.
 - Carpeta de música (SAF) o archivos sueltos, recordados entre sesiones.
 
@@ -47,7 +48,7 @@
 
 **Reproducción y cola**
 - Reproducción en segundo plano con notificación multimedia (Media3 + `MediaSessionService`).
-- Cola editable: añadir a continuación o al final, quitar, reordenar y aleatorizar sin cortar la reproducción.
+- Cola editable: añadir a continuación o al final, quitar, reordenar y aleatorizar sin cortar la reproducción. Se abre con el botón del mini reproductor.
 - Playlists propias.
 
 **Letras**
