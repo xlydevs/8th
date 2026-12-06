@@ -33,7 +33,7 @@
 **Biblioteca**
 - Vista por álbumes con portadas extraídas de los metadatos, con caché en disco.
 - Artistas, incluidas las colaboraciones (`feat.`, `&`, etc.).
-- Pestaña Canciones solo con los singles y las canciones sin etiquetar, sin repetir las de tus álbumes.
+- Pestaña Canciones con los singles y las canciones sin etiquetar, una carátula por canción como los álbumes. No salen como álbumes, y las de tus álbumes no se repiten ahí.
 - Rejilla adaptativa: 5 columnas en móvil y hasta 16 en horizontal. El orden se guarda.
 - Carpeta de música (SAF) o archivos sueltos, recordados entre sesiones.
 

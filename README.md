@@ -33,7 +33,7 @@
 **Library**
 - Album view with covers taken from the metadata, cached on disk.
 - Artists, including features (`feat.`, `&`, etc.).
-- Songs tab with only the singles and untagged songs, so tracks from your albums don't repeat there.
+- Songs tab with the singles and untagged songs, one cover each like the albums. They don't show up as albums, and tracks from your albums don't repeat there.
 - Adaptive grid: 5 columns on a phone and up to 16 in landscape. The order is saved.
 - Music folder (SAF) or loose files, remembered between sessions.
 

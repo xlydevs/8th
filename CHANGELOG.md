@@ -14,13 +14,16 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   now playing and playlists; album, artist, playlist and search
   pages; cover and synced lyrics side by side; the queue as a side panel; and
   a full-width player bar with the system volume. Phones keep their layout.
-- Songs tab, in the app, on tablets and in the web player: only singles and
-  untagged songs, the ones that don't belong to an album with more tracks.
+- Songs tab, in the app, on tablets and in the web player: singles and
+  untagged songs, the ones that don't belong to an album with more tracks,
+  shown as a grid of covers like the albums.
 
 ### Changed
 
 - The queue is no longer a tab: open it from the new button on the mini
   player. The Songs tab takes its place.
+- Singles and untagged songs are no longer albums: they leave the album grid,
+  artist pages, Android Auto and web search, and count as loose songs.
 
 ### Fixed
 
