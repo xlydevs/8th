@@ -45,6 +45,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -826,6 +827,8 @@ internal fun GlassDialog(onDismiss: () -> Unit, content: @Composable () -> Unit)
             Column(
                 Modifier
                     .padding(horizontal = 28.dp)
+                    // En tablet, tarjeta de diálogo y no una franja de lado a lado.
+                    .widthIn(max = 520.dp)
                     .fillMaxWidth()
                     .glassPopup()
                     .clickable(

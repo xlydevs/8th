@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.Person
@@ -412,7 +413,7 @@ fun MainScreen(nav: NavController) {
                         modifier = mod,
                     )
                 },
-                onTogglePlay = { connection.launch { togglePlay() } },
+                onTogglePlay = { if (queue.isEmpty()) vm.playShuffled() else connection.launch { togglePlay() } },
                 onPrev = { connection.launch { prev() } },
                 onNext = { connection.launch { next() } },
                 onSeek = { ms -> connection.launch { seekTo(ms) } },
@@ -854,6 +855,7 @@ fun MainScreen(nav: NavController) {
             Box(
                 Modifier
                     .padding(horizontal = 12.dp)
+                    .widthIn(max = 560.dp)
                     .fillMaxWidth()
                     .glassPopup(RoundedCornerShape(EighthTheme.RadiusL))
                     .padding(horizontal = 14.dp, vertical = 12.dp),
