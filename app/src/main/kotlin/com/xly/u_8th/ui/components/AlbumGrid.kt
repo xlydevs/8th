@@ -131,6 +131,8 @@ fun AlbumGrid(
     bottomContentPadding: Dp = 12.dp,
     /** Álbum de la canción en curso: lleva anillo del aura y ecualizador. */
     playingAlbumKey: String? = null,
+    /** Texto de cada celda (accesibilidad y sin portada); por defecto la clave. */
+    labelOf: (String) -> String = { it },
 ) {
     val gridState = rememberLazyGridState()
     // Orden local reordenable en vivo; fuera del modo reordenar refleja
@@ -212,7 +214,7 @@ fun AlbumGrid(
                 val isHovered = hoveredKey == albumName && draggingKey != null && !isDragging
                 if (isReordering) {
                     ReorderCell(
-                        albumName = albumName,
+                        albumName = labelOf(albumName),
                         coverArt = coverArt,
                         index = index,
                         jiggle = jiggle,
@@ -285,7 +287,7 @@ fun AlbumGrid(
                     )
                 } else {
                     NormalCell(
-                        albumName = albumName,
+                        albumName = labelOf(albumName),
                         coverArt = coverArt,
                         isSelected = albumName in selectedAlbums,
                         isPlaying = albumName == playingAlbumKey,

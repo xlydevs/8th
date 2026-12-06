@@ -545,9 +545,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun playSelectedShuffle() {
         val st = _state.value
         if (st.selectedAlbums.isEmpty()) return
-        val list = st.selectedAlbums.flatMap { st.grouped[it] ?: emptyList() }
+        val list = st.selectedAlbums.flatMap { AlbumGrouper.songsOfKey(st.grouped, it) ?: emptyList() }
         playShuffledList(list, "Aleatorio de Selección")
-        updateState { it.copy(selectedAlbums = emptySet(), currentTab = ViewTab.ALBUMS) }
+        // La selección se hace en Álbumes o en Canciones: se queda en esa pestaña.
+        updateState {
+            it.copy(selectedAlbums = emptySet(), currentTab = if (it.currentTab == ViewTab.SONGS) ViewTab.SONGS else ViewTab.ALBUMS)
+        }
     }
 
     // ---- Queue ----

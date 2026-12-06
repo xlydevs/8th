@@ -136,9 +136,6 @@ import com.xly.u_8th.ui.screens.tablet.TabletRoute
 import com.xly.u_8th.ui.screens.tablet.TabletShell
 import com.xly.u_8th.ui.screens.tablet.isTabletLayout
 
-/** Etiqueta de la cola al reproducir desde la pestaña Canciones. */
-private const val SONGS_LABEL = "Canciones"
-
 /** Espera máxima a que el teclado se oculte antes de abrir el sheet de artista. */
 private const val IME_HIDE_TIMEOUT_MS = 350L
 
@@ -329,17 +326,21 @@ fun MainScreen(nav: NavController) {
     var showSettings by remember { mutableStateOf(false) }
     // Cola en hoja: la abre el botón del mini player (antes era una pestaña).
     var showQueue by remember { mutableStateOf(false) }
-    // Pestaña Canciones: singles y canciones sin álbum.
-    val looseSongs = remember(state.grouped, state.artVersion) { AlbumGrouper.looseSongs(state.grouped) }
+    // Álbumes de verdad para el grid; los singles y sin etiqueta van a Canciones.
+    val albumKeys = remember(state.sortedAlbumKeys, state.grouped) { AlbumGrouper.albumKeys(state.sortedAlbumKeys, state.grouped) }
+    val looseGroups = remember(state.grouped, state.artVersion) { AlbumGrouper.looseGroups(state.grouped) }
+    val playingLooseKey = remember(currentPath, looseGroups) {
+        currentPath?.let { path -> looseGroups.entries.firstOrNull { it.value.first().path == path }?.key }
+    }
     // artVersion como clave: Song.equals solo mira la ruta, así que el mapa
     // con portadas nuevas parece "igual" y remember no lo vería.
     val tabletLib = remember(
-        state.grouped, state.artVersion, state.sortedAlbumKeys, state.playlists, state.playlistCovers,
+        state.grouped, state.artVersion, albumKeys, state.playlists, state.playlistCovers,
         currentSongUri, playingAlbumKey, state.gridColumns,
     ) {
         TabletLibrary(
             grouped = state.grouped,
-            sortedAlbumKeys = state.sortedAlbumKeys,
+            albumKeys = albumKeys,
             playlists = state.playlists,
             playlistCovers = state.playlistCovers,
             songsByPath = songsByPath,
@@ -578,7 +579,7 @@ fun MainScreen(nav: NavController) {
                                 } else if (ViewTab.entries[page] == ViewTab.ALBUMS) {
                                     AlbumGrid(
                                         grouped = state.grouped,
-                                        sortedAlbumKeys = state.sortedAlbumKeys,
+                                        sortedAlbumKeys = albumKeys,
                                         selectedAlbums = state.selectedAlbums,
                                         isReordering = state.reordering,
                                         onToggleAlbum = { vm.toggleAlbum(it) },
@@ -593,13 +594,14 @@ fun MainScreen(nav: NavController) {
                                     )
                                 } else {
                                     SongsTab(
-                                        songs = looseSongs,
-                                        currentSongUri = currentSongUri,
-                                        onPlay = { idx -> vm.playAlbum(SONGS_LABEL, looseSongs, idx) },
-                                        onShuffle = { vm.playAlbumShuffled(SONGS_LABEL, looseSongs) },
-                                        onAddToNext = { vm.addToQueueNext(it) },
-                                        onAddToEnd = { vm.addToQueueEnd(it) },
-                                        onAddToPlaylist = { addToPlaylistSongs = listOf(it) },
+                                        songs = looseGroups,
+                                        selected = state.selectedAlbums,
+                                        onToggle = { vm.toggleAlbum(it) },
+                                        onOpen = { title, songs -> albumSheet = title to songs },
+                                        columnsSetting = state.gridColumns,
+                                        artVersion = state.artVersion,
+                                        coversReady = state.coversReady,
+                                        playingKey = playingLooseKey,
                                         bottomContentPadding = contentBottomPadding,
                                         modifier = Modifier.fillMaxSize(),
                                     )
