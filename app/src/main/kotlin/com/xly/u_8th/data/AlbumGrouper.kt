@@ -149,4 +149,35 @@ object AlbumGrouper {
             .flatMap { it.value.asSequence() }
             .sortedWith(compareBy({ com.xly.u_8th.util.normSearch(it.displayTitle) }, { it.path }))
             .toList()
+
+    /** Claves del grid de Álbumes: [sortedKeys] sin los grupos sueltos ([isLooseGroup]). */
+    fun albumKeys(sortedKeys: List<String>, grouped: Map<String, List<Song>>): List<String> =
+        sortedKeys.filter { key -> grouped[key]?.let { !isLooseGroup(key, it) } == true }
+
+    /** Prefijo de clave de una canción sin etiqueta de álbum en el grid de Canciones. */
+    private const val LOOSE_SONG_PREFIX = "\u0000song:"
+
+    /**
+     * Grid de "Canciones": una celda por canción suelta, en el orden de
+     * [looseSongs]. Un single conserva la clave de su álbum (así selección,
+     * portada y "sonando" funcionan igual que en Álbumes); las sin etiqueta
+     * llevan una clave propia que [songsOfKey] resuelve.
+     */
+    fun looseGroups(grouped: Map<String, List<Song>>): Map<String, List<Song>> {
+        val keyOfPath = HashMap<String, String>()
+        for ((key, songs) in grouped) {
+            if (!isLooseGroup(key, songs)) continue
+            for (s in songs) keyOfPath[s.path] = if (key == AppStrings.UNKNOWN) LOOSE_SONG_PREFIX + s.path else key
+        }
+        val out = LinkedHashMap<String, List<Song>>()
+        for (s in looseSongs(grouped)) out[keyOfPath.getValue(s.path)] = listOf(s)
+        return out
+    }
+
+    /** Canciones de una clave de Álbumes o de Canciones ([looseGroups]). */
+    fun songsOfKey(grouped: Map<String, List<Song>>, key: String): List<Song>? {
+        if (!key.startsWith(LOOSE_SONG_PREFIX)) return grouped[key]
+        val path = key.removePrefix(LOOSE_SONG_PREFIX)
+        return grouped[AppStrings.UNKNOWN]?.filter { it.path == path }?.takeIf { it.isNotEmpty() }
+    }
 }

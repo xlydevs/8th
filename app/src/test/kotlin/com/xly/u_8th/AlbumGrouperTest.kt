@@ -22,6 +22,27 @@ class AlbumGrouperTest {
     }
 
     @Test
+    fun `album keys skip loose groups and loose keys resolve to one song`() {
+        val songs = listOf(
+            song("a1.mp3", album = "Album", track = 1, title = "Uno"),
+            song("a2.mp3", album = "Album", track = 2, title = "Dos"),
+            song("s.mp3", album = "Single", title = "Zeta"),
+            song("u1.mp3", album = null, title = "Ábaco"),
+            song("u2.mp3", album = null, title = "beta"),
+        )
+        val grouped = AlbumGrouper.groupByAlbum(songs)
+        val sorted = AlbumGrouper.sortedAlbumKeys(grouped, emptyList())
+        assertEquals(listOf("Album"), AlbumGrouper.albumKeys(sorted, grouped))
+
+        val loose = AlbumGrouper.looseGroups(grouped)
+        assertEquals(listOf("u1.mp3", "u2.mp3", "s.mp3"), loose.values.map { it.single().path })
+        // El single conserva la clave de su álbum; las sin etiqueta tienen la suya.
+        assertTrue("Single" in loose.keys)
+        for ((key, list) in loose) assertEquals(list, AlbumGrouper.songsOfKey(grouped, key))
+        assertEquals(grouped["Album"], AlbumGrouper.songsOfKey(grouped, "Album"))
+    }
+
+    @Test
     fun `groups by album and sorts by track`() {
         val songs = listOf(
             song("c.mp3", album = "Album B", track = 2, title = "B"),
