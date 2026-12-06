@@ -131,4 +131,22 @@ object AlbumGrouper {
         }
         return ordered
     }
+
+    /**
+     * Grupo que no es un álbum de verdad: una sola canción (un single) o
+     * las canciones sin etiqueta de álbum ("Desconocido").
+     */
+    fun isLooseGroup(key: String, songs: List<Song>): Boolean =
+        songs.size == 1 || key == AppStrings.UNKNOWN
+
+    /**
+     * Pestaña "Canciones": solo las canciones fuera de un álbum con más
+     * temas ([isLooseGroup]), por título sin tildes ni mayúsculas.
+     */
+    fun looseSongs(grouped: Map<String, List<Song>>): List<Song> =
+        grouped.asSequence()
+            .filter { (key, songs) -> isLooseGroup(key, songs) }
+            .flatMap { it.value.asSequence() }
+            .sortedWith(compareBy({ com.xly.u_8th.util.normSearch(it.displayTitle) }, { it.path }))
+            .toList()
 }

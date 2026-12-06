@@ -9,6 +9,19 @@ import org.junit.Test
 class AlbumGrouperTest {
 
     @Test
+    fun `loose songs are singles and untagged songs, never album tracks`() {
+        val songs = listOf(
+            song("a1.mp3", album = "Album", track = 1, title = "Uno"),
+            song("a2.mp3", album = "Album", track = 2, title = "Dos"),
+            song("s.mp3", album = "Single", title = "Zeta"),
+            song("u1.mp3", album = null, title = "Ábaco"),
+            song("u2.mp3", album = null, title = "beta"),
+        )
+        val loose = AlbumGrouper.looseSongs(AlbumGrouper.groupByAlbum(songs))
+        assertEquals(listOf("u1.mp3", "u2.mp3", "s.mp3"), loose.map { it.path })
+    }
+
+    @Test
     fun `groups by album and sorts by track`() {
         val songs = listOf(
             song("c.mp3", album = "Album B", track = 2, title = "B"),
