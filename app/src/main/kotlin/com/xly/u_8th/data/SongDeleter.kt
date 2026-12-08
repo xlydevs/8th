@@ -48,7 +48,7 @@ class SongDeleter(private val context: Context) {
     private val resolver: ContentResolver get() = context.contentResolver
 
     suspend fun delete(songs: List<Song>, musicTreeUri: String?): Result = withContext(Dispatchers.IO) {
-        val tree = writableTree(musicTreeUri)
+        val tree = writableMusicTree(resolver, musicTreeUri)
         val deleted = mutableListOf<Song>()
         val failed = mutableListOf<Song>()
         val needSystem = mutableListOf<Song>()
@@ -121,34 +121,4 @@ class SongDeleter(private val context: Context) {
         } catch (_: Exception) {
             false
         }
-
-    /** Árbol de la carpeta de música, solo si hay permiso de escritura. */
-    private fun writableTree(treeUri: String?): Uri? {
-        if (treeUri.isNullOrEmpty() || !treeUri.startsWith("content://")) return null
-        val uri = treeUri.toUri()
-        val canWrite = resolver.persistedUriPermissions.any { it.uri == uri && it.isWritePermission }
-        return uri.takeIf { canWrite }
-    }
-
-    /** Documento del árbol (almacenamiento interno) que corresponde a [path], o null. */
-    private fun documentInTree(tree: Uri, path: String): Uri? {
-        val treeId = runCatching { DocumentsContract.getTreeDocumentId(tree) }.getOrNull() ?: return null
-        val docId = primaryDocumentId(path) ?: return null
-        if (!isInsideTree(treeId, docId)) return null
-        return runCatching { DocumentsContract.buildDocumentUriUsingTree(tree, docId) }.getOrNull()
-    }
 }
-
-// Alias del almacenamiento interno que MediaStore puede devolver en DATA.
-@Suppress("SdCardPath")
-private val PRIMARY_ROOTS = listOf("/storage/emulated/0/", "/sdcard/", "/storage/self/primary/")
-
-/** "/storage/emulated/0/Music/a.mp3" -> "primary:Music/a.mp3" (ids del proveedor externalstorage). */
-internal fun primaryDocumentId(path: String): String? {
-    val root = PRIMARY_ROOTS.firstOrNull { path.startsWith(it) } ?: return null
-    return "primary:" + path.removePrefix(root)
-}
-
-/** ¿[docId] cuelga del árbol [treeId]? ("primary:" es la raíz entera). */
-internal fun isInsideTree(treeId: String, docId: String): Boolean =
-    if (treeId.endsWith(":")) docId.startsWith(treeId) else docId.startsWith(treeId.trimEnd('/') + "/")
