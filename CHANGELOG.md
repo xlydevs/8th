@@ -7,6 +7,13 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Delete songs and whole albums from the phone: "Delete from phone" in a
+  song's menu and a bin button in the album view. Songs in the music folder
+  go after the app's own confirmation; other files also show the system
+  prompt.
+
 ### Fixed
 
 - Turning off computer access now also cuts the connections a browser kept
