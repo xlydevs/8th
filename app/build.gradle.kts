@@ -17,6 +17,7 @@ android {
     compileSdk = 36
 
     compileOptions {
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -101,6 +102,10 @@ dependencies {
     implementation("androidx.palette:palette-ktx:1.0.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    // Etiquetas y portadas de los archivos (editor de etiquetas).
+    implementation("net.jthink:jaudiotagger:3.0.1")
+    // jaudiotagger usa java.nio.file, que Android solo trae desde la API 26.
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
 
     testImplementation("junit:junit:4.13.2")
     // org.json real en los tests de JVM (el de Android es un stub).

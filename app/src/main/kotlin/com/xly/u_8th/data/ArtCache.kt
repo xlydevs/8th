@@ -244,6 +244,16 @@ class ArtCache(private val context: Context) {
             }
         }
 
+    /** Olvida la portada guardada de un álbum (su portada cambió en los archivos). */
+    suspend fun removeAlbumArt(album: String, artist: String? = null) = withContext(Dispatchers.IO) {
+        runCatching {
+            val dir = artCacheDir() ?: return@runCatching
+            File(dir, "${albumKey(album, artist)}.img").delete()
+            File(dir, "${albumKeyV1(album, artist)}.img").delete()
+        }
+        Unit
+    }
+
     /** Deletes the regenerable disk art cache; returns the number of files removed. */
     suspend fun clearArtCache(): Int = withContext(Dispatchers.IO) {
         try {

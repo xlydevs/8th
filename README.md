@@ -101,7 +101,7 @@ It needs Android 7.0+. Do not install anything else or change other settings.
 
 ## Stack
 
-`Kotlin` · `Jetpack Compose` · `Media3 (ExoPlayer + MediaLibraryService)` · `Coroutines` · `OkHttp`
+`Kotlin` · `Jetpack Compose` · `Media3 (ExoPlayer + MediaLibraryService)` · `Coroutines` · `OkHttp` · `jaudiotagger`
 
 ## Structure
 

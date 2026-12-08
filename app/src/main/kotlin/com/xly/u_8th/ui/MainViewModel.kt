@@ -7,6 +7,7 @@ import androidx.compose.material.icons.rounded.Cancel
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.WarningAmber
@@ -18,7 +19,10 @@ import com.xly.u_8th.EighthApplication
 import com.xly.u_8th.data.AlbumArtExtractor
 import com.xly.u_8th.data.AlbumGrouper
 import com.xly.u_8th.data.Artists
+import com.xly.u_8th.data.CoverChange
 import com.xly.u_8th.data.SongDeleter
+import com.xly.u_8th.data.TagEditor
+import com.xly.u_8th.data.TagField
 import com.xly.u_8th.domain.Playlist
 import com.xly.u_8th.domain.PlaylistCodec
 import com.xly.u_8th.domain.Song
@@ -179,6 +183,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val deleteRequestChannel = Channel<SongDeleter.SystemRequest>(capacity = Channel.BUFFERED)
     val deleteRequests: Flow<SongDeleter.SystemRequest> = deleteRequestChannel.receiveAsFlow()
 
+    private val tagEditor = TagEditor(app)
+
+    /** Permisos del sistema para editar archivos ajenos (los lanza la UI). */
+    private val writeRequestChannel = Channel<TagEditor.WriteRequest>(capacity = Channel.BUFFERED)
+    val writeRequests: Flow<TagEditor.WriteRequest> = writeRequestChannel.receiveAsFlow()
+
     private var searchDebounceJob: Job? = null
     private var libraryLoadJob: Job? = null
     private var lyricsSyncJob: Job? = null
@@ -323,8 +333,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun loadSongs(paths: List<String>, persistPaths: Boolean = true) {
-        startLibraryLoad { gen ->
+    fun loadSongs(paths: List<String>, persistPaths: Boolean = true, silent: Boolean = false) {
+        startLibraryLoad(silent) { gen ->
             val newSongs = libraryRepository.parseMetadataForPaths(paths)
             if (gen != enrichGen) return@startLibraryLoad
             if (persistPaths) prefs.setLibrarySource(null, paths)
@@ -642,6 +652,71 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val savedPaths = prefs.getFilePaths()
         if (!savedPaths.isNullOrEmpty() && savedPaths.any { it in paths }) {
             prefs.setLibrarySource(prefs.getTreeUri(), savedPaths.filterNot { it in paths })
+        }
+    }
+
+    // ---- Editar etiquetas ----
+
+    suspend fun readTags(song: Song): Map<TagField, String> = tagEditor.read(song)
+
+    /** Extensiones de [songs] ("mp3"…), para saber si admiten portada. */
+    suspend fun fileExtensions(songs: List<Song>): Set<String> =
+        withContext(Dispatchers.IO) { songs.mapTo(HashSet()) { tagEditor.fileExtension(it) } }
+
+    /** Imagen elegida por el usuario, recortada al cuadrado para incrustarla. */
+    suspend fun coverFromImage(uri: android.net.Uri): ByteArray? =
+        withContext(Dispatchers.IO) { playlistCovers.squareJpeg(uri, COVER_SIZE) }
+
+    /** Escribe las etiquetas en los archivos y relee la biblioteca. */
+    fun editTags(edits: List<TagEditor.Edit>) {
+        val pending = edits.filterNot { it.changes.isEmpty }
+        if (pending.isEmpty()) return
+        viewModelScope.launch {
+            if (pending.size > 1) {
+                eventChannel.send(
+                    UiEvent.ShowNotification("Guardando ${pending.size} canciones…", Icons.Rounded.Edit, durationMs = 2500),
+                )
+            }
+            val result = tagEditor.apply(pending, prefs.getTreeUri())
+            if (result.edited.isNotEmpty()) afterTagEdit(result.edited)
+            result.request?.let { writeRequestChannel.send(it) }
+            val failed = result.failed.size
+            val edited = result.edited.size
+            val event = when {
+                failed > 0 -> UiEvent.ShowNotification(
+                    text = if (failed == 1) "1 canción no se pudo editar" else "$failed canciones no se pudieron editar",
+                    icon = Icons.Rounded.WarningAmber,
+                    tint = ORANGE,
+                    durationMs = 3000,
+                )
+                edited > 0 && result.request == null -> UiEvent.ShowNotification(
+                    text = if (edited == 1) "Cambios guardados" else "$edited canciones editadas",
+                    icon = Icons.Rounded.CheckCircle,
+                )
+                else -> null
+            }
+            event?.let { eventChannel.send(it) }
+        }
+    }
+
+    /** Respuesta al permiso del sistema: con él, se reintenta. */
+    fun onWriteRequestResult(request: TagEditor.WriteRequest, accepted: Boolean) {
+        if (accepted) editTags(request.edits)
+    }
+
+    private suspend fun afterTagEdit(edited: List<TagEditor.Edit>) {
+        // Portada nueva o quitada: la de la caché ya no vale.
+        val coverPaths = edited.filter { it.changes.cover != CoverChange.Keep }.mapTo(HashSet()) { it.song.path }
+        if (coverPaths.isNotEmpty()) {
+            for ((key, albumSongs) in _state.value.grouped) {
+                if (albumSongs.any { it.path in coverPaths }) artCache.removeAlbumArt(key, Artists.albumArtistFor(albumSongs))
+            }
+        }
+        val treeUri = prefs.getTreeUri()
+        val paths = prefs.getFilePaths()
+        when {
+            !treeUri.isNullOrEmpty() -> loadFromTreeUri(treeUri, silent = true)
+            !paths.isNullOrEmpty() -> loadSongs(paths, persistPaths = false, silent = true)
         }
     }
 
@@ -997,6 +1072,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
         /** Ventana para agrupar portadas antes de publicarlas en `grouped`. */
         const val ART_FLUSH_MS = 150L
+
+        /** Lado de las portadas que se incrustan en los archivos. */
+        const val COVER_SIZE = 1200
 
         val ORANGE = Color(0xFFFFB74D) // Colors.orange.shade300
         val GREEN = Color(0xFF66BB6A) // Colors.green.shade400
