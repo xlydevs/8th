@@ -100,8 +100,11 @@ open class LibraryRepository(context: Context?, prefs: Prefs?) {
     fun audioPermissionString(): String =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             Manifest.permission.READ_MEDIA_AUDIO
-        } else {
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             Manifest.permission.READ_EXTERNAL_STORAGE
+        } else {
+            // Incluye la lectura y permite borrar canciones (Android 9 o anterior).
+            Manifest.permission.WRITE_EXTERNAL_STORAGE
         }
 
     fun hasAudioPermission(): Boolean {

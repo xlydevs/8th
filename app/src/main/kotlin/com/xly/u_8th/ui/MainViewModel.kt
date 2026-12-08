@@ -5,6 +5,7 @@ import android.app.Application
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Cancel
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Search
@@ -17,6 +18,7 @@ import com.xly.u_8th.EighthApplication
 import com.xly.u_8th.data.AlbumArtExtractor
 import com.xly.u_8th.data.AlbumGrouper
 import com.xly.u_8th.data.Artists
+import com.xly.u_8th.data.SongDeleter
 import com.xly.u_8th.domain.Playlist
 import com.xly.u_8th.domain.PlaylistCodec
 import com.xly.u_8th.domain.Song
@@ -171,6 +173,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val pendingArt = LinkedHashMap<String, ByteArray>()
     private var artFlushJob: Job? = null
     private val artExtractor = AlbumArtExtractor(app)
+    private val songDeleter = SongDeleter(app)
+
+    /** Diálogos del sistema para borrar archivos ajenos (los lanza la UI). */
+    private val deleteRequestChannel = Channel<SongDeleter.SystemRequest>(capacity = Channel.BUFFERED)
+    val deleteRequests: Flow<SongDeleter.SystemRequest> = deleteRequestChannel.receiveAsFlow()
 
     private var searchDebounceJob: Job? = null
     private var libraryLoadJob: Job? = null
@@ -550,6 +557,91 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // La selección se hace en Álbumes o en Canciones: se queda en esa pestaña.
         updateState {
             it.copy(selectedAlbums = emptySet(), currentTab = if (it.currentTab == ViewTab.SONGS) ViewTab.SONGS else ViewTab.ALBUMS)
+        }
+    }
+
+    // ---- Borrar del teléfono ----
+
+    /** Borra [songs] del almacenamiento; ya confirmado por el usuario. */
+    fun deleteSongs(songs: List<Song>) {
+        if (songs.isEmpty()) return
+        viewModelScope.launch {
+            val result = songDeleter.delete(songs, prefs.getTreeUri())
+            if (result.deleted.isNotEmpty()) removeFromLibrary(result.deleted)
+            result.request?.let { deleteRequestChannel.send(it) }
+            reportDeleted(result.deleted.size, result.failed.size)
+        }
+    }
+
+    /** Respuesta al diálogo del sistema de [SongDeleter.SystemRequest]. */
+    fun onDeleteRequestResult(request: SongDeleter.SystemRequest, accepted: Boolean) {
+        if (!accepted) return
+        if (request.systemDeletes) {
+            viewModelScope.launch {
+                removeFromLibrary(request.songs)
+                reportDeleted(request.songs.size, 0)
+            }
+        } else {
+            // Android 10: el permiso es por archivo; el siguiente vuelve a preguntar.
+            deleteSongs(request.songs)
+        }
+    }
+
+    private fun reportDeleted(deleted: Int, failed: Int) {
+        val event = when {
+            failed > 0 -> UiEvent.ShowNotification(
+                text = if (failed == 1) "1 canción no se pudo borrar" else "$failed canciones no se pudieron borrar",
+                icon = Icons.Rounded.WarningAmber,
+                tint = ORANGE,
+                durationMs = 3000,
+            )
+            deleted > 0 -> UiEvent.ShowNotification(
+                text = if (deleted == 1) "Canción borrada" else "$deleted canciones borradas",
+                icon = Icons.Rounded.DeleteOutline,
+            )
+            else -> return
+        }
+        eventChannel.trySend(event)
+    }
+
+    /**
+     * Quita las canciones borradas de la biblioteca, las playlists y la cola
+     * sin releer la carpeta (se conservan las portadas ya cargadas).
+     */
+    private suspend fun removeFromLibrary(deleted: List<Song>) {
+        val paths = deleted.mapTo(HashSet()) { it.path }
+        updateState { st ->
+            val grouped = LinkedHashMap<String, List<Song>>(st.grouped.size)
+            for ((key, albumSongs) in st.grouped) {
+                val rest = albumSongs.filterNot { it.path in paths }
+                if (rest.isNotEmpty()) grouped[key] = rest
+            }
+            st.copy(
+                songs = st.songs.filterNot { it.path in paths },
+                grouped = grouped,
+                sortedAlbumKeys = st.sortedAlbumKeys.filter { it in grouped },
+                selectedAlbums = st.selectedAlbums.filterTo(HashSet()) { it in grouped },
+                artVersion = st.artVersion + 1,
+            )
+        }
+        val snapshot = _state.value
+        withContext(Dispatchers.Default) {
+            librarySearch.rebuild(snapshot.sortedAlbumKeys, snapshot.grouped, snapshot.songs.size)
+        }
+        if (snapshot.searchQuery.isNotEmpty()) updateSearchQuery(snapshot.searchQuery)
+        PlaybackCatalog.replaceAll(snapshot.grouped.values.flatten())
+        RemoteLibrary.publish(snapshot.songs, snapshot.grouped)
+
+        if (snapshot.playlists.any { p -> p.songPaths.any { it in paths } }) {
+            savePlaylists(snapshot.playlists.map { p -> p.copy(songPaths = p.songPaths.filterNot { it in paths }) })
+        }
+        // De atrás adelante: cada borrado no mueve los índices pendientes.
+        val queued = PlayerBus.queue.value.withIndex().filter { it.value.path in paths }.map { it.index }
+        if (queued.isNotEmpty()) connection.launch { for (i in queued.asReversed()) removeAt(i) }
+        // Biblioteca de archivos sueltos: que no vuelvan al reabrir.
+        val savedPaths = prefs.getFilePaths()
+        if (!savedPaths.isNullOrEmpty() && savedPaths.any { it in paths }) {
+            prefs.setLibrarySource(prefs.getTreeUri(), savedPaths.filterNot { it in paths })
         }
     }
 
