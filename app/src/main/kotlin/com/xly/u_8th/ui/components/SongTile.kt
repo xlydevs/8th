@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
@@ -216,8 +217,8 @@ fun SongMenuButton(
     onAddToPlaylist: (() -> Unit)? = null,
     onRemoveFromPlaylist: (() -> Unit)? = null,
     onRemoveFromQueue: (() -> Unit)? = null,
-    /** "Borrar del teléfono" (no en la cola: ahí se confunde con quitar). */
-    allowDelete: Boolean = true,
+    /** Editar y borrar el archivo (no en la cola: ahí se confunde con quitar). */
+    fileActions: Boolean = true,
 ) {
     var open by remember { mutableStateOf(false) }
     RowMoreButton(
@@ -234,7 +235,7 @@ fun SongMenuButton(
             onAddToPlaylist = onAddToPlaylist,
             onRemoveFromPlaylist = onRemoveFromPlaylist,
             onRemoveFromQueue = onRemoveFromQueue,
-            allowDelete = allowDelete,
+            fileActions = fileActions,
         )
     }
 }
@@ -248,9 +249,10 @@ fun SongActionSheet(
     onAddToPlaylist: (() -> Unit)? = null,
     onRemoveFromPlaylist: (() -> Unit)? = null,
     onRemoveFromQueue: (() -> Unit)? = null,
-    allowDelete: Boolean = true,
+    fileActions: Boolean = true,
 ) {
-    val delete = LocalDeleteSongs.current?.takeIf { allowDelete }
+    val delete = LocalDeleteSongs.current?.takeIf { fileActions }
+    val edit = LocalEditSongs.current?.takeIf { fileActions }
     // Cierra y luego actúa: la acción puede abrir otra hoja (playlists).
     fun run(action: () -> Unit) {
         onDismiss()
@@ -294,14 +296,24 @@ fun SongActionSheet(
                 }
             }
         }
-        if (delete != null) {
+        if (edit != null || delete != null) {
             ActionGroup {
-                ActionRow(
-                    Icons.Rounded.DeleteOutline,
-                    "Borrar del teléfono",
-                    { run { delete(DeleteTarget(listOf(song), song.displayTitle, isAlbum = false)) } },
-                    destructive = true,
-                )
+                if (edit != null) {
+                    ActionRow(
+                        Icons.Rounded.Edit,
+                        "Editar información",
+                        { run { edit(EditTarget(listOf(song), song.displayTitle, isAlbum = false)) } },
+                    )
+                }
+                if (edit != null && delete != null) ActionDivider()
+                if (delete != null) {
+                    ActionRow(
+                        Icons.Rounded.DeleteOutline,
+                        "Borrar del teléfono",
+                        { run { delete(DeleteTarget(listOf(song), song.displayTitle, isAlbum = false)) } },
+                        destructive = true,
+                    )
+                }
             }
         }
     }

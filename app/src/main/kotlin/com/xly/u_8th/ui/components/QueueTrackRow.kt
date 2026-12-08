@@ -168,7 +168,7 @@ fun QueueTrackRow(
             }
             // El botón consume el down (clickable), así que abrir el menú
             // nunca inicia el arrastre de la fila.
-            SongMenuButton(song = song, onRemoveFromQueue = onRemove, allowDelete = false)
+            SongMenuButton(song = song, onRemoveFromQueue = onRemove, fileActions = false)
             Box(
                 Modifier
                     .size(EighthTheme.IconButtonS)

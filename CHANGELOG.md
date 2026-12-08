@@ -13,6 +13,12 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   song's menu and a bin button in the album view. Songs in the music folder
   go after the app's own confirmation; other files also show the system
   prompt.
+- Edit a song's or a whole album's tags (title, artist, album, album
+  artist, track, year, genre) from "Edit info" in the song menu or the
+  album's ⋯ menu. The cover can be a photo from the phone or another
+  album's cover, or removed. Tags are written into the files without
+  touching the audio (MP3, M4A, FLAC, Ogg, WAV, AIFF; covers in all but WAV
+  and AIFF). Opus files can't be edited yet.
 
 ### Fixed
 

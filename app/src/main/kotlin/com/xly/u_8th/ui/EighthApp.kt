@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.xly.u_8th.ui.components.SongDeleteHost
+import com.xly.u_8th.ui.components.TagEditHost
 import com.xly.u_8th.ui.nav.AppNavHost
 import com.xly.u_8th.ui.nav.AppScreen
 import com.xly.u_8th.ui.nav.NavController
@@ -65,15 +66,18 @@ fun EighthApp() = AuraProvider {
         val tablet = isTabletLayout()
         LaunchedEffect(tablet) { if (tablet) while (nav.stack.size > 1) nav.pop() }
         BackHandler(enabled = nav.stack.size > 1) { nav.pop() }
-        // Borrar del teléfono: el diálogo y el permiso del sistema sirven a
+        // Borrar y editar archivos: diálogos y permisos del sistema sirven a
         // todas las pantallas (también al álbum abierto desde el reproductor).
-        SongDeleteHost(viewModel()) {
-            Box(Modifier.fillMaxSize().background(backdrop)) {
-                AppNavHost(nav) { screen ->
-                    when (screen) {
-                        AppScreen.Main -> MainScreen(nav)
-                        AppScreen.FullPlayer -> FullPlayerScreen(nav)
-                        AppScreen.Lyrics -> LyricsScreen(nav)
+        val vm: MainViewModel = viewModel()
+        SongDeleteHost(vm) {
+            TagEditHost(vm) {
+                Box(Modifier.fillMaxSize().background(backdrop)) {
+                    AppNavHost(nav) { screen ->
+                        when (screen) {
+                            AppScreen.Main -> MainScreen(nav)
+                            AppScreen.FullPlayer -> FullPlayerScreen(nav)
+                            AppScreen.Lyrics -> LyricsScreen(nav)
+                        }
                     }
                 }
             }

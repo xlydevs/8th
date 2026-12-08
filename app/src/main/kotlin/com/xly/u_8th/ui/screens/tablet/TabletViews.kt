@@ -49,6 +49,8 @@ import com.xly.u_8th.domain.Song
 import com.xly.u_8th.ui.LibrarySearch
 import com.xly.u_8th.ui.SearchResults
 import com.xly.u_8th.ui.components.DeleteTarget
+import com.xly.u_8th.ui.components.EditTarget
+import com.xly.u_8th.ui.components.LocalEditSongs
 import com.xly.u_8th.ui.components.GlassDropdownMenu
 import com.xly.u_8th.ui.components.LocalDeleteSongs
 import com.xly.u_8th.ui.components.GlassIconButton
@@ -256,18 +258,9 @@ internal fun AlbumView(key: String, lib: TabletLibrary, nav: TabletNav, actions:
                     }
                 },
                 actions = {
-                    val delete = LocalDeleteSongs.current
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         PlayButtons(songs.isNotEmpty(), { actions.play(key, songs) }, { actions.shuffle(key, songs) })
-                        if (delete != null) {
-                            Spacer(Modifier.width(8.dp))
-                            GlassIconButton(
-                                icon = Icons.Rounded.DeleteOutline,
-                                contentDescription = "Borrar álbum del teléfono",
-                                onClick = { delete(DeleteTarget(songs, key, isAlbum = true)) },
-                                size = EighthTheme.IconButtonM,
-                            )
-                        }
+                        AlbumMenu(key, songs)
                     }
                 },
             )
@@ -362,6 +355,33 @@ internal fun PlaylistView(id: String, lib: TabletLibrary, nav: TabletNav, action
             }
         } else {
             trackRows("p", songs, playlist.name, lib, nav, actions, wide, playlist = playlist)
+        }
+    }
+}
+
+/** "⋯" del álbum: editar sus etiquetas o borrarlo del teléfono. */
+@Composable
+private fun AlbumMenu(key: String, songs: List<Song>) {
+    val edit = LocalEditSongs.current
+    val delete = LocalDeleteSongs.current
+    if (edit == null && delete == null) return
+    var open by remember { mutableStateOf(false) }
+    Spacer(Modifier.width(8.dp))
+    Box {
+        GlassIconButton(Icons.Rounded.MoreHoriz, "Opciones del álbum", { open = true }, size = 38.dp, active = open)
+        GlassDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            if (edit != null) {
+                GlassMenuItem("Editar álbum", Icons.Rounded.Edit, {
+                    open = false
+                    edit(EditTarget(songs, key, isAlbum = true))
+                })
+            }
+            if (delete != null) {
+                GlassMenuItem("Borrar del teléfono", Icons.Rounded.DeleteOutline, {
+                    open = false
+                    delete(DeleteTarget(songs, key, isAlbum = true))
+                }, destructive = true)
+            }
         }
     }
 }

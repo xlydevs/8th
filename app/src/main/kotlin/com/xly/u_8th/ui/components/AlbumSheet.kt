@@ -32,6 +32,10 @@ import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Icon
@@ -157,16 +161,7 @@ fun AlbumDetailsSheet(
                                 size = EighthTheme.IconButtonM,
                             )
                         }
-                        val delete = LocalDeleteSongs.current
-                        if (delete != null) {
-                            Spacer(Modifier.width(10.dp))
-                            GlassIconButton(
-                                icon = Icons.Rounded.DeleteOutline,
-                                contentDescription = "Borrar álbum del teléfono",
-                                onClick = { delete(DeleteTarget(albumSongs, albumName, isAlbum = true)) },
-                                size = EighthTheme.IconButtonM,
-                            )
-                        }
+                        AlbumFileMenu(albumName, albumSongs, coverArt)
                     }
                 }
                 // `key` por canción: sin él, el estado interno de la fila
@@ -529,6 +524,56 @@ private fun AlbumRow(
                 )
             }
             Icon(Icons.Rounded.ChevronRight, null, tint = EighthTheme.TextTertiary, modifier = Modifier.size(20.dp))
+        }
+    }
+}
+
+/** "⋯" del álbum: editar sus etiquetas o borrarlo del teléfono. */
+@Composable
+private fun AlbumFileMenu(albumName: String, albumSongs: List<Song>, coverArt: ByteArray?) {
+    val edit = LocalEditSongs.current
+    val delete = LocalDeleteSongs.current
+    if (edit == null && delete == null) return
+    var open by remember { mutableStateOf(false) }
+    Spacer(Modifier.width(10.dp))
+    GlassIconButton(
+        icon = Icons.Rounded.MoreHoriz,
+        contentDescription = "Opciones del álbum",
+        onClick = { open = true },
+        size = EighthTheme.IconButtonM,
+        active = open,
+    )
+    if (!open) return
+    val thumb = rememberArtBitmap(coverArt, targetSize = 52.dp)
+    ActionSheet(onDismiss = { open = false }) {
+        ActionSheetHeader(
+            title = albumName,
+            subtitle = if (albumSongs.size == 1) "1 canción" else "${albumSongs.size} canciones",
+            art = thumb?.let { bitmap ->
+                {
+                    Image(
+                        bitmap,
+                        null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(52.dp).clip(RoundedCornerShape(EighthTheme.RadiusM)),
+                    )
+                }
+            },
+        )
+        ActionGroup {
+            if (edit != null) {
+                ActionRow(Icons.Rounded.Edit, "Editar álbum", {
+                    open = false
+                    edit(EditTarget(albumSongs, albumName, isAlbum = true))
+                })
+            }
+            if (edit != null && delete != null) ActionDivider()
+            if (delete != null) {
+                ActionRow(Icons.Rounded.DeleteOutline, "Borrar del teléfono", {
+                    open = false
+                    delete(DeleteTarget(albumSongs, albumName, isAlbum = true))
+                }, destructive = true)
+            }
         }
     }
 }
