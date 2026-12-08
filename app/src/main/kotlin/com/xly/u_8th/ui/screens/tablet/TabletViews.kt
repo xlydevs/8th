@@ -48,7 +48,9 @@ import com.xly.u_8th.domain.Playlist
 import com.xly.u_8th.domain.Song
 import com.xly.u_8th.ui.LibrarySearch
 import com.xly.u_8th.ui.SearchResults
+import com.xly.u_8th.ui.components.DeleteTarget
 import com.xly.u_8th.ui.components.GlassDropdownMenu
+import com.xly.u_8th.ui.components.LocalDeleteSongs
 import com.xly.u_8th.ui.components.GlassIconButton
 import com.xly.u_8th.ui.components.GlassMenuItem
 import com.xly.u_8th.ui.components.PillButton
@@ -254,7 +256,19 @@ internal fun AlbumView(key: String, lib: TabletLibrary, nav: TabletNav, actions:
                     }
                 },
                 actions = {
-                    PlayButtons(songs.isNotEmpty(), { actions.play(key, songs) }, { actions.shuffle(key, songs) })
+                    val delete = LocalDeleteSongs.current
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        PlayButtons(songs.isNotEmpty(), { actions.play(key, songs) }, { actions.shuffle(key, songs) })
+                        if (delete != null) {
+                            Spacer(Modifier.width(8.dp))
+                            GlassIconButton(
+                                icon = Icons.Rounded.DeleteOutline,
+                                contentDescription = "Borrar álbum del teléfono",
+                                onClick = { delete(DeleteTarget(songs, key, isAlbum = true)) },
+                                size = EighthTheme.IconButtonM,
+                            )
+                        }
+                    }
                 },
             )
         }

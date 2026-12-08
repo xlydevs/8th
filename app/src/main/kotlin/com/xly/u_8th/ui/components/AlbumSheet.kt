@@ -31,6 +31,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Icon
@@ -153,6 +154,16 @@ fun AlbumDetailsSheet(
                                 icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
                                 contentDescription = "Añadir álbum a playlist",
                                 onClick = { onAddToPlaylist(albumSongs) },
+                                size = EighthTheme.IconButtonM,
+                            )
+                        }
+                        val delete = LocalDeleteSongs.current
+                        if (delete != null) {
+                            Spacer(Modifier.width(10.dp))
+                            GlassIconButton(
+                                icon = Icons.Rounded.DeleteOutline,
+                                contentDescription = "Borrar álbum del teléfono",
+                                onClick = { delete(DeleteTarget(albumSongs, albumName, isAlbum = true)) },
                                 size = EighthTheme.IconButtonM,
                             )
                         }

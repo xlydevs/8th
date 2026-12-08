@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
@@ -215,6 +216,8 @@ fun SongMenuButton(
     onAddToPlaylist: (() -> Unit)? = null,
     onRemoveFromPlaylist: (() -> Unit)? = null,
     onRemoveFromQueue: (() -> Unit)? = null,
+    /** "Borrar del teléfono" (no en la cola: ahí se confunde con quitar). */
+    allowDelete: Boolean = true,
 ) {
     var open by remember { mutableStateOf(false) }
     RowMoreButton(
@@ -231,6 +234,7 @@ fun SongMenuButton(
             onAddToPlaylist = onAddToPlaylist,
             onRemoveFromPlaylist = onRemoveFromPlaylist,
             onRemoveFromQueue = onRemoveFromQueue,
+            allowDelete = allowDelete,
         )
     }
 }
@@ -244,7 +248,9 @@ fun SongActionSheet(
     onAddToPlaylist: (() -> Unit)? = null,
     onRemoveFromPlaylist: (() -> Unit)? = null,
     onRemoveFromQueue: (() -> Unit)? = null,
+    allowDelete: Boolean = true,
 ) {
+    val delete = LocalDeleteSongs.current?.takeIf { allowDelete }
     // Cierra y luego actúa: la acción puede abrir otra hoja (playlists).
     fun run(action: () -> Unit) {
         onDismiss()
@@ -286,6 +292,16 @@ fun SongActionSheet(
                         destructive = true,
                     )
                 }
+            }
+        }
+        if (delete != null) {
+            ActionGroup {
+                ActionRow(
+                    Icons.Rounded.DeleteOutline,
+                    "Borrar del teléfono",
+                    { run { delete(DeleteTarget(listOf(song), song.displayTitle, isAlbum = false)) } },
+                    destructive = true,
+                )
             }
         }
     }
