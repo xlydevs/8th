@@ -32,11 +32,24 @@ class PlaylistCovers(context: Context) {
      * [SIZE] px y la guarda. Devuelve los bytes guardados o null si no se
      * pudo decodificar. Bloqueante (IO).
      */
-    fun save(id: String, uri: Uri): ByteArray? = runCatching {
-        val decoded = decode(uri) ?: return null
+    fun save(id: String, uri: Uri): ByteArray? {
+        val bytes = squareJpeg(uri, SIZE) ?: return null
+        return runCatching {
+            dir.mkdirs()
+            fileFor(id).writeBytes(bytes)
+            bytes
+        }.getOrNull()
+    }
+
+    /**
+     * La imagen de [uri] recortada al cuadrado central, como JPEG de
+     * [size] px como mucho (también para portadas de canciones). Bloqueante (IO).
+     */
+    fun squareJpeg(uri: Uri, size: Int = SIZE): ByteArray? = runCatching {
+        val decoded = decode(uri, size) ?: return null
         val side = minOf(decoded.width, decoded.height)
         val square = Bitmap.createBitmap(decoded, (decoded.width - side) / 2, (decoded.height - side) / 2, side, side)
-        val target = minOf(side, SIZE)
+        val target = minOf(side, size)
         val scaled = if (side == target) square else Bitmap.createScaledBitmap(square, target, target, true)
         val bytes = ByteArrayOutputStream().use { out ->
             scaled.compress(Bitmap.CompressFormat.JPEG, 90, out)
@@ -45,23 +58,21 @@ class PlaylistCovers(context: Context) {
         if (scaled !== square) scaled.recycle()
         if (square !== decoded) square.recycle()
         decoded.recycle()
-        dir.mkdirs()
-        fileFor(id).writeBytes(bytes)
         bytes
     }.getOrNull()
 
     /**
-     * Decodifica ya reducida (lado corto >= [SIZE]). ImageDecoder aplica la
+     * Decodifica ya reducida (lado corto >= [size]). ImageDecoder aplica la
      * rotación EXIF de las fotos de cámara; BitmapFactory (Android < 9) no.
      */
-    private fun decode(uri: Uri): Bitmap? {
+    private fun decode(uri: Uri, size: Int): Bitmap? {
         val resolver = appContext.contentResolver
         if (Build.VERSION.SDK_INT >= 28) {
             val source = ImageDecoder.createSource(resolver, uri)
             return ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
                 val short = minOf(info.size.width, info.size.height)
-                if (short > SIZE) {
-                    val f = SIZE.toFloat() / short
+                if (short > size) {
+                    val f = size.toFloat() / short
                     decoder.setTargetSize((info.size.width * f).toInt(), (info.size.height * f).toInt())
                 }
                 // Software: createBitmap/compress no aceptan bitmaps HARDWARE.
@@ -72,7 +83,7 @@ class PlaylistCovers(context: Context) {
         resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
         var sample = 1
-        while (minOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= SIZE) sample *= 2
+        while (minOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= size) sample *= 2
         return resolver.openInputStream(uri)?.use {
             BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
         }
