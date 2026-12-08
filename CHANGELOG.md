@@ -7,6 +7,8 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-08
+
 ### Added
 
 - Delete songs and whole albums from the phone: "Delete from phone" in a
@@ -152,7 +154,8 @@ First public release.
 - Android Auto: library, albums, all songs, queue and "shuffle all".
 - Signed release workflow that publishes the APK to GitHub Releases.
 
-[Unreleased]: https://github.com/xlydevs/8th/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/xlydevs/8th/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/xlydevs/8th/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/xlydevs/8th/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/xlydevs/8th/compare/v1.0.2...v1.1.0
 [1.0.2]: https://github.com/xlydevs/8th/compare/v1.0.0...v1.0.2
