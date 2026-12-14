@@ -16,7 +16,12 @@
   <div class="login-card glass-popup">
     <img src="logo.png" alt="" class="login-logo">
     <h1>8th</h1>
-    <p>Introduce el PIN que aparece en el móvil<br><span class="muted">Menú ⋯ → Usar desde el ordenador</span></p>
+    <p>En el móvil, abre <span class="muted">Menú ⋯ → Usar desde el ordenador</span></p>
+    <div id="login-qr" class="login-qr off">
+      <img id="login-qr-img" alt="QR para emparejar este navegador">
+      <div class="muted">Pulsa <b>Escanear QR del navegador</b> y apunta aquí</div>
+      <div class="login-or"><span>o escribe el PIN</span></div>
+    </div>
     <form id="pin-form" autocomplete="off">
       <div class="pin-boxes" id="pin-boxes"></div>
       <div id="pin-error" class="pin-error" role="alert"></div>

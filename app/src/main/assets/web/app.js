@@ -1982,9 +1982,49 @@ $('#new-playlist').onclick = () => playlists.create();
 
 /* --------------------------------------------------------------- Login */
 
+/* QR de emparejamiento: el móvil lo escanea y aprueba este navegador; aquí
+   se espera la aprobación (long-poll) y se pide otro código al caducar. */
+const qrLogin = {
+  run: 0,
+  async start() {
+    const run = ++this.run;
+    const box = $('#login-qr');
+    const alive = () => run === this.run && !$('#login').classList.contains('hidden');
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    while (alive()) {
+      let r;
+      try {
+        r = await api('/api/pair/qr', { method: 'POST', body: {}, allow401: true });
+      } catch {
+        await sleep(5000);
+        continue;
+      }
+      if (!alive()) return;
+      if (!r.code) { box.classList.add('off'); return; } // móvil sin QR: solo PIN
+      $('#login-qr-img').src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(r.svg);
+      box.classList.remove('off');
+      const until = Date.now() + Math.max(10, (r.ttl || 120) - 5) * 1000;
+      while (alive() && Date.now() < until) {
+        let w;
+        try {
+          w = await api('/api/pair/qr/wait', { method: 'POST', body: { code: r.code }, allow401: true });
+        } catch {
+          await sleep(3000);
+          continue;
+        }
+        if (!alive()) return;
+        if (w.ok) { $('#pin-error').textContent = ''; await start(); return; }
+        if (w.state === 'expired') break;
+      }
+    }
+  },
+  stop() { this.run++; },
+};
+
 function showLogin() {
   $('#app').classList.add('hidden');
   $('#login').classList.remove('hidden');
+  qrLogin.start();
   audio.pause();
   const boxes = $('#pin-boxes');
   if (!boxes.children.length) {
@@ -2149,6 +2189,7 @@ document.addEventListener('keydown', (e) => {
 /* ---------------------------------------------------------------- Inicio */
 
 async function start() {
+  qrLogin.stop();
   $('#login').classList.add('hidden');
   $('#app').classList.remove('hidden');
   $('#view').replaceChildren(el('div', 'loading', 'Cargando biblioteca…'));

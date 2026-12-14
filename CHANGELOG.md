@@ -14,6 +14,9 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   menu or by dragging them onto a playlist, reorder songs by dragging,
   remove a song with Delete, and drag playlists to reorder the sidebar.
   Changes are saved on the phone and show up there at once.
+- Pair the browser with a QR: the login page shows one next to the PIN.
+  Scan it from "Use from computer" → "Scan browser QR" in the app (or
+  with the camera) and the browser is paired without typing anything.
 
 ## [1.3.0] - 2026-12-08
 
