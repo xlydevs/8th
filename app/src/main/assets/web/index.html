@@ -13,32 +13,24 @@
 <div id="backdrop" aria-hidden="true"><div id="backdrop-art"></div><div id="backdrop-aura"></div></div>
 
 <div id="login" class="hidden">
-  <div class="login-card glass-popup">
+  <div class="login-card">
     <header class="login-head">
       <img src="logo.png" alt="" class="login-logo">
       <div>
         <h1>Conecta con tu móvil</h1>
-        <div class="login-sub">Empareja este navegador una vez y queda recordado</div>
+        <div class="login-sub">En el móvil, abre <b>Menú ⋯</b> → <b>Usar desde el ordenador</b></div>
       </div>
     </header>
-    <div class="login-step">
-      <span class="login-step-icon"><svg class="icon"><use href="#i-phone"/></svg></span>
-      <span>En el móvil, abre <b>Menú ⋯</b> → <b>Usar desde el ordenador</b></span>
-    </div>
     <div class="login-body">
       <section id="login-qr" class="login-opt login-qr off">
-        <div class="opt-head">
-          <span class="opt-icon"><svg class="icon"><use href="#i-qr"/></svg></span>
-          <div><h2>Escanea el QR</h2><div class="opt-sub">Toca «Escanear QR del navegador»</div></div>
-        </div>
+        <h2>Escanea el QR</h2>
+        <div class="opt-sub">Toca «Escanear QR del navegador»</div>
         <div class="opt-main"><img id="login-qr-img" alt="QR para emparejar este navegador"></div>
       </section>
       <div class="login-or" aria-hidden="true"><span>o</span></div>
       <form id="pin-form" class="login-opt login-pin" autocomplete="off">
-        <div class="opt-head">
-          <span class="opt-icon"><svg class="icon"><use href="#i-dialpad"/></svg></span>
-          <div><h2>Escribe el PIN</h2><div class="opt-sub">Las 6 cifras que salen en el móvil</div></div>
-        </div>
+        <h2>Escribe el PIN</h2>
+        <div class="opt-sub">Las 6 cifras que salen en el móvil</div>
         <div class="opt-main">
           <div class="pin-boxes" id="pin-boxes"></div>
           <div id="pin-error" class="pin-error" role="alert"></div>
