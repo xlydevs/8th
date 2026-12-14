@@ -47,7 +47,9 @@ class RemoteServerTest {
         val catalog = RemoteCatalog(songs)
         override fun catalog() = catalog
         override fun albumOrder() = listOf("Otro")
-        override fun playlists() = listOf(Playlist("p1", "Favs", listOf("/m/a2.mp3", "/m/missing.mp3")))
+        val store = com.xly.u_8th.data.PlaylistStore(listOf(Playlist("p1", "Favs", listOf("/m/a2.mp3", "/m/missing.mp3")))) {}
+        override fun playlists() = store.current
+        override fun editPlaylists(transform: (List<Playlist>) -> List<Playlist>) = store.update(transform)
         override fun asset(path: String) = if (path == "index.html") "<html>8th</html>".toByteArray() else null
         override fun openAudio(song: Song) = object : AudioFile {
             override val size = audioBytes.size.toLong()
@@ -71,10 +73,11 @@ class RemoteServerTest {
     private lateinit var server: HttpServer
     private lateinit var base: String
     private val store = MemStore()
+    private val backend = FakeBackend()
 
     @Before
     fun setUp() {
-        server = HttpServer(RemoteApi(FakeBackend(), RemoteAuth(store))::handle)
+        server = HttpServer(RemoteApi(backend, RemoteAuth(store))::handle)
         val port = server.start(18_700..18_799)
         base = "http://127.0.0.1:$port"
     }
@@ -346,5 +349,47 @@ class RemoteServerTest {
         assertEquals(v2, s.await(-1, 0).first)
         // Sin cambios, await vuelve al acabar el plazo.
         assertEquals(v2, s.await(v2, 10).first)
+    }
+
+    @Test
+    fun `playlists can be edited from the web`() {
+        val csrf = mapOf("Cookie" to pair(), "X-Requested-With" to "8th")
+        val c = backend.catalog
+        val a1 = c.songIdByPath("/m/a1.mp3")!!
+        val a2 = c.songIdByPath("/m/a2.mp3")!!
+        val b1 = c.songIdByPath("/m/b1.flac")!!
+        fun post(body: String) = request("/api/playlists", "POST", body, csrf)
+        fun paths(id: String) = backend.store.current.first { it.id == id }.songPaths
+
+        // Sin cabecera CSRF no se toca nada.
+        assertEquals(403, request("/api/playlists", "POST", """{"op":"delete","id":"p1"}""", mapOf("Cookie" to csrf["Cookie"]!!)).code)
+
+        val created = post("""{"op":"create","name":"Viaje \u00e9 \"bus\"","ids":["$b1","$a1","$b1"]}""")
+        assertEquals(200, created.code)
+        val newId = Regex("\"id\":\"(pl[0-9a-z]+)\"}$").find(created.text)!!.groupValues[1]
+        assertEquals("Viaje é \"bus\"", backend.store.current.last().name)
+        assertEquals(listOf("/m/b1.flac", "/m/a1.mp3"), paths(newId))
+
+        assertEquals(200, post("""{"op":"add","id":"p1","ids":["$a1","$a2"]}""").code)
+        // Sin duplicados; la canción que la web no conoce se conserva.
+        assertEquals(listOf("/m/a2.mp3", "/m/missing.mp3", "/m/a1.mp3"), paths("p1"))
+
+        assertEquals(200, post("""{"op":"order","id":"p1","ids":["$a1","$a2"]}""").code)
+        assertEquals(listOf("/m/a1.mp3", "/m/a2.mp3", "/m/missing.mp3"), paths("p1"))
+
+        assertEquals(200, post("""{"op":"remove","id":"p1","ids":["$a2"]}""").code)
+        assertEquals(listOf("/m/a1.mp3", "/m/missing.mp3"), paths("p1"))
+
+        assertEquals(400, post("""{"op":"rename","id":"p1","name":"   "}""").code)
+        val renamed = post("""{"op":"rename","id":"p1","name":"Favoritas"}""")
+        assertTrue(renamed.text.contains(""""name":"Favoritas","songs":["$a1"]"""))
+
+        assertEquals(200, post("""{"op":"move","id":"$newId","to":0}""").code)
+        assertEquals(listOf(newId, "p1"), backend.store.current.map { it.id })
+
+        assertEquals(200, post("""{"op":"delete","id":"p1"}""").code)
+        assertEquals(404, post("""{"op":"rename","id":"p1","name":"x"}""").code)
+        assertEquals(400, post("""{"op":"nope"}""").code)
+        assertEquals(listOf(newId), backend.store.current.map { it.id })
     }
 }

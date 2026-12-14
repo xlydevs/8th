@@ -90,7 +90,8 @@ class Prefs(context: Context) {
 
     fun getPlaylists(): List<Playlist> = PlaylistCodec.decode(prefs.getString(KEY_PLAYLISTS, null))
 
-    suspend fun savePlaylists(playlists: List<Playlist>) = withContext(Dispatchers.IO) {
+    /** En memoria al instante; a disco en segundo plano (apply). */
+    fun savePlaylists(playlists: List<Playlist>) {
         prefs.edit { putString(KEY_PLAYLISTS, PlaylistCodec.encode(playlists)) }
     }
 

@@ -101,7 +101,30 @@ class Json private constructor(private val sb: StringBuilder) {
         /** Extrae un campo string de un objeto JSON plano (cuerpos de la web). */
         fun stringField(json: String, field: String): String? {
             val m = Regex("\"" + Regex.escape(field) + "\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"").find(json) ?: return null
-            return m.groupValues[1].replace("\\\"", "\"").replace("\\\\", "\\")
+            return unescape(m.groupValues[1])
+        }
+
+        private fun unescape(raw: String): String {
+            if ('\\' !in raw) return raw
+            val sb = StringBuilder(raw.length)
+            var i = 0
+            while (i < raw.length) {
+                val c = raw[i++]
+                if (c != '\\' || i >= raw.length) { sb.append(c); continue }
+                when (val e = raw[i++]) {
+                    'n' -> sb.append('\n')
+                    't' -> sb.append('\t')
+                    'r' -> sb.append('\r')
+                    'b' -> sb.append('\b')
+                    'f' -> sb.append('\u000C')
+                    'u' -> {
+                        val code = raw.substring(i, minOf(i + 4, raw.length)).toIntOrNull(16)
+                        if (code != null && i + 4 <= raw.length) { sb.append(code.toChar()); i += 4 } else sb.append("\\u")
+                    }
+                    else -> sb.append(e) // \" \\ \/
+                }
+            }
+            return sb.toString()
         }
 
         /** Campo numérico entero de un objeto JSON plano. */

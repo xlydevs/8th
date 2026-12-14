@@ -2,6 +2,8 @@ package com.xly.u_8th.remote
 
 import com.xly.u_8th.data.LrcLine
 import com.xly.u_8th.domain.Playlist
+import com.xly.u_8th.domain.PlaylistCodec
+import com.xly.u_8th.domain.PlaylistEdits
 import com.xly.u_8th.domain.Song
 import java.io.InputStream
 
@@ -17,6 +19,8 @@ interface RemoteBackend {
     fun catalog(): RemoteCatalog
     fun albumOrder(): List<String>
     fun playlists(): List<Playlist>
+    /** Aplica un cambio a las playlists y devuelve el resultado (null: solo lectura). */
+    fun editPlaylists(transform: (List<Playlist>) -> List<Playlist>): List<Playlist>? = null
     fun asset(path: String): ByteArray?
     fun openAudio(song: Song): AudioFile?
     fun albumArt(albumKey: String, songs: List<Song>): ByteArray?
@@ -67,6 +71,7 @@ class RemoteApi(private val backend: RemoteBackend, private val auth: RemoteAuth
             path.startsWith("/api/stream/") -> stream(req, path.removePrefix("/api/stream/"))
             path.startsWith("/api/lyrics/") -> lyrics(path.removePrefix("/api/lyrics/"), req.query["fetch"] == "1")
             path == "/api/search-lyrics" -> searchLyrics(req.query["q"].orEmpty())
+            path == "/api/playlists" && req.method == "POST" -> editPlaylist(req.bodyText)
             path == "/api/reload" && req.method == "POST" -> {
                 backend.reload()
                 library()
@@ -123,6 +128,37 @@ class RemoteApi(private val backend: RemoteBackend, private val auth: RemoteAuth
         val catalog = backend.catalog()
         val sorted = com.xly.u_8th.data.AlbumGrouper.sortedAlbumKeys(catalog.grouped, backend.albumOrder())
         return HttpResponse.json(catalog.libraryJson(sorted, backend.playlists(), System.identityHashCode(catalog).toLong()))
+    }
+
+    /**
+     * Edición de playlists desde la web. Cuerpo `{op, id?, name?, ids?, to?}`
+     * con ids de canción del catálogo; responde las playlists resultantes.
+     */
+    private fun editPlaylist(body: String): HttpResponse {
+        val catalog = backend.catalog()
+        val op = Json.stringField(body, "op")
+        val id = Json.stringField(body, "id").orEmpty()
+        val name = Json.stringField(body, "name").orEmpty()
+        val paths = Json.idArrayField(body, "ids").mapNotNull { catalog.song(it)?.path }
+        val exists = backend.playlists().any { it.id == id }
+        if (op !in PLAYLIST_OPS) return HttpResponse.json("""{"error":"bad_op"}""", 400)
+        if (op != "create" && !exists) return HttpResponse.json("""{"error":"not_found"}""", 404)
+        val created = if (op == "create") PlaylistEdits.newId() else null
+        if (op == "rename" && PlaylistCodec.cleanName(name).isEmpty()) return HttpResponse.json("""{"error":"empty_name"}""", 400)
+        val to = Json.longField(body, "to")?.toInt() ?: 0
+        val transform: (List<Playlist>) -> List<Playlist> = when (op) {
+            "create" -> fun(list) = PlaylistEdits.create(list, created!!, name, paths)
+            "rename" -> fun(list) = PlaylistEdits.rename(list, id, name)
+            "delete" -> fun(list) = PlaylistEdits.delete(list, id)
+            "add" -> fun(list) = PlaylistEdits.add(list, id, paths)
+            "remove" -> fun(list) = PlaylistEdits.remove(list, id, paths)
+            "order" -> fun(list) = PlaylistEdits.reorder(list, id, paths)
+            "move" -> fun(list) = PlaylistEdits.move(list, id, to)
+            else -> error("op")
+        }
+        val result = backend.editPlaylists(transform) ?: return HttpResponse.json("""{"error":"read_only"}""", 405)
+        val json = catalog.playlistsJson(result)
+        return HttpResponse.json(if (created == null) json else json.dropLast(1) + ""","id":"$created"}""")
     }
 
     /** Long-poll: responde cuando la versión supera `since` o a los ~20 s. */
@@ -271,6 +307,7 @@ class RemoteApi(private val backend: RemoteBackend, private val auth: RemoteAuth
     companion object {
         const val COOKIE = "eighth_token"
         const val POLL_MS = 20_000L
+        private val PLAYLIST_OPS = setOf("create", "rename", "delete", "add", "remove", "order", "move")
         private val STATIC_NAME = Regex("[a-z0-9_-]+\\.(html|js|css|png|svg)")
         // InputStream.nullInputStream() no existe antes de Android 13.
         private val EMPTY_STREAM: InputStream get() = java.io.ByteArrayInputStream(ByteArray(0))

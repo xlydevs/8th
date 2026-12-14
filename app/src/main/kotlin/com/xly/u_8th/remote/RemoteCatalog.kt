@@ -124,13 +124,21 @@ class RemoteCatalog(songs: List<Song>, grouped: Map<String, List<Song>> = AlbumG
                 }
             }
         }
-        arr("playlists") {
-            for (p in playlists) {
-                obj {
-                    put("id", p.id)
-                    put("name", p.name)
-                    arr("songs") { for (path in p.songPaths) idByPath[path]?.let { value(it) } }
-                }
+        playlistsArray(this, playlists)
+    }
+
+    /** Solo las playlists (respuesta de las ediciones desde la web). */
+    fun playlistsJson(playlists: List<Playlist>): String = Json.obj {
+        put("ok", true)
+        playlistsArray(this, playlists)
+    }
+
+    private fun playlistsArray(json: Json, playlists: List<Playlist>) = json.arr("playlists") {
+        for (p in playlists) {
+            obj {
+                put("id", p.id)
+                put("name", p.name)
+                arr("songs") { for (path in p.songPaths) idByPath[path]?.let { value(it) } }
             }
         }
     }

@@ -69,7 +69,15 @@ class AndroidRemoteBackend(
 
     override fun albumOrder(): List<String> = app.prefs.getAlbumOrder()
 
-    override fun playlists(): List<Playlist> = app.prefs.getPlaylists()
+    override fun playlists(): List<Playlist> = app.playlistStore.current
+
+    override fun editPlaylists(transform: (List<Playlist>) -> List<Playlist>): List<Playlist> {
+        val before = app.playlistStore.current.mapTo(HashSet()) { it.id }
+        val after = app.playlistStore.update(transform)
+        // Borrada desde la web: fuera también su portada propia.
+        for (gone in before - after.mapTo(HashSet()) { it.id }) runCatching { app.playlistCovers.delete(gone) }
+        return after
+    }
 
     override fun asset(path: String): ByteArray? = try {
         if (path == "logo.png") {

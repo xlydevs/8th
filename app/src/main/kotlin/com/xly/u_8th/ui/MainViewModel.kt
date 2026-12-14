@@ -25,6 +25,7 @@ import com.xly.u_8th.data.TagEditor
 import com.xly.u_8th.data.TagField
 import com.xly.u_8th.domain.Playlist
 import com.xly.u_8th.domain.PlaylistCodec
+import com.xly.u_8th.domain.PlaylistEdits
 import com.xly.u_8th.domain.Song
 import com.xly.u_8th.domain.ViewTab
 import com.xly.u_8th.playback.PlaybackCatalog
@@ -121,6 +122,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private val application = app as EighthApplication
     private val prefs = application.prefs
+    private val playlistStore = application.playlistStore
     private val artCache = application.artCache
     private val playlistCovers = application.playlistCovers
     private val libraryRepository = application.libraryRepository
@@ -208,9 +210,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val treeUri = prefs.getTreeUri()
             val savedPaths = prefs.getFilePaths()
             val savedGridColumns = prefs.getGridColumns()
-            val savedPlaylists = prefs.getPlaylists()
+            val savedPlaylists = playlistStore.current
             updateState {
                 it.copy(albumOrder = savedAlbumOrder, gridColumns = savedGridColumns, playlists = savedPlaylists)
+            }
+            // La web del portátil también edita: la pantalla sigue al almacén.
+            viewModelScope.launch {
+                playlistStore.playlists.collect { list ->
+                    updateState { st ->
+                        val ids = list.mapTo(HashSet()) { it.id }
+                        st.copy(playlists = list, playlistCovers = st.playlistCovers.filterKeys { it in ids })
+                    }
+                }
             }
             if (savedPlaylists.isNotEmpty()) {
                 viewModelScope.launch {
@@ -642,9 +653,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         PlaybackCatalog.replaceAll(snapshot.grouped.values.flatten())
         RemoteLibrary.publish(snapshot.songs, snapshot.grouped)
 
-        if (snapshot.playlists.any { p -> p.songPaths.any { it in paths } }) {
-            savePlaylists(snapshot.playlists.map { p -> p.copy(songPaths = p.songPaths.filterNot { it in paths }) })
-        }
+        editPlaylists { PlaylistEdits.removeEverywhere(it, paths) }
         // De atrás adelante: cada borrado no mueve los índices pendientes.
         val queued = PlayerBus.queue.value.withIndex().filter { it.value.path in paths }.map { it.index }
         if (queued.isNotEmpty()) connection.launch { for (i in queued.asReversed()) removeAt(i) }
@@ -786,12 +795,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Crea la playlist (con [songs] si se crea desde "Añadir a playlist"). */
     fun createPlaylist(name: String, songs: List<Song> = emptyList()) {
         val clean = PlaylistCodec.cleanName(name).ifEmpty { "Nueva playlist" }
-        val playlist = Playlist(
-            id = "pl${System.currentTimeMillis().toString(36)}",
-            name = clean,
-            songPaths = songs.map { it.path }.distinct(),
-        )
-        savePlaylists(_state.value.playlists + playlist)
+        val id = PlaylistEdits.newId()
+        editPlaylists { PlaylistEdits.create(it, id, clean, songs.map { s -> s.path }) }
         eventChannel.trySend(
             UiEvent.ShowSnackbar(
                 if (songs.isEmpty()) "Playlist creada: $clean"
@@ -801,17 +806,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun renamePlaylist(id: String, name: String) {
-        val clean = PlaylistCodec.cleanName(name)
-        if (clean.isEmpty()) return
-        savePlaylists(_state.value.playlists.map { if (it.id == id) it.copy(name = clean) else it })
+        editPlaylists { PlaylistEdits.rename(it, id, name) }
     }
 
     fun deletePlaylist(id: String) {
         val removed = _state.value.playlists.firstOrNull { it.id == id } ?: return
-        savePlaylists(_state.value.playlists.filterNot { it.id == id })
-        if (id in _state.value.playlistCovers) {
-            updateState { it.copy(playlistCovers = it.playlistCovers - id) }
-        }
+        editPlaylists { PlaylistEdits.delete(it, id) }
         viewModelScope.launch(Dispatchers.IO) { playlistCovers.delete(id) }
         eventChannel.trySend(UiEvent.ShowSnackbar("Playlist eliminada: ${removed.name}"))
     }
@@ -844,9 +844,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val target = _state.value.playlists.firstOrNull { it.id == id } ?: return
         val present = target.songPaths.toHashSet()
         val fresh = songs.map { it.path }.distinct().filter { it !in present }
-        if (fresh.isNotEmpty()) {
-            savePlaylists(_state.value.playlists.map { if (it.id == id) it.copy(songPaths = it.songPaths + fresh) else it })
-        }
+        if (fresh.isNotEmpty()) editPlaylists { PlaylistEdits.add(it, id, fresh) }
         val text = when {
             fresh.isEmpty() -> "Ya estaba en ${target.name}"
             songs.size == 1 -> "Añadida a ${target.name}"
@@ -856,11 +854,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun removeFromPlaylist(id: String, path: String) {
-        savePlaylists(
-            _state.value.playlists.map { p ->
-                if (p.id == id) p.copy(songPaths = p.songPaths.filterNot { it == path }) else p
-            },
-        )
+        editPlaylists { PlaylistEdits.remove(it, id, listOf(path)) }
     }
 
     fun playPlaylist(playlist: Playlist, songs: List<Song>, startIndex: Int = 0) {
@@ -871,9 +865,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         playShuffledList(songs, "${playlist.name} (Aleatorio)")
     }
 
-    private fun savePlaylists(playlists: List<Playlist>) {
-        updateState { it.copy(playlists = playlists) }
-        viewModelScope.launch { prefs.savePlaylists(playlists) }
+    /** Cambia las playlists en el almacén compartido; el estado lo sigue (ver init). */
+    private fun editPlaylists(transform: (List<Playlist>) -> List<Playlist>) {
+        val list = playlistStore.update(transform)
+        updateState { it.copy(playlists = list) }
     }
 
     fun setTab(tab: ViewTab) {
