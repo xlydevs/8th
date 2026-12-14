@@ -17,16 +17,19 @@
     <img src="logo.png" alt="" class="login-logo">
     <h1>8th</h1>
     <p>En el móvil, abre <span class="muted">Menú ⋯ → Usar desde el ordenador</span></p>
-    <div id="login-qr" class="login-qr off">
-      <img id="login-qr-img" alt="QR para emparejar este navegador">
-      <div class="muted">Pulsa <b>Escanear QR del navegador</b> y apunta aquí</div>
-      <div class="login-or"><span>o escribe el PIN</span></div>
+    <div class="login-body">
+      <div id="login-qr" class="login-qr off">
+        <img id="login-qr-img" alt="QR para emparejar este navegador">
+        <div class="muted">Pulsa <b>Escanear QR del navegador</b> y apunta aquí</div>
+      </div>
+      <div class="login-or"><span>o</span></div>
+      <form id="pin-form" class="login-pin" autocomplete="off">
+        <div class="login-pin-label">Escribe el PIN</div>
+        <div class="pin-boxes" id="pin-boxes"></div>
+        <div id="pin-error" class="pin-error" role="alert"></div>
+        <button type="submit" class="pill primary" id="pin-submit">Emparejar</button>
+      </form>
     </div>
-    <form id="pin-form" autocomplete="off">
-      <div class="pin-boxes" id="pin-boxes"></div>
-      <div id="pin-error" class="pin-error" role="alert"></div>
-      <button type="submit" class="pill primary" id="pin-submit">Emparejar</button>
-    </form>
   </div>
 </div>
 

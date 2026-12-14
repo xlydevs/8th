@@ -515,12 +515,26 @@ input:not([type=range]):not(.switch):focus-visible, .tr:focus-visible { outline:
 .shake { animation: shake .4s; }
 @keyframes shake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
 #pin-submit { width: 100%; height: 42px; }
-.login-qr { margin: -6px 0 18px; font-size: 13px; }
-.login-qr.off { display: none; }
+/* QR a la izquierda y PIN a la derecha; sin QR (móvil antiguo), solo el PIN. */
+.login-card:has(.login-qr:not(.off)) { width: 640px; }
+.login-body { display: flex; align-items: center; gap: 24px; }
+.login-qr { flex: none; width: 210px; font-size: 13px; line-height: 1.45; }
 .login-qr img { display: block; width: 184px; height: 184px; margin: 0 auto 10px; padding: 8px; border-radius: var(--r-m); background: #fff; image-rendering: pixelated; }
 .login-qr b { font-weight: 600; color: var(--text-2); }
-.login-or { display: flex; align-items: center; gap: 10px; margin: 18px 0 0; color: var(--text-3); font-size: 12px; }
-.login-or::before, .login-or::after { content: ''; flex: 1; border-top: .8px solid var(--border); }
+.login-or { align-self: stretch; display: flex; flex-direction: column; align-items: center; gap: 8px; color: var(--text-3); font-size: 12px; }
+.login-or::before, .login-or::after { content: ''; flex: 1; border-left: .8px solid var(--border); }
+.login-pin { flex: 1; min-width: 0; }
+.login-pin-label { margin-bottom: 12px; color: var(--text-2); font-size: 13px; }
+.login-qr.off, .login-qr.off + .login-or { display: none; }
+.login-qr:not(.off) ~ .login-pin .pin-boxes input { width: 40px; height: 50px; }
+@media (max-width: 700px) {
+  .login-card:has(.login-qr:not(.off)) { width: 380px; }
+  .login-body { flex-direction: column; gap: 16px; }
+  .login-qr { width: auto; }
+  .login-or { flex-direction: row; align-self: stretch; }
+  .login-or::before, .login-or::after { border-left: 0; border-top: .8px solid var(--border); }
+  .login-pin { align-self: stretch; }
+}
 @media (max-height: 640px) { .login-qr img { width: 140px; height: 140px; } }
 
 /* ---- Ventanas estrechas ---- */
