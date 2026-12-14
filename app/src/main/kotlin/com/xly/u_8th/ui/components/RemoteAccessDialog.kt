@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,6 +47,10 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import com.xly.u_8th.remote.PairQr
 import com.xly.u_8th.remote.RemoteAccess
 import com.xly.u_8th.ui.theme.EighthTheme
 import com.xly.u_8th.ui.theme.animatedAura
@@ -65,6 +70,7 @@ fun RemoteAccessDialog(onDismiss: () -> Unit) {
     val state by RemoteAccess.state.collectAsStateWithLifecycle()
     var batteryOk by remember { mutableStateOf(isIgnoringBatteryOptimizations(context)) }
     var copied by remember { mutableStateOf(false) }
+    var qrMessage by remember { mutableStateOf<String?>(null) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -171,6 +177,17 @@ fun RemoteAccessDialog(onDismiss: () -> Unit) {
                     }
                 }
                 Spacer(Modifier.height(10.dp))
+                PillButton(
+                    "Escanear QR del navegador",
+                    icon = Icons.Rounded.QrCodeScanner,
+                    onClick = { scanPairQr(context) { qrMessage = it } },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                qrMessage?.let {
+                    Spacer(Modifier.height(6.dp))
+                    Text(it, fontSize = 12.sp, lineHeight = 16.sp, color = EighthTheme.TextSecondary)
+                }
+                Spacer(Modifier.height(10.dp))
                 val activity = when {
                     state.lastActivityMs == 0L -> null
                     now - state.lastActivityMs < 15_000 -> "En uso ahora"
@@ -244,6 +261,95 @@ fun RemoteAccessDialog(onDismiss: () -> Unit) {
             }
         }
     }
+}
+
+/**
+ * Lector de QR de Google Play services (sin permiso de cámara): aprueba el
+ * navegador que enseña el QR y cuenta en [onMessage] cómo ha ido.
+ */
+private fun scanPairQr(context: Context, onMessage: (String) -> Unit) {
+    val options = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
+    GmsBarcodeScanning.getClient(context, options).startScan()
+        .addOnSuccessListener { barcode ->
+            val code = PairQr.codeFrom(barcode.rawValue)
+            onMessage(
+                when {
+                    code == null -> "Ese QR no es de 8th. Escanea el que sale en el navegador."
+                    RemoteAccess.approveQr(code) -> "Navegador emparejado"
+                    else -> "El QR ha caducado: recarga la página en el navegador."
+                },
+            )
+        }
+        .addOnFailureListener {
+            onMessage("No se pudo abrir el lector de QR. Usa el PIN.")
+        }
+}
+
+/** Confirmación al abrir un QR de la web con la cámara del sistema (enlace eighth://pair). */
+@Composable
+fun PairQrConfirm() {
+    val code by RemoteAccess.pendingQr.collectAsStateWithLifecycle()
+    val c = code ?: return
+    val info = remember(c) { RemoteAccess.qrInfo(c) }
+    val dismiss = { RemoteAccess.pendingQr.value = null }
+    Dialog(onDismissRequest = dismiss) {
+        Column(
+            Modifier
+                .glassPopup()
+                .padding(start = 20.dp, top = 22.dp, end = 20.dp, bottom = 14.dp),
+        ) {
+            Text(
+                if (info != null) "¿Emparejar este navegador?" else "QR caducado",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = EighthTheme.TextPrimary,
+            )
+            Spacer(Modifier.height(10.dp))
+            Text(
+                if (info != null) {
+                    "Podrá usar tu biblioteca desde ${browserName(info.agent)} (${info.remote}). Acepta solo si es tu ordenador."
+                } else {
+                    "Recarga la página en el navegador y vuelve a escanear el QR. El acceso desde el ordenador tiene que estar activado."
+                },
+                fontSize = 13.sp,
+                lineHeight = 18.sp,
+                color = EighthTheme.TextSecondary,
+            )
+            Spacer(Modifier.height(16.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                if (info != null) {
+                    PillButton("Cancelar", onClick = dismiss)
+                    Spacer(Modifier.width(8.dp))
+                    PillButton("Emparejar", primary = true, onClick = {
+                        RemoteAccess.approveQr(c)
+                        dismiss()
+                    })
+                } else {
+                    PillButton("Cerrar", onClick = dismiss)
+                }
+            }
+        }
+    }
+}
+
+/** "Chrome en macOS" a partir del User-Agent; lo justo para reconocerlo. */
+internal fun browserName(agent: String): String {
+    val browser = when {
+        "Edg/" in agent -> "Edge"
+        "OPR/" in agent -> "Opera"
+        "Firefox/" in agent -> "Firefox"
+        "Chrome/" in agent -> "Chrome"
+        "Safari/" in agent -> "Safari"
+        else -> "un navegador"
+    }
+    val os = when {
+        "Mac OS X" in agent || "Macintosh" in agent -> " en macOS"
+        "Windows" in agent -> " en Windows"
+        "CrOS" in agent -> " en ChromeOS"
+        "Linux" in agent && "Android" !in agent -> " en Linux"
+        else -> ""
+    }
+    return browser + os
 }
 
 private fun formatAgo(ms: Long): String {

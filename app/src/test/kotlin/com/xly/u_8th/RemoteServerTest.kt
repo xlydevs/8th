@@ -74,10 +74,11 @@ class RemoteServerTest {
     private lateinit var base: String
     private val store = MemStore()
     private val backend = FakeBackend()
+    private val qrAuth by lazy { RemoteAuth(store) }
 
     @Before
     fun setUp() {
-        server = HttpServer(RemoteApi(backend, RemoteAuth(store))::handle)
+        server = HttpServer(RemoteApi(backend, qrAuth)::handle)
         val port = server.start(18_700..18_799)
         base = "http://127.0.0.1:$port"
     }
@@ -391,5 +392,31 @@ class RemoteServerTest {
         assertEquals(404, post("""{"op":"rename","id":"p1","name":"x"}""").code)
         assertEquals(400, post("""{"op":"nope"}""").code)
         assertEquals(listOf(newId), backend.store.current.map { it.id })
+    }
+
+    @Test
+    fun `pairs a browser by qr once the phone approves`() {
+        val csrf = mapOf("X-Requested-With" to "8th", "User-Agent" to "Mozilla/5.0 (Macintosh) Chrome/140")
+        assertEquals(405, request("/api/pair/qr", "POST", "{}").code)
+        val start = request("/api/pair/qr", "POST", "{}", csrf)
+        assertEquals(200, start.code)
+        val code = Regex("\"code\":\"([0-9a-f]{32})\"").find(start.text)!!.groupValues[1]
+        assertTrue(start.text.contains("<svg"))
+        assertEquals(code, com.xly.u_8th.remote.PairQr.codeFrom(com.xly.u_8th.remote.PairQr.link(code)))
+        assertEquals("Mozilla/5.0 (Macintosh) Chrome/140", qrAuth.qrInfo(code)!!.agent)
+
+        // Sin aprobar: el long-poll se despierta al aprobar desde el móvil.
+        Thread { Thread.sleep(300); assertTrue(qrAuth.approveQr(code)) }.start()
+        val t0 = System.currentTimeMillis()
+        val ok = request("/api/pair/qr/wait", "POST", """{"code":"$code"}""", csrf)
+        assertTrue(System.currentTimeMillis() - t0 < 5_000)
+        assertEquals(200, ok.code)
+        val cookie = ok.headers["set-cookie"]!!.substringBefore(';')
+        assertEquals(200, request("/api/library", headers = mapOf("Cookie" to cookie)).code)
+
+        // Un solo uso, y un código inventado no sirve.
+        assertEquals("""{"state":"expired"}""", request("/api/pair/qr/wait", "POST", """{"code":"$code"}""", csrf).text)
+        assertFalse(qrAuth.approveQr("0".repeat(32)))
+        assertNull(com.xly.u_8th.remote.PairQr.codeFrom("https://example.com/?c=$code"))
     }
 }

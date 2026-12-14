@@ -8,6 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.xly.u_8th.auto.AutoLibraryStore
+import com.xly.u_8th.remote.PairQr
 import com.xly.u_8th.remote.RemoteAccess
 import com.xly.u_8th.ui.EighthApp
 
@@ -25,12 +26,22 @@ class MainActivity : ComponentActivity() {
         setContent {
             EighthApp()
         }
-        if (savedInstanceState == null) playFromSearch(intent)
+        if (savedInstanceState == null) {
+            playFromSearch(intent)
+            pairFromLink(intent)
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         playFromSearch(intent)
+        pairFromLink(intent)
+    }
+
+    /** QR de la web leído con la cámara: la app pide confirmación (PairQrConfirm). */
+    private fun pairFromLink(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_VIEW) return
+        PairQr.codeFrom(intent.dataString)?.let { RemoteAccess.pendingQr.value = it }
     }
 
     /**

@@ -104,6 +104,10 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     // Etiquetas y portadas de los archivos (editor de etiquetas).
     implementation("net.jthink:jaudiotagger:3.0.1")
+    // Emparejar la web por QR: zxing dibuja el QR (servidor) y el lector de
+    // Google Play services lo escanea sin pedir permiso de cámara.
+    implementation("com.google.zxing:core:3.5.3")
+    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
     // jaudiotagger usa java.nio.file, que Android solo trae desde la API 26.
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
 

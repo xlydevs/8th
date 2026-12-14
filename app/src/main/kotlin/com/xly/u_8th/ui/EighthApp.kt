@@ -79,6 +79,7 @@ fun EighthApp() = AuraProvider {
                             AppScreen.Lyrics -> LyricsScreen(nav)
                         }
                     }
+                    com.xly.u_8th.ui.components.PairQrConfirm()
                 }
             }
         }

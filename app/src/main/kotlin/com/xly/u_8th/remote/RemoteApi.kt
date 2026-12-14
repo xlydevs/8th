@@ -60,6 +60,8 @@ class RemoteApi(private val backend: RemoteBackend, private val auth: RemoteAuth
             return HttpResponse.json(Json.obj { put("paired", auth.isAuthorized(req.cookie(COOKIE))) })
         }
         if (path == "/api/pair") return pair(req)
+        if (path == "/api/pair/qr") return pairQrStart(req)
+        if (path == "/api/pair/qr/wait") return pairQrWait(req)
         if (!auth.isAuthorized(req.cookie(COOKIE))) return HttpResponse.json("""{"error":"unauthorized"}""", 401)
         backend.onClientActivity(req.remoteAddress)
         if (req.method == "POST" && !hasCsrfHeader(req)) return HttpResponse.text(403, "Falta cabecera")
@@ -106,21 +108,47 @@ class RemoteApi(private val backend: RemoteBackend, private val auth: RemoteAuth
         if (req.method != "POST" || !hasCsrfHeader(req)) return HttpResponse.text(405, "Método no permitido")
         val pin = Json.stringField(req.bodyText, "pin").orEmpty()
         return when (val r = auth.pair(pin, req.remoteAddress)) {
-            is RemoteAuth.PairResult.Ok -> HttpResponse(
-                200,
-                HttpBody.Bytes("""{"ok":true}""".toByteArray()),
-                mapOf(
-                    "Content-Type" to "application/json",
-                    // Un año: el navegador queda emparejado hasta que se revoque desde el móvil.
-                    "Set-Cookie" to "$COOKIE=${r.token}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Strict",
-                ),
-            )
+            is RemoteAuth.PairResult.Ok -> paired(r.token)
             RemoteAuth.PairResult.WrongPin -> HttpResponse.json("""{"error":"wrong_pin"}""", 401)
             is RemoteAuth.PairResult.Locked -> HttpResponse(
                 429,
                 HttpBody.Bytes(Json.obj { put("error", "locked"); put("retryAfter", r.retryAfterSec) }.toByteArray()),
                 mapOf("Content-Type" to "application/json", "Retry-After" to r.retryAfterSec.toString()),
             )
+        }
+    }
+
+    private fun paired(token: String) = HttpResponse(
+        200,
+        HttpBody.Bytes("""{"ok":true}""".toByteArray()),
+        mapOf(
+            "Content-Type" to "application/json",
+            // Un año: el navegador queda emparejado hasta que se revoque desde el móvil.
+            "Set-Cookie" to "$COOKIE=$token; Path=/; Max-Age=31536000; HttpOnly; SameSite=Strict",
+        ),
+    )
+
+    /** Código de un solo uso para la pantalla de emparejamiento, ya dibujado como QR. */
+    private fun pairQrStart(req: HttpRequest): HttpResponse {
+        if (req.method != "POST" || !hasCsrfHeader(req)) return HttpResponse.text(405, "Método no permitido")
+        val code = auth.startQr(req.remoteAddress, req.header("user-agent").orEmpty())
+        return HttpResponse.json(
+            Json.obj {
+                put("code", code)
+                put("svg", PairQr.svg(PairQr.link(code)))
+                put("ttl", RemoteAuth.QR_TTL_MS / 1000)
+            },
+        )
+    }
+
+    /** Long-poll: responde al aprobarse el código en el móvil, al caducar o a los ~20 s. */
+    private fun pairQrWait(req: HttpRequest): HttpResponse {
+        if (req.method != "POST" || !hasCsrfHeader(req)) return HttpResponse.text(405, "Método no permitido")
+        val code = Json.stringField(req.bodyText, "code").orEmpty()
+        return when (val r = auth.awaitQr(code, req.remoteAddress, POLL_MS)) {
+            is RemoteAuth.QrPoll.Ok -> paired(r.token)
+            RemoteAuth.QrPoll.Pending -> HttpResponse.json("""{"state":"pending"}""")
+            RemoteAuth.QrPoll.Expired -> HttpResponse.json("""{"state":"expired"}""")
         }
     }
 

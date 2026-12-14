@@ -44,6 +44,23 @@ object RemoteAccess {
     private val _state = MutableStateFlow(RemoteAccessState())
     val state: StateFlow<RemoteAccessState> = _state
 
+    /** Emparejamiento del servidor en marcha (null: apagado). */
+    @Volatile
+    internal var auth: RemoteAuth? = null
+
+    /** Código de un enlace `eighth://pair` abierto desde fuera, a confirmar. */
+    val pendingQr = MutableStateFlow<String?>(null)
+
+    fun qrInfo(code: String): RemoteAuth.QrInfo? = auth?.qrInfo(code)
+
+    /** Aprueba el navegador que enseña el QR [code]; false si caducó o el acceso está apagado. */
+    fun approveQr(code: String): Boolean {
+        val a = auth ?: return false
+        if (!a.approveQr(code)) return false
+        update { it.copy(pairedCount = a.pairedCount) }
+        return true
+    }
+
     internal fun update(block: (RemoteAccessState) -> RemoteAccessState) {
         _state.value = block(_state.value)
     }
@@ -122,6 +139,7 @@ class RemoteAccessService : Service() {
     private fun startServer() {
         val prefs = RemotePrefs(this)
         val auth = RemoteAuth(prefs).also { auth = it }
+        RemoteAccess.auth = auth
         val backend = AndroidRemoteBackend(this) { onClientActivity() }
         val api = RemoteApi(backend, auth)
         val http = HttpServer(api::handle)
@@ -254,6 +272,7 @@ class RemoteAccessService : Service() {
         RemotePlayback.stopWatching()
         server?.stop()
         server = null
+        RemoteAccess.auth = null
         networkCallback?.let { cb ->
             runCatching { getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(cb) }
         }
