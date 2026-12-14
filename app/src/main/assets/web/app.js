@@ -897,6 +897,7 @@ function openMenu(e, items) {
   menu.replaceChildren();
   for (const it of items) {
     if (it === '-') { menu.appendChild(el('hr')); continue; }
+    if (it.head) { menu.appendChild(el('div', 'menu-head', it.head)); continue; }
     const b = el('button', null, it.label);
     b.onclick = () => { closeMenu(); it.run(); };
     menu.appendChild(b);
@@ -911,8 +912,9 @@ document.addEventListener('click', (e) => { if (!menu.contains(e.target)) closeM
 document.addEventListener('scroll', closeMenu, true);
 window.addEventListener('blur', closeMenu);
 
-function songMenu(e, ids, { context = null, index = 0, queueIndex = null } = {}) {
+function songMenu(e, ids, { context = null, index = 0, queueIndex = null, playlist = null } = {}) {
   const s = lib.songs.get(ids[0]);
+  const at = pointOf(e);
   const items = [];
   if (queueIndex != null) {
     items.push({ label: 'Reproducir', run: () => player.jump(queueIndex) });
@@ -922,6 +924,9 @@ function songMenu(e, ids, { context = null, index = 0, queueIndex = null } = {})
     items.push({ label: 'Reproducir a continuación', run: () => player.playNext(ids) });
     items.push({ label: 'Añadir a la cola', run: () => player.enqueue(ids) });
   }
+  items.push('-');
+  items.push({ label: 'Añadir a playlist…', run: () => addToPlaylistMenu(at, ids) });
+  if (playlist) items.push({ label: 'Quitar de la playlist', run: () => playlists.removeSongs(playlist, ids) });
   if (s) {
     items.push('-');
     if (s.al) items.push({ label: 'Ir al álbum', run: () => router.go('#/album/' + s.al) });
@@ -931,6 +936,183 @@ function songMenu(e, ids, { context = null, index = 0, queueIndex = null } = {})
   openMenu(e, items);
 }
 
+const pointOf = (e) => ({ clientX: e.clientX, clientY: e.clientY, preventDefault() {} });
+
+/* Segundo menú en el mismo sitio: a qué playlist van [ids]. Se abre tras el
+   clic que cerró el primero (si no, ese mismo clic lo cerraría). */
+function addToPlaylistMenu(at, ids) {
+  const items = [{ head: 'Añadir a playlist' }, { label: 'Nueva playlist…', run: () => playlists.create(ids) }];
+  if (lib.playlists.length) items.push('-');
+  for (const p of lib.playlists) items.push({ label: p.name, run: () => playlists.add(p.id, ids) });
+  setTimeout(() => openMenu(at, items));
+}
+
+/* ------------------------------------------------------------- Diálogos */
+
+/* Diálogo modal: con `value` pide un texto (devuelve el texto o null); sin
+   él, confirma (true o null). Intro acepta, Esc cancela. */
+const dialog = {
+  open: false,
+  show({ title, text = '', value = null, ok = 'Aceptar', danger = false, placeholder = '' }) {
+    return new Promise((resolve) => {
+      const wrap = el('div', 'modal');
+      wrap.setAttribute('role', 'dialog');
+      wrap.setAttribute('aria-modal', 'true');
+      const card = el('div', 'modal-card glass-popup dialog-card');
+      const head = el('header');
+      head.appendChild(el('h2', null, title));
+      card.appendChild(head);
+      if (text) card.appendChild(el('p', null, text));
+      let input = null;
+      if (value != null) {
+        input = el('input', 'text-input');
+        input.type = 'text';
+        input.value = value;
+        input.placeholder = placeholder;
+        input.maxLength = 120;
+        input.spellcheck = false;
+        input.autocomplete = 'off';
+        card.appendChild(input);
+      }
+      const acts = el('div', 'dialog-actions');
+      const cancel = el('button', 'pill', 'Cancelar');
+      const okBtn = el('button', 'pill ' + (danger ? 'danger' : 'primary'), ok);
+      acts.append(cancel, okBtn);
+      card.appendChild(acts);
+      wrap.appendChild(card);
+      const prevFocus = document.activeElement;
+      const done = (v) => {
+        document.removeEventListener('keydown', onKey, true);
+        wrap.remove();
+        this.open = false;
+        prevFocus?.focus?.({ preventScroll: true });
+        resolve(v);
+      };
+      const submit = () => {
+        if (!input) return done(true);
+        const v = input.value.trim();
+        if (v) done(v); else input.focus();
+      };
+      // En captura: los atajos globales (espacio, flechas…) no se disparan detrás.
+      const onKey = (e) => {
+        e.stopPropagation();
+        if (e.key === 'Escape') { e.preventDefault(); done(null); }
+        else if (e.key === 'Enter') { e.preventDefault(); if (e.target === cancel) done(null); else submit(); }
+      };
+      document.addEventListener('keydown', onKey, true);
+      wrap.addEventListener('mousedown', (e) => { if (e.target === wrap) done(null); });
+      cancel.onclick = () => done(null);
+      okBtn.onclick = submit;
+      closeMenu();
+      document.body.appendChild(wrap);
+      this.open = true;
+      if (input) { input.focus(); input.select(); } else okBtn.focus();
+    });
+  },
+};
+
+/* ------------------------------------------------------------ Playlists */
+
+/* Las playlists viven en el móvil: cada cambio va a la API y la respuesta
+   trae la lista ya guardada, que se pinta tal cual. */
+const playlists = {
+  byId: (id) => lib.playlists.find((p) => p.id === id),
+
+  async edit(body) {
+    try {
+      const r = await api('/api/playlists', { method: 'POST', body });
+      lib.playlists = r.playlists;
+      renderSidebar();
+      if (router.current === 'playlist') router.render();
+      return r;
+    } catch (e) {
+      if (e instanceof Unauthorized) return null;
+      if (e.status === 404) {
+        toast('Esa playlist ya no existe en el móvil');
+        loadLibrary().then(() => router.render()).catch(() => {});
+      } else if (e.status) {
+        toast('No se pudo guardar la playlist');
+      }
+      return null;
+    }
+  },
+
+  async create(ids = []) {
+    const name = await dialog.show({ title: 'Nueva playlist', value: '', placeholder: 'Nombre', ok: 'Crear' });
+    if (!name) return;
+    const r = await this.edit({ op: 'create', name, ids });
+    if (!r) return;
+    if (ids.length) toast(`Añadida a la nueva playlist ${name}`);
+    else router.go('#/playlist/' + r.id);
+  },
+
+  async add(id, ids) {
+    const p = this.byId(id);
+    if (!p) return;
+    const fresh = [...new Set(ids)].filter((x) => !p.songs.includes(x));
+    if (!fresh.length) { toast(`Ya estaba en ${p.name}`); return; }
+    if (!(await this.edit({ op: 'add', id, ids: fresh }))) return;
+    toast(ids.length === 1 ? `Añadida a ${p.name}` : `${plural(fresh.length, 'canción añadida', 'canciones añadidas')} a ${p.name}`);
+  },
+
+  removeSongs(id, ids) { return this.edit({ op: 'remove', id, ids }); },
+  order(id, ids) { return this.edit({ op: 'order', id, ids }); },
+  move(id, to) { return this.edit({ op: 'move', id, to }); },
+
+  async rename(id) {
+    const p = this.byId(id);
+    if (!p) return;
+    const name = await dialog.show({ title: 'Renombrar playlist', value: p.name, ok: 'Guardar' });
+    if (!name || name === p.name) return;
+    await this.edit({ op: 'rename', id, name });
+  },
+
+  async remove(id) {
+    const p = this.byId(id);
+    if (!p) return;
+    const ok = await dialog.show({
+      title: 'Eliminar playlist',
+      text: `«${p.name}» se borra también en el móvil. Las canciones no se tocan.`,
+      ok: 'Eliminar',
+      danger: true,
+    });
+    if (!ok || !(await this.edit({ op: 'delete', id }))) return;
+    toast(`Playlist eliminada: ${p.name}`);
+    if (location.hash === '#/playlist/' + id) router.go('#/albums');
+  },
+
+  menu(e, id) {
+    const p = this.byId(id);
+    if (!p) return;
+    openMenu(e, [
+      { label: 'Reproducir', run: () => p.songs.length && player.play(p.songs, 0, { label: p.name }) },
+      { label: 'Aleatorio', run: () => p.songs.length && player.play(p.songs, 0, { label: `${p.name} (Aleatorio)`, shuffle: true }) },
+      { label: 'Añadir a la cola', run: () => player.enqueue(p.songs) },
+      '-',
+      { label: 'Renombrar…', run: () => this.rename(id) },
+      { label: 'Eliminar…', run: () => this.remove(id) },
+    ]);
+  },
+};
+
+/* Arrastre en curso (canciones, una fila de playlist o una playlist de la
+   barra lateral). Durante el dragover el navegador no deja leer los datos:
+   se guardan aquí. */
+const drag = {
+  state: null,
+  start(e, state, label = '') {
+    this.state = state;
+    e.dataTransfer.effectAllowed = 'copyMove';
+    e.dataTransfer.setData('text/plain', label);
+  },
+  end() {
+    this.state = null;
+    document.querySelectorAll('.dragging, .drop-before, .drop-after, .drop-target')
+      .forEach((n) => n.classList.remove('dragging', 'drop-before', 'drop-after', 'drop-target'));
+  },
+};
+document.addEventListener('dragend', () => drag.end());
+
 /* ------------------------------------------------------- Listas de canciones */
 
 /**
@@ -938,7 +1120,7 @@ function songMenu(e, ids, { context = null, index = 0, queueIndex = null } = {})
  * contexto de la lista; clic derecho abre el menú. Se pinta por tandas para
  * que bibliotecas grandes no bloqueen.
  */
-function trackList(ids, { kind = 'full', label = '', lyricLines = null, sortable = false, albumPlay = false } = {}) {
+function trackList(ids, { kind = 'full', label = '', lyricLines = null, sortable = false, albumPlay = false, playlist = null } = {}) {
   const wrap = el('div', 'tracks ' + (kind === 'album' ? 'album' : 'with-art'));
   let order = ids.slice();
   let sortKey = null, sortDir = 1;
@@ -1015,8 +1197,13 @@ function trackList(ids, { kind = 'full', label = '', lyricLines = null, sortable
     r.appendChild(el('div', 'tr-dur', s.d ? fmtTime(s.d / 1000) : ''));
     r.onclick = () => { wrap.querySelectorAll('.tr.sel').forEach((n) => n.classList.remove('sel')); r.classList.add('sel'); r.focus({ preventScroll: true }); };
     r.ondblclick = () => playAt(i);
-    r.onkeydown = (e) => { if (e.key === 'Enter') playAt(i); };
-    r.oncontextmenu = (e) => { const c = contextAt(i); songMenu(e, [id], { context: c, index: c.index }); };
+    r.onkeydown = (e) => {
+      if (e.key === 'Enter') playAt(i);
+      else if (playlist && (e.key === 'Delete' || e.key === 'Backspace')) { e.preventDefault(); playlists.removeSongs(playlist, [id]); }
+    };
+    r.oncontextmenu = (e) => { const c = contextAt(i); songMenu(e, [id], { context: c, index: c.index, playlist }); };
+    r.draggable = true;
+    r.ondragstart = (e) => { drag.start(e, { ids: [id], from: i, list: wrap }, s.t); r.classList.add('dragging'); };
     return r;
   };
 
@@ -1039,6 +1226,34 @@ function trackList(ids, { kind = 'full', label = '', lyricLines = null, sortable
   };
   const draw = () => { observer?.disconnect(); body.replaceChildren(); drawn = 0; more(); };
   draw();
+
+  /* En una playlist, arrastrar una fila dentro de la lista la reordena. */
+  if (playlist) {
+    const ours = () => drag.state && drag.state.list === wrap && sortKey === null;
+    const clear = () => body.querySelectorAll('.drop-before,.drop-after').forEach((n) => n.classList.remove('drop-before', 'drop-after'));
+    body.addEventListener('dragover', (e) => {
+      const r = e.target.closest('.tr');
+      if (!r || !ours()) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      clear();
+      const b = r.getBoundingClientRect();
+      r.classList.add(e.clientY < b.top + b.height / 2 ? 'drop-before' : 'drop-after');
+    });
+    body.addEventListener('drop', (e) => {
+      const r = e.target.closest('.tr');
+      if (!r || !ours()) return;
+      e.preventDefault();
+      const from = drag.state.from;
+      let to = order.indexOf(r.dataset.id) + (r.classList.contains('drop-after') ? 1 : 0);
+      if (from < to) to--;
+      drag.end();
+      if (to === from || to < 0) return;
+      const next = order.slice();
+      next.splice(to, 0, next.splice(from, 1)[0]);
+      playlists.order(playlist, next);
+    });
+  }
   return wrap;
 }
 
@@ -1063,8 +1278,11 @@ function albumCell(a) {
     '-',
     { label: 'Reproducir a continuación', run: () => player.playNext(a.songs) },
     { label: 'Añadir a la cola', run: () => player.enqueue(a.songs) },
+    { label: 'Añadir a playlist…', run: () => addToPlaylistMenu(pointOf(e), a.songs) },
     ...(a.artist ? ['-', { label: 'Ir al artista', run: () => router.go(artistHref(a.artist)) }] : []),
   ]);
+  c.draggable = true;
+  c.ondragstart = (e) => { drag.start(e, { ids: a.songs }, a.name); c.classList.add('dragging'); };
   return c;
 }
 
@@ -1090,6 +1308,8 @@ function songCell(sid, ids, index) {
   c.appendChild(sub);
   c.onclick = () => (album && album.songs.length === 1 ? router.go('#/album/' + album.id) : play());
   c.oncontextmenu = (e) => songMenu(e, [sid], { context, index });
+  c.draggable = true;
+  c.ondragstart = (e) => { drag.start(e, { ids: [sid] }, s.t); c.classList.add('dragging'); };
   return c;
 }
 
@@ -1261,11 +1481,22 @@ const views = {
     info.appendChild(el('h1', null, p.name));
     const total = p.songs.reduce((n, sid) => n + (lib.songs.get(sid)?.d || 0), 0);
     info.appendChild(el('div', 'hero-sub', plural(p.songs.length, 'canción', 'canciones') + (total ? ' · ' + fmtTotal(total) : '')));
-    info.appendChild(playButtons(p.songs, p.name));
+    const acts = playButtons(p.songs, p.name);
+    const ren = el('button', 'icon-btn');
+    ren.title = 'Renombrar';
+    ren.appendChild(svg('i-edit'));
+    ren.onclick = () => playlists.rename(p.id);
+    const del = el('button', 'icon-btn');
+    del.title = 'Eliminar playlist';
+    del.appendChild(svg('i-delete'));
+    del.onclick = () => playlists.remove(p.id);
+    acts.append(ren, del);
+    info.appendChild(acts);
+    info.querySelector('h1').ondblclick = () => playlists.rename(p.id);
     hero.appendChild(info);
     v.appendChild(hero);
-    if (p.songs.length) v.appendChild(trackList(p.songs, { label: p.name }));
-    else v.appendChild(emptyState('Playlist vacía', 'Añade canciones desde la app del móvil.'));
+    if (p.songs.length) v.appendChild(trackList(p.songs, { label: p.name, playlist: p.id }));
+    else v.appendChild(emptyState('Playlist vacía', 'Arrastra canciones o álbumes a esta playlist en la barra lateral, o usa clic derecho → Añadir a playlist.'));
     return v;
   },
 
@@ -1438,11 +1669,15 @@ window.addEventListener('hashchange', () => router.render());
 function renderSidebar() {
   const nav = $('#playlist-nav');
   nav.replaceChildren();
-  if (!lib.playlists.length) nav.appendChild(el('div', 'empty', 'Crea playlists en el móvil'));
+  if (!lib.playlists.length) nav.appendChild(el('div', 'empty', 'Sin playlists. Crea una con +'));
   for (const p of lib.playlists) {
     const a = el('a');
     a.href = '#/playlist/' + p.id;
+    a.dataset.id = p.id;
+    a.draggable = true;
+    a.classList.toggle('active', location.hash === a.getAttribute('href'));
     a.append(svg('i-playlist'), p.name);
+    a.oncontextmenu = (e) => playlists.menu(e, p.id);
     nav.appendChild(a);
   }
   settings.renderStats();
@@ -1698,6 +1933,52 @@ smoothWheel($('#main'));
 })();
 smoothWheel($('#queue-list'));
 smoothWheel($('#playlist-nav'));
+$('#new-playlist').onclick = () => playlists.create();
+
+/* Barra lateral: soltar canciones o álbumes en una playlist los añade;
+   arrastrar una playlist sobre otra cambia el orden. */
+(() => {
+  const nav = $('#playlist-nav');
+  const clear = () => nav.querySelectorAll('.drop-target,.drop-before,.drop-after').forEach((n) => n.classList.remove('drop-target', 'drop-before', 'drop-after'));
+  nav.addEventListener('dragstart', (e) => {
+    const a = e.target.closest('a[data-id]');
+    if (!a) return;
+    drag.start(e, { playlist: a.dataset.id }, a.textContent);
+    a.classList.add('dragging');
+  });
+  nav.addEventListener('dragover', (e) => {
+    const a = e.target.closest('a[data-id]');
+    const st = drag.state;
+    if (!a || !st) return;
+    if (st.ids) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+      clear();
+      a.classList.add('drop-target');
+    } else if (st.playlist && st.playlist !== a.dataset.id) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      clear();
+      const b = a.getBoundingClientRect();
+      a.classList.add(e.clientY < b.top + b.height / 2 ? 'drop-before' : 'drop-after');
+    }
+  });
+  nav.addEventListener('dragleave', (e) => { if (!nav.contains(e.relatedTarget)) clear(); });
+  nav.addEventListener('drop', (e) => {
+    const a = e.target.closest('a[data-id]');
+    const st = drag.state;
+    if (!a || !st) return;
+    e.preventDefault();
+    const after = a.classList.contains('drop-after');
+    drag.end();
+    if (st.ids) { playlists.add(a.dataset.id, st.ids); return; }
+    const ids = lib.playlists.map((p) => p.id);
+    const from = ids.indexOf(st.playlist);
+    let to = ids.indexOf(a.dataset.id) + (after ? 1 : 0);
+    if (from < to) to--;
+    if (from >= 0 && to !== from) playlists.move(st.playlist, to);
+  });
+})();
 
 /* --------------------------------------------------------------- Login */
 

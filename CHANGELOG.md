@@ -7,6 +7,14 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Edit playlists from the laptop browser: create them with the + in the
+  sidebar, rename or delete them, add songs or albums from the right-click
+  menu or by dragging them onto a playlist, reorder songs by dragging,
+  remove a song with Delete, and drag playlists to reorder the sidebar.
+  Changes are saved on the phone and show up there at once.
+
 ## [1.3.0] - 2026-12-08
 
 ### Added
