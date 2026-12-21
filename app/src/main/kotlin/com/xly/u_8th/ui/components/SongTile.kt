@@ -21,6 +21,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Equalizer
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
@@ -271,8 +273,15 @@ fun SongActionSheet(
                 }
             }
         }
-        if (onAddToPlaylist != null) {
-            ActionGroup {
+        ActionGroup {
+            val favorite = rememberFavorite(song)
+            ActionRow(
+                if (favorite.isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                if (favorite.isFavorite) "Quitar de favoritos" else "Añadir a favoritos",
+                { run(favorite.toggle) },
+            )
+            if (onAddToPlaylist != null) {
+                ActionDivider()
                 ActionRow(Icons.AutoMirrored.Rounded.PlaylistAdd, "Añadir a playlist", { run(onAddToPlaylist) })
             }
         }

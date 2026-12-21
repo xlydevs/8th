@@ -41,6 +41,11 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.xly.u_8th.domain.LoopMode
 import com.xly.u_8th.playback.PlayerBus
+import com.xly.u_8th.playback.SleepTimer
+import com.xly.u_8th.ui.components.FavoriteButton
+import com.xly.u_8th.ui.components.SleepTimerSheet
+import com.xly.u_8th.ui.components.sleepTimerLabel
+import androidx.compose.material.icons.rounded.Bedtime
 import com.xly.u_8th.ui.components.GlassIconButton
 import com.xly.u_8th.ui.components.GlassPill
 import com.xly.u_8th.ui.components.SongCarousel
@@ -75,6 +80,8 @@ fun FullPlayerScreen(nav: NavController) {
     var showQueueSheet by remember { mutableStateOf(false) }
     var artistSheetName by remember { mutableStateOf<String?>(null) }
     var showAlbumSheet by remember { mutableStateOf(false) }
+    var showSleepTimer by remember { mutableStateOf(false) }
+    val sleepTimer by SleepTimer.state.collectAsStateWithLifecycle()
 
     if (queue.isEmpty()) {
         GradientBackdrop {
@@ -164,6 +171,15 @@ fun FullPlayerScreen(nav: NavController) {
                         )
                     }
                 },
+                trailing = {
+                    GlassIconButton(
+                        Icons.Rounded.Bedtime,
+                        sleepTimerLabel()?.let { "Temporizador. $it" } ?: "Temporizador",
+                        onClick = { showSleepTimer = true },
+                        size = EighthTheme.IconButtonM,
+                        active = sleepTimer != SleepTimer.Off,
+                    )
+                },
             )
             Column(
                 Modifier
@@ -235,8 +251,10 @@ fun FullPlayerScreen(nav: NavController) {
                         .fillMaxWidth()
                         .padding(bottom = 12.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     GlassPill(Icons.Rounded.Lyrics, "Letra", onClick = { nav.push(AppScreen.Lyrics) })
+                    FavoriteButton(song)
                     GlassPill(
                         Icons.AutoMirrored.Rounded.QueueMusic,
                         "Cola · ${safeIndex + 1}/${queue.size}",
@@ -247,6 +265,9 @@ fun FullPlayerScreen(nav: NavController) {
         }
     }
 
+    if (showSleepTimer) {
+        SleepTimerSheet(onDismiss = { showSleepTimer = false })
+    }
     if (showQueueSheet) {
         QueueSheetForFullPlayer(onDismiss = { showQueueSheet = false })
     }
