@@ -8,6 +8,17 @@ object PlaylistEdits {
 
     fun newId(now: Long = System.currentTimeMillis()) = "pl${now.toString(36)}"
 
+    /** Favoritos es una playlist más con id fijo: sale también en la web y en Android Auto. */
+    const val FAVORITES_ID = "favorites"
+
+    /** Marca o desmarca [path]; crea Favoritos (la primera) con la primera canción. */
+    fun toggleFavorite(all: List<Playlist>, path: String): List<Playlist> {
+        val favorites = all.firstOrNull { it.id == FAVORITES_ID }
+            ?: return listOf(Playlist(FAVORITES_ID, "Favoritos", listOf(path))) + all
+        val paths = if (path in favorites.songPaths) favorites.songPaths - path else listOf(path) + favorites.songPaths
+        return all.map { if (it.id == FAVORITES_ID) it.copy(songPaths = paths) else it }
+    }
+
     fun create(all: List<Playlist>, id: String, name: String, paths: List<String> = emptyList()): List<Playlist> =
         all + Playlist(id, PlaylistCodec.cleanName(name).ifEmpty { "Nueva playlist" }, paths.distinct())
 

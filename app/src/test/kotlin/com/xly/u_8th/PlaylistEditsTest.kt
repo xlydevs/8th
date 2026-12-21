@@ -41,4 +41,14 @@ class PlaylistEditsTest {
         assertEquals(listOf("a"), saved.single().map { it.id })
         assertEquals(saved.single(), store.playlists.value)
     }
+
+    @Test
+    fun `favorites are created first and toggled at the top`() {
+        val base = listOf(Playlist("p", "Otra", listOf("x")))
+        val one = PlaylistEdits.toggleFavorite(base, "a")
+        assertEquals(listOf(PlaylistEdits.FAVORITES_ID, "p"), one.map { it.id })
+        val two = PlaylistEdits.toggleFavorite(one, "b")
+        assertEquals(listOf("b", "a"), two.first().songPaths)
+        assertEquals(listOf("b"), PlaylistEdits.toggleFavorite(two, "a").first().songPaths)
+    }
 }
