@@ -59,7 +59,7 @@ fun TabSelector(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             for (tab in ViewTab.entries) {
-                TabPill(tab, pagerPosition, Modifier.padding(end = if (tab == ViewTab.entries.last()) 0.dp else 6.dp)) {
+                TabPill(tab, pagerPosition, Modifier.padding(end = if (tab == ViewTab.entries.last()) 0.dp else 4.dp)) {
                     onTabSelected(tab)
                 }
             }
@@ -96,7 +96,7 @@ private fun TabPill(
                 role = Role.Tab,
                 onClick = onClick,
             )
-            .padding(horizontal = 11.dp),
+            .padding(horizontal = 8.5.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -107,7 +107,7 @@ private fun TabPill(
                 ViewTab.SONGS -> "Canciones"
                 ViewTab.PLAYLISTS -> "Listas"
             },
-            fontSize = 13.5.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
             letterSpacing = (-0.1).sp,
             color = fg,

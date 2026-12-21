@@ -6,6 +6,7 @@ import kotlinx.coroutines.launch
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -53,6 +54,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.selected
@@ -352,7 +354,8 @@ internal fun SettingsSheet(
             },
         )
         // La cabecera se queda; las opciones se desplazan si no caben.
-        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+        val maxHeight = (LocalConfiguration.current.screenHeightDp * 0.74f).dp
+        Column(Modifier.heightIn(max = maxHeight).verticalScroll(rememberScrollState())) {
         ActionGroup {
             ActionRow(
                 Icons.Rounded.BarChart,

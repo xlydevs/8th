@@ -58,7 +58,7 @@ fun SleepTimerSheet(onDismiss: () -> Unit) {
         ActionSheetHeader(
             title = "Temporizador",
             subtitle = sleepTimerLabel() ?: "La música se para sola",
-            art = { TintedIconBadge(Icons.Rounded.Bedtime, animatedAura()) },
+            art = { TintedIconBadge(Icons.Rounded.Bedtime, accent) },
         )
         if (timer != SleepTimer.Off) {
             ActionGroup {

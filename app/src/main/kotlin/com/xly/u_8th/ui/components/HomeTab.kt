@@ -207,7 +207,7 @@ private fun TopSongRow(song: Song, isCurrent: Boolean, onClick: () -> Unit, modi
 /** Resumen del mes; lleva a las estadísticas completas. */
 @Composable
 private fun StatsCard(stats: ListeningStats, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val aura = animatedAura()
+    val accent = EighthTheme.accent(animatedAura())
     Row(
         modifier
             .fillMaxWidth()
@@ -217,7 +217,7 @@ private fun StatsCard(stats: ListeningStats, onClick: () -> Unit, modifier: Modi
             .padding(horizontal = 14.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        TintedIconBadge(Icons.Rounded.BarChart, aura)
+        TintedIconBadge(Icons.Rounded.BarChart, accent)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(
@@ -230,7 +230,7 @@ private fun StatsCard(stats: ListeningStats, onClick: () -> Unit, modifier: Modi
             val artist = stats.artists.firstOrNull()?.name
             Text(
                 when {
-                    stats.isEmpty -> "Se llenan solas según escuchas música"
+                    stats.isEmpty -> "Se llenan solas según escuchas"
                     artist != null -> "Sobre todo, $artist"
                     else -> "Ver tus estadísticas"
                 },

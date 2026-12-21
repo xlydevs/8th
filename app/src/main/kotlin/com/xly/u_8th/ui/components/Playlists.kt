@@ -240,7 +240,23 @@ fun PlaylistsTab(
             verticalArrangement = Arrangement.spacedBy(18.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
-            fun tiles(list: List<Playlist>) = items(list, key = { it.id }) { playlist ->
+            item(key = "auto", span = { GridItemSpan(maxLineSpan) }) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    for (row in automatic.chunked(columns.coerceAtMost(4))) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            for (playlist in row) {
+                                val songs = remember(playlist, System.identityHashCode(songsByPath)) { playlist.resolve(songsByPath) }
+                                AutoPlaylistTile(playlist, songs, covers[playlist.id], Modifier.weight(1f)) { onOpen(playlist) }
+                            }
+                        }
+                    }
+                }
+            }
+            item(key = "h:own", span = { GridItemSpan(maxLineSpan) }) {
+                SectionHeading("Tus playlists", Modifier.padding(top = 8.dp))
+            }
+            item(key = "create") { NewPlaylistTile(onCreate) }
+            items(own, key = { it.id }) { playlist ->
                 val songs = remember(playlist, System.identityHashCode(songsByPath)) { playlist.resolve(songsByPath) }
                 PlaylistTile(
                     playlist = playlist,
@@ -250,12 +266,6 @@ fun PlaylistsTab(
                     onClick = { onOpen(playlist) },
                 )
             }
-            tiles(automatic)
-            item(key = "h:own", span = { GridItemSpan(maxLineSpan) }) {
-                SectionHeading("Tus playlists", Modifier.padding(top = 10.dp))
-            }
-            item(key = "create") { NewPlaylistTile(onCreate) }
-            tiles(own)
             if (own.isEmpty()) {
                 item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
                     Text(
@@ -268,6 +278,37 @@ fun PlaylistsTab(
                 }
             }
         }
+    }
+}
+
+/** Favoritos y automáticas, en pequeño: dejan sitio a las del usuario. */
+@Composable
+private fun AutoPlaylistTile(
+    playlist: Playlist,
+    songs: List<Song>,
+    customCover: ByteArray?,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier
+            .pressClickable(pressedScale = 0.96f, onClick = onClick)
+            .clip(RoundedCornerShape(EighthTheme.RadiusM))
+            .background(Color.White.copy(alpha = 0.06f)),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(60.dp)) { PlaylistArtwork(customCover, songs, 60.dp, playlistIcon(playlist.id)) }
+        Text(
+            playlist.name,
+            fontSize = 13.5.sp,
+            lineHeight = 17.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = (-0.2).sp,
+            color = EighthTheme.TextPrimary,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
+        )
     }
 }
 
@@ -313,9 +354,9 @@ private fun PlaylistTile(
                 .aspectRatio(1f)
                 .clip(RoundedCornerShape(EighthTheme.RadiusL)),
         ) {
-            PlaylistArtwork(customCover, songs, cellSize, playlistIcon(playlist.id))
+            PlaylistArtwork(customCover, songs, cellSize)
         }
-        TileLabels(playlist.name, if (songs.isEmpty()) "Vacía" else summaryOf(songs))
+        TileLabels(playlist.name, summaryOf(songs))
     }
 }
 
