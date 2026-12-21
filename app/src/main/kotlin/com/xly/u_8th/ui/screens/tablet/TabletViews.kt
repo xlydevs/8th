@@ -44,7 +44,15 @@ import androidx.compose.ui.unit.sp
 import com.xly.u_8th.data.AlbumGrouper
 import com.xly.u_8th.data.Artists
 import com.xly.u_8th.util.AppStrings
+import com.xly.u_8th.domain.LibraryInsights
+import com.xly.u_8th.domain.ListeningStats
 import com.xly.u_8th.domain.Playlist
+import com.xly.u_8th.ui.ArtistHit
+import com.xly.u_8th.ui.components.ArtistsTab
+import com.xly.u_8th.ui.components.HomeTab
+import com.xly.u_8th.ui.components.emptyPlaylistText
+import com.xly.u_8th.ui.components.isAutomatic
+import com.xly.u_8th.ui.components.isFavorites
 import com.xly.u_8th.domain.Song
 import com.xly.u_8th.ui.LibrarySearch
 import com.xly.u_8th.ui.SearchResults
@@ -71,6 +79,9 @@ internal class TabletLibrary(
     val currentSongUri: String?,
     val playingAlbumKey: String?,
     val gridColumns: Int?,
+    val insights: LibraryInsights,
+    val monthStats: ListeningStats,
+    val artists: List<ArtistHit>,
 ) {
     /** Clave de álbum (la del grid) de cada canción, para los enlaces. */
     val albumKeyByPath: Map<String, String> by lazy {
@@ -176,6 +187,37 @@ private fun LazyGridScope.trackRows(
             onRemoveFromPlaylist = playlist?.let { p -> { actions.removeFromPlaylist(p, song) } },
         )
     }
+}
+
+@Composable
+internal fun HomeView(lib: TabletLibrary, nav: TabletNav, actions: TabletActions, onStats: () -> Unit) {
+    HomeTab(
+        insights = lib.insights,
+        monthStats = lib.monthStats,
+        grouped = lib.grouped,
+        songsByPath = lib.songsByPath,
+        playingAlbumKey = lib.playingAlbumKey,
+        currentSongUri = lib.currentSongUri,
+        onOpenAlbum = { key, _ -> nav.go(TabletRoute.Album(key)) },
+        onPlaySongs = { label, songs, index -> actions.play(label, songs, index) },
+        onOpenStats = onStats,
+        sidePadding = ViewPadding,
+        topPadding = 26.dp,
+        bottomContentPadding = ContentBottomInset,
+    )
+}
+
+@Composable
+internal fun ArtistsView(lib: TabletLibrary, nav: TabletNav) {
+    ArtistsTab(
+        artists = lib.artists,
+        coverOf = { key -> key?.let { lib.coverOf(it) } },
+        onOpen = { nav.go(TabletRoute.Artist(it.name)) },
+        sidePadding = ViewPadding,
+        topPadding = 26.dp,
+        bottomContentPadding = ContentBottomInset,
+        header = { ViewHead("Artistas", countLabel(lib.artists.size, "artista", "artistas")) },
+    )
 }
 
 @Composable
@@ -313,7 +355,7 @@ internal fun ArtistView(name: String, lib: TabletLibrary, nav: TabletNav, action
 
 @Composable
 internal fun PlaylistView(id: String, lib: TabletLibrary, nav: TabletNav, actions: TabletActions) {
-    val playlist = lib.playlists.firstOrNull { it.id == id }
+    val playlist = (lib.playlists + lib.insights.autoPlaylists).firstOrNull { it.id == id }
     if (playlist == null) {
         EmptyView("Playlist no encontrada")
         return
@@ -323,7 +365,7 @@ internal fun PlaylistView(id: String, lib: TabletLibrary, nav: TabletNav, action
     ViewGrid(lib.gridColumns) { wide ->
         full("hero") {
             Hero(
-                kind = "Playlist",
+                kind = if (playlist.isAutomatic) "Lista automática" else "Playlist",
                 title = playlist.name,
                 art = cover,
                 subtitle = { Text(totalLabel(songs), color = EighthTheme.TextSecondary, fontSize = 14.sp) },
@@ -334,27 +376,32 @@ internal fun PlaylistView(id: String, lib: TabletLibrary, nav: TabletNav, action
                             { actions.play(playlist.name, songs) },
                             { actions.shuffle(playlist.name, songs) },
                         )
-                        Spacer(Modifier.width(8.dp))
-                        PlaylistMenu(playlist, hasCustomCover = lib.playlistCovers.containsKey(playlist.id), actions)
+                        if (!playlist.isAutomatic) {
+                            Spacer(Modifier.width(8.dp))
+                            PlaylistMenu(playlist, hasCustomCover = lib.playlistCovers.containsKey(playlist.id), actions)
+                        }
                     }
                 },
             )
         }
         if (songs.isEmpty()) {
             full("empty") {
+                val (title, hint) = emptyPlaylistText(playlist)
                 Column(Modifier.fillMaxWidth().padding(vertical = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Playlist vacía", color = EighthTheme.TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                    Text(title, color = EighthTheme.TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                     Text(
-                        "Añade canciones desde aquí o con el menú ⋯ de cualquier canción.",
+                        hint,
                         color = EighthTheme.TextSecondary,
                         fontSize = 14.sp,
                         modifier = Modifier.padding(top = 6.dp, bottom = 18.dp),
                     )
-                    PillButton("Añadir canciones", { actions.addSongsTo(playlist) }, icon = Icons.AutoMirrored.Rounded.PlaylistAdd)
+                    if (!playlist.isAutomatic) {
+                        PillButton("Añadir canciones", { actions.addSongsTo(playlist) }, icon = Icons.AutoMirrored.Rounded.PlaylistAdd)
+                    }
                 }
             }
         } else {
-            trackRows("p", songs, playlist.name, lib, nav, actions, wide, playlist = playlist)
+            trackRows("p", songs, playlist.name, lib, nav, actions, wide, playlist = playlist.takeIf { !it.isAutomatic })
         }
     }
 }
@@ -401,8 +448,10 @@ private fun PlaylistMenu(playlist: Playlist, hasCustomCover: Boolean, actions: T
             if (hasCustomCover) {
                 GlassMenuItem("Quitar portada", Icons.Rounded.HideImage, { run { actions.removeCover(playlist) } })
             }
-            GlassMenuItem("Renombrar", Icons.Rounded.Edit, { run { actions.rename(playlist) } })
-            GlassMenuItem("Borrar playlist", Icons.Rounded.DeleteOutline, { run { actions.delete(playlist) } }, destructive = true)
+            if (!playlist.isFavorites) {
+                GlassMenuItem("Renombrar", Icons.Rounded.Edit, { run { actions.rename(playlist) } })
+                GlassMenuItem("Borrar playlist", Icons.Rounded.DeleteOutline, { run { actions.delete(playlist) } }, destructive = true)
+            }
         }
     }
 }

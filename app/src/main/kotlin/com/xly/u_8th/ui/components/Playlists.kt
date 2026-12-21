@@ -14,7 +14,14 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.NewReleases
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.xly.u_8th.domain.LibraryInsights
+import com.xly.u_8th.domain.PlaylistEdits
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.HideImage
 import androidx.compose.material.icons.rounded.Image
@@ -132,7 +139,12 @@ private fun mosaicArts(songs: List<Song>): List<ByteArray> {
  * que haya o un icono.
  */
 @Composable
-private fun PlaylistArtwork(customCover: ByteArray?, songs: List<Song>, size: Dp) {
+private fun PlaylistArtwork(
+    customCover: ByteArray?,
+    songs: List<Song>,
+    size: Dp,
+    fallbackIcon: ImageVector = Icons.AutoMirrored.Rounded.QueueMusic,
+) {
     val arts = if (customCover != null) listOf(customCover) else mosaicArts(songs)
     Box(Modifier.fillMaxSize().background(EighthTheme.GlassSurfaceLight), contentAlignment = Alignment.Center) {
         when {
@@ -157,13 +169,39 @@ private fun PlaylistArtwork(customCover: ByteArray?, songs: List<Song>, size: Dp
                 }
             }
             else -> Icon(
-                Icons.AutoMirrored.Rounded.QueueMusic,
+                fallbackIcon,
                 null,
                 tint = EighthTheme.TextTertiary,
                 modifier = Modifier.size(size * 0.3f),
             )
         }
     }
+}
+
+/** Icono de una lista sin carátulas; las automáticas llevan el suyo. */
+private fun playlistIcon(id: String): ImageVector = when (id) {
+    PlaylistEdits.FAVORITES_ID -> Icons.Rounded.Favorite
+    LibraryInsights.MOST_PLAYED -> Icons.Rounded.BarChart
+    LibraryInsights.RECENT -> Icons.Rounded.History
+    LibraryInsights.ADDED -> Icons.Rounded.NewReleases
+    else -> Icons.AutoMirrored.Rounded.QueueMusic
+}
+
+/** Las hace la app sola: ni se editan ni se borran. */
+val Playlist.isAutomatic: Boolean get() = id.startsWith(LibraryInsights.AUTO_PREFIX)
+
+/** Favoritos es una playlist normal, salvo que no se renombra ni se borra. */
+val Playlist.isFavorites: Boolean get() = id == PlaylistEdits.FAVORITES_ID
+
+/** Favoritos vacía: existe en la pestaña antes de marcar la primera canción. */
+val EMPTY_FAVORITES = Playlist(PlaylistEdits.FAVORITES_ID, "Favoritos", emptyList())
+
+/** Título y consejo de una lista sin canciones. */
+internal fun emptyPlaylistText(playlist: Playlist): Pair<String, String> = when {
+    playlist.isFavorites -> "Aún no tienes favoritos" to "Toca el corazón del reproductor o del menú de una canción"
+    playlist.id == LibraryInsights.ADDED -> "Nada por aquí" to "Saldrán las últimas canciones que añadas al teléfono"
+    playlist.isAutomatic -> "Aún no hay nada" to "Se llena sola según escuchas música"
+    else -> "Esta playlist está vacía" to "Busca en tu biblioteca y elige qué añadir"
 }
 
 /** Carátula representativa (fondo, color de acento): la propia o la primera. */
@@ -175,13 +213,13 @@ private fun playlistCoverArt(customCover: ByteArray?, songs: List<Song>): ByteAr
 // ---------------------------------------------------------------------------
 
 /**
- * Pestaña Listas: cuadrícula de portadas grandes con nombre y recuento
- * debajo, como la biblioteca de los reproductores actuales. La primera
- * celda crea una playlist nueva.
+ * Pestaña Listas: arriba Favoritos y las que hace la app sola ([auto]);
+ * debajo, las del usuario, con una primera celda para crear otra.
  */
 @Composable
 fun PlaylistsTab(
     playlists: List<Playlist>,
+    auto: List<Playlist>,
     songsByPath: Map<String, Song>,
     covers: Map<String, ByteArray>,
     onCreate: () -> Unit,
@@ -189,6 +227,8 @@ fun PlaylistsTab(
     modifier: Modifier = Modifier,
     bottomContentPadding: Dp = 8.dp,
 ) {
+    val automatic = listOf(playlists.firstOrNull { it.isFavorites } ?: EMPTY_FAVORITES) + auto
+    val own = playlists.filterNot { it.isFavorites }
     BoxWithConstraints(modifier.fillMaxSize()) {
         // 2 columnas en móvil, más en pantallas anchas.
         val columns = ((maxWidth - 32.dp) / 170.dp).toInt().coerceAtLeast(2)
@@ -200,8 +240,7 @@ fun PlaylistsTab(
             verticalArrangement = Arrangement.spacedBy(18.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
-            item(key = "create") { NewPlaylistTile(onCreate) }
-            items(playlists, key = { it.id }) { playlist ->
+            fun tiles(list: List<Playlist>) = items(list, key = { it.id }) { playlist ->
                 val songs = remember(playlist, System.identityHashCode(songsByPath)) { playlist.resolve(songsByPath) }
                 PlaylistTile(
                     playlist = playlist,
@@ -211,7 +250,13 @@ fun PlaylistsTab(
                     onClick = { onOpen(playlist) },
                 )
             }
-            if (playlists.isEmpty()) {
+            tiles(automatic)
+            item(key = "h:own", span = { GridItemSpan(maxLineSpan) }) {
+                SectionHeading("Tus playlists", Modifier.padding(top = 10.dp))
+            }
+            item(key = "create") { NewPlaylistTile(onCreate) }
+            tiles(own)
+            if (own.isEmpty()) {
                 item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
                     Text(
                         "Crea una playlist y añade canciones desde ella\no desde el menú ··· de cualquier canción",
@@ -268,9 +313,9 @@ private fun PlaylistTile(
                 .aspectRatio(1f)
                 .clip(RoundedCornerShape(EighthTheme.RadiusL)),
         ) {
-            PlaylistArtwork(customCover, songs, cellSize)
+            PlaylistArtwork(customCover, songs, cellSize, playlistIcon(playlist.id))
         }
-        TileLabels(playlist.name, summaryOf(songs))
+        TileLabels(playlist.name, if (songs.isEmpty()) "Vacía" else summaryOf(songs))
     }
 }
 
@@ -302,6 +347,7 @@ private fun TileLabels(title: String, subtitle: String) {
 // ---------------------------------------------------------------------------
 
 /**
+ * Las acciones de editar son opcionales: null las oculta (listas automáticas).
  * Ficha de playlist con el mismo lenguaje que la del álbum: fondo y acento
  * de su portada, portada grande que se recoge en una barra al bajar,
  * acciones y filas planas. La portada se cambia tocándola (o desde ···).
@@ -316,12 +362,12 @@ fun PlaylistDetailsSheet(
     onPlayShuffled: () -> Unit,
     onAddToNext: (Song) -> Unit,
     onAddToEnd: (Song) -> Unit,
-    onRemove: (Song) -> Unit,
-    onAddSongs: () -> Unit,
-    onChangeCover: () -> Unit,
-    onRemoveCover: () -> Unit,
-    onRename: () -> Unit,
-    onDelete: () -> Unit,
+    onRemove: ((Song) -> Unit)?,
+    onAddSongs: (() -> Unit)?,
+    onChangeCover: (() -> Unit)?,
+    onRemoveCover: (() -> Unit)?,
+    onRename: (() -> Unit)?,
+    onDelete: (() -> Unit)?,
     onDismiss: () -> Unit,
 ) {
     val aura = animatedAura()
@@ -378,41 +424,47 @@ fun PlaylistDetailsSheet(
                             icon = Icons.Rounded.Shuffle,
                             enabled = songs.isNotEmpty(),
                         )
-                        Spacer(Modifier.width(10.dp))
-                        GlassIconButton(
-                            icon = Icons.Rounded.Add,
-                            contentDescription = "Añadir canciones",
-                            onClick = onAddSongs,
-                            size = EighthTheme.IconButtonM,
-                        )
+                        if (onAddSongs != null) {
+                            Spacer(Modifier.width(10.dp))
+                            GlassIconButton(
+                                icon = Icons.Rounded.Add,
+                                contentDescription = "Añadir canciones",
+                                onClick = onAddSongs,
+                                size = EighthTheme.IconButtonM,
+                            )
+                        }
                     }
                 }
                 if (songs.isEmpty()) {
                     item(key = "empty") {
+                        val (title, hint) = emptyPlaylistText(playlist)
                         Column(
                             Modifier.fillMaxWidth().padding(top = 28.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Text(
-                                "Esta playlist está vacía",
+                                title,
                                 color = EighthTheme.TextPrimary,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.SemiBold,
                             )
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                "Busca en tu biblioteca y elige qué añadir",
+                                hint,
+                                textAlign = TextAlign.Center,
                                 color = EighthTheme.TextSecondary,
                                 fontSize = 13.sp,
                             )
-                            Spacer(Modifier.height(14.dp))
-                            PillButton(
-                                label = "Añadir canciones",
-                                onClick = onAddSongs,
-                                icon = Icons.Rounded.Add,
-                                primary = true,
-                                color = accent,
-                            )
+                            if (onAddSongs != null) {
+                                Spacer(Modifier.height(14.dp))
+                                PillButton(
+                                    label = "Añadir canciones",
+                                    onClick = onAddSongs,
+                                    icon = Icons.Rounded.Add,
+                                    primary = true,
+                                    color = accent,
+                                )
+                            }
                         }
                     }
                 }
@@ -431,7 +483,7 @@ fun PlaylistDetailsSheet(
                         },
                         onAddToNext = { onAddToNext(song) },
                         onAddToEnd = { onAddToEnd(song) },
-                        onRemove = { onRemove(song) },
+                        onRemove = onRemove?.let { remove -> { remove(song) } },
                     )
                 }
                 item(key = "bottom") {
@@ -442,11 +494,11 @@ fun PlaylistDetailsSheet(
                 reveal = collapse.barReveal,
                 title = playlist.name,
                 coverArt = coverArt,
-                fallbackIcon = Icons.AutoMirrored.Rounded.QueueMusic,
-                endPadding = EighthTheme.IconButtonM + 8.dp,
+                fallbackIcon = playlistIcon(playlist.id),
+                endPadding = if (onChangeCover != null) EighthTheme.IconButtonM + 8.dp else 0.dp,
             )
             // ··· arriba a la derecha, siempre a mano (también con la barra).
-            Box(Modifier.align(Alignment.TopEnd).padding(top = 4.dp)) {
+            if (onChangeCover != null && onRemoveCover != null) Box(Modifier.align(Alignment.TopEnd).padding(top = 4.dp)) {
                 PlaylistMenu(
                     playlist = playlist,
                     songs = songs,
@@ -469,17 +521,23 @@ private fun PlaylistHeader(
     customCover: ByteArray?,
     coverColor: Color,
     accent: Color,
-    onChangeCover: () -> Unit,
+    onChangeCover: (() -> Unit)?,
 ) {
     BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
         val coverSize = (maxWidth * 0.62f).coerceAtMost(260.dp)
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
             Spacer(Modifier.height(4.dp))
-            Box(Modifier.pressClickable(pressedScale = 0.97f, onClickLabel = "Cambiar portada", onClick = onChangeCover)) {
+            Box(
+                if (onChangeCover != null) {
+                    Modifier.pressClickable(pressedScale = 0.97f, onClickLabel = "Cambiar portada", onClick = onChangeCover)
+                } else {
+                    Modifier
+                },
+            ) {
                 SheetHeroFrame(progress = progress, color = coverColor, size = coverSize) {
-                    PlaylistArtwork(customCover, songs, coverSize)
+                    PlaylistArtwork(customCover, songs, coverSize, playlistIcon(playlist.id))
                     // Pista de que la portada se puede cambiar.
-                    Box(
+                    if (onChangeCover != null) Box(
                         Modifier
                             .align(Alignment.BottomEnd)
                             .padding(10.dp)
@@ -505,7 +563,7 @@ private fun PlaylistHeader(
                 overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.height(4.dp))
-            Text("Playlist", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = accent)
+            Text(if (playlist.isAutomatic) "Lista automática" else "Playlist", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = accent)
             Spacer(Modifier.height(2.dp))
             Text(summaryOf(songs), fontSize = 12.sp, color = EighthTheme.TextTertiary)
         }
@@ -519,8 +577,8 @@ private fun PlaylistMenu(
     customCover: ByteArray?,
     onChangeCover: () -> Unit,
     onRemoveCover: () -> Unit,
-    onRename: () -> Unit,
-    onDelete: () -> Unit,
+    onRename: (() -> Unit)?,
+    onDelete: (() -> Unit)?,
 ) {
     var open by remember { mutableStateOf(false) }
     GlassIconButton(
@@ -551,11 +609,15 @@ private fun PlaylistMenu(
                 ActionDivider()
                 ActionRow(Icons.Rounded.HideImage, "Quitar portada", { run(onRemoveCover) }, subtitle = "Volver al mosaico de carátulas")
             }
-            ActionDivider()
-            ActionRow(Icons.Rounded.Edit, "Renombrar", { run(onRename) })
+            if (onRename != null) {
+                ActionDivider()
+                ActionRow(Icons.Rounded.Edit, "Renombrar", { run(onRename) })
+            }
         }
-        ActionGroup {
-            ActionRow(Icons.Rounded.DeleteOutline, "Eliminar playlist", { run(onDelete) }, destructive = true)
+        if (onDelete != null) {
+            ActionGroup {
+                ActionRow(Icons.Rounded.DeleteOutline, "Eliminar playlist", { run(onDelete) }, destructive = true)
+            }
         }
     }
 }
@@ -569,7 +631,7 @@ private fun PlaylistTrackRow(
     onTap: () -> Unit,
     onAddToNext: () -> Unit,
     onAddToEnd: () -> Unit,
-    onRemove: () -> Unit,
+    onRemove: (() -> Unit)?,
 ) {
     Row(
         Modifier
@@ -1040,7 +1102,7 @@ fun AddToPlaylistSheet(
                             onDismiss()
                         },
                     ) {
-                        PlaylistArtwork(covers[playlist.id], songs, 48.dp)
+                        PlaylistArtwork(covers[playlist.id], songs, 48.dp, playlistIcon(playlist.id))
                     }
                 }
             }

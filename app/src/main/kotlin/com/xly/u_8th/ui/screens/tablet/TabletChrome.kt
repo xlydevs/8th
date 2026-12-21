@@ -36,7 +36,9 @@ import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.Lyrics
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Search
@@ -108,7 +110,7 @@ internal fun TabletSidebar(
         Row(
             Modifier
                 .clip(CircleShape)
-                .clickable { goRoot(TabletRoute.Albums) }
+                .clickable { goRoot(TabletRoute.Home) }
                 .padding(horizontal = 8.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -124,7 +126,9 @@ internal fun TabletSidebar(
         Spacer(Modifier.height(18.dp))
         SearchField(searchQuery, onSearchChange)
         Spacer(Modifier.height(14.dp))
+        NavItem(Icons.Rounded.Home, "Inicio", current == TabletRoute.Home) { goRoot(TabletRoute.Home) }
         NavItem(Icons.Rounded.Album, "Álbumes", current == TabletRoute.Albums) { goRoot(TabletRoute.Albums) }
+        NavItem(Icons.Rounded.Person, "Artistas", current == TabletRoute.Artists) { goRoot(TabletRoute.Artists) }
         NavItem(Icons.Rounded.MusicNote, "Canciones", current == TabletRoute.Songs) { goRoot(TabletRoute.Songs) }
         NavItem(Icons.Rounded.Equalizer, "Reproduciendo", current == TabletRoute.Now) { goRoot(TabletRoute.Now) }
         Row(Modifier.fillMaxWidth().padding(start = 10.dp, top = 20.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -144,17 +148,7 @@ internal fun TabletSidebar(
             )
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
-            if (lib.playlists.isEmpty()) {
-                item {
-                    Text(
-                        "Sin playlists",
-                        color = EighthTheme.TextTertiary,
-                        fontSize = 12.sp,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                    )
-                }
-            }
-            items(lib.playlists, key = { it.id }) { p: Playlist ->
+            items(lib.playlists + lib.insights.autoPlaylists, key = { it.id }) { p: Playlist ->
                 val route = TabletRoute.Playlist(p.id)
                 NavRow(selected = current == route, onClick = { goRoot(route) }) {
                     PlaylistArt(p, lib)

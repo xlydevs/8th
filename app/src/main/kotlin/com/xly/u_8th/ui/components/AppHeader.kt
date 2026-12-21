@@ -6,13 +6,18 @@ import kotlinx.coroutines.launch
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,6 +26,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.FolderOpen
@@ -31,6 +38,7 @@ import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -47,9 +55,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xly.u_8th.R
+import com.xly.u_8th.domain.AlbumSort
 import com.xly.u_8th.domain.ViewTab
 import com.xly.u_8th.ui.theme.EighthTheme
 import com.xly.u_8th.ui.theme.animatedAura
@@ -78,6 +90,10 @@ fun AppHeader(
     gridColumns: Int?,
     onSetGridColumns: (Int?) -> Unit,
     onRemoteAccess: () -> Unit,
+    albumSort: AlbumSort,
+    onSetAlbumSort: (AlbumSort) -> Unit,
+    onStats: () -> Unit,
+    onSleepTimer: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val aura = animatedAura()
@@ -160,6 +176,10 @@ fun AppHeader(
                     gridColumns = gridColumns,
                     onSetGridColumns = onSetGridColumns,
                     onRemoteAccess = onRemoteAccess,
+                    albumSort = albumSort,
+                    onSetAlbumSort = onSetAlbumSort,
+                    onStats = onStats,
+                    onSleepTimer = onSleepTimer,
                 )
             }
         }
@@ -235,6 +255,10 @@ private fun OverflowMenuButton(
     gridColumns: Int?,
     onSetGridColumns: (Int?) -> Unit,
     onRemoteAccess: () -> Unit,
+    albumSort: AlbumSort,
+    onSetAlbumSort: (AlbumSort) -> Unit,
+    onStats: () -> Unit,
+    onSleepTimer: () -> Unit,
 ) {
     val accent = EighthTheme.accent(animatedAura())
     var open by remember { mutableStateOf(false) }
@@ -272,6 +296,10 @@ private fun OverflowMenuButton(
         gridColumns = gridColumns,
         onSetGridColumns = onSetGridColumns,
         onRemoteAccess = onRemoteAccess,
+        albumSort = albumSort,
+        onSetAlbumSort = onSetAlbumSort,
+        onStats = onStats,
+        onSleepTimer = onSleepTimer,
         onDismiss = { open = false },
     )
 }
@@ -295,6 +323,10 @@ internal fun SettingsSheet(
     gridColumns: Int?,
     onSetGridColumns: (Int?) -> Unit,
     onRemoteAccess: () -> Unit,
+    albumSort: AlbumSort,
+    onSetAlbumSort: (AlbumSort) -> Unit,
+    onStats: () -> Unit,
+    onSleepTimer: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val accent = EighthTheme.accent(animatedAura())
@@ -319,6 +351,23 @@ internal fun SettingsSheet(
                 )
             },
         )
+        // La cabecera se queda; las opciones se desplazan si no caben.
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+        ActionGroup {
+            ActionRow(
+                Icons.Rounded.BarChart,
+                "Estadísticas",
+                { run(onStats) },
+                subtitle = "Lo que escuchas, por semana, mes o año",
+            )
+            ActionDivider()
+            ActionRow(
+                Icons.Rounded.Bedtime,
+                "Temporizador",
+                { run(onSleepTimer) },
+                subtitle = sleepTimerLabel() ?: "Para la música pasado un rato",
+            )
+        }
         ActionGroup {
             ActionRow(
                 Icons.Rounded.FolderOpen,
@@ -352,7 +401,7 @@ internal fun SettingsSheet(
                 ActionDivider()
                 ActionRow(
                     if (isReorderingAlbums) Icons.Rounded.Check else Icons.Rounded.SwapVert,
-                    if (isReorderingAlbums) "Guardar orden" else "Ordenar álbumes",
+                    if (isReorderingAlbums) "Guardar orden" else "Colocar álbumes a mano",
                     { run(onToggleReorder) },
                     subtitle = if (isReorderingAlbums) null else "Arrastra las portadas para colocarlas",
                 )
@@ -360,6 +409,19 @@ internal fun SettingsSheet(
         }
         ActionGroup {
             if (hasSongs) {
+                ActionRow(
+                    Icons.AutoMirrored.Rounded.Sort,
+                    "Orden de los álbumes",
+                    onClick = null,
+                    below = {
+                        ChipChoice(
+                            options = ALBUM_SORT_OPTIONS.map { it.first },
+                            selected = ALBUM_SORT_OPTIONS.indexOfFirst { it.second == albumSort },
+                            onSelect = { onSetAlbumSort(ALBUM_SORT_OPTIONS[it].second) },
+                        )
+                    },
+                )
+                ActionDivider()
                 ActionRow(
                     Icons.Rounded.GridView,
                     "Columnas de álbumes",
@@ -386,8 +448,17 @@ internal fun SettingsSheet(
             ActionDivider()
             ActionRow(Icons.Rounded.Info, "Información", { run(onShowInfo) })
         }
+        }
     }
 }
+
+private val ALBUM_SORT_OPTIONS = listOf(
+    "A mano" to AlbumSort.MANUAL,
+    "Nombre" to AlbumSort.NAME,
+    "Artista" to AlbumSort.ARTIST,
+    "Año" to AlbumSort.YEAR,
+    "Recientes" to AlbumSort.ADDED,
+)
 
 /** Crossfade con su valor a la derecha y el deslizador debajo; se aplica al momento. */
 @Composable
@@ -427,25 +498,41 @@ private fun CrossfadeRow(accent: Color) {
     )
 }
 
-/** Selector en cápsulas (una activa, en sólido), para opciones cortas. */
+/** Selector en cápsulas de igual ancho (una activa, en sólido), para opciones cortas. */
 @Composable
-private fun SegmentedChoice(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+internal fun SegmentedChoice(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        options.forEachIndexed { i, label ->
-            val on = i == selected
-            val bg by animateColorAsState(if (on) EighthTheme.Solid else Color.White.copy(alpha = 0.07f), tween(180), label = "segBg")
-            val fg by animateColorAsState(if (on) EighthTheme.OnSolid else EighthTheme.TextPrimary, tween(180), label = "segFg")
-            Box(
-                Modifier
-                    .weight(1f)
-                    .height(36.dp)
-                    .clip(CircleShape)
-                    .background(bg)
-                    .pressClickable(pressedScale = 0.92f) { onSelect(i) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = fg)
-            }
-        }
+        options.forEachIndexed { i, label -> ChoicePill(label, i == selected, Modifier.weight(1f)) { onSelect(i) } }
+    }
+}
+
+/** Como [SegmentedChoice], cada cápsula a su ancho y en varias líneas si hace falta. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ChipChoice(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+    FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        options.forEachIndexed { i, label -> ChoicePill(label, i == selected, padding = 14.dp) { onSelect(i) } }
+    }
+}
+
+@Composable
+private fun ChoicePill(label: String, on: Boolean, modifier: Modifier = Modifier, padding: Dp = 0.dp, onClick: () -> Unit) {
+    val bg by animateColorAsState(if (on) EighthTheme.Solid else Color.White.copy(alpha = 0.07f), tween(180), label = "segBg")
+    val fg by animateColorAsState(if (on) EighthTheme.OnSolid else EighthTheme.TextPrimary, tween(180), label = "segFg")
+    Box(
+        modifier
+            .height(36.dp)
+            .clip(CircleShape)
+            .background(bg)
+            .semantics { this.selected = on }
+            .pressClickable(pressedScale = 0.92f, onClick = onClick)
+            .padding(horizontal = padding),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 1)
     }
 }

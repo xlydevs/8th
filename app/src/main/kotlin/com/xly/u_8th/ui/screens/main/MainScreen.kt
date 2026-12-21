@@ -82,6 +82,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.xly.u_8th.EighthApplication
 import com.xly.u_8th.data.Artists
+import com.xly.u_8th.domain.LibraryInsights
 import com.xly.u_8th.domain.Playlist
 import com.xly.u_8th.domain.Song
 import com.xly.u_8th.domain.ViewTab
@@ -92,6 +93,12 @@ import com.xly.u_8th.ui.components.AlbumDetailsSheet
 import com.xly.u_8th.ui.components.AlbumGrid
 import com.xly.u_8th.ui.components.AppHeader
 import com.xly.u_8th.ui.components.ArtistAlbumsSheet
+import com.xly.u_8th.ui.components.ArtistsTab
+import com.xly.u_8th.ui.components.EMPTY_FAVORITES
+import com.xly.u_8th.ui.components.HomeTab
+import com.xly.u_8th.ui.components.SleepTimerSheet
+import com.xly.u_8th.ui.components.StatsSheet
+import com.xly.u_8th.ui.components.isFavorites
 import com.xly.u_8th.ui.components.EmptyState
 import com.xly.u_8th.ui.components.GlassNotification
 import com.xly.u_8th.ui.components.glassPopup
@@ -209,6 +216,8 @@ fun MainScreen(nav: NavController) {
     }
     var showInfo by remember { mutableStateOf(false) }
     var showRemoteAccess by remember { mutableStateOf(false) }
+    var showStats by remember { mutableStateOf(false) }
+    var showSleepTimer by remember { mutableStateOf(false) }
     // Playlists: ficha abierta (por id, para ver los cambios en vivo),
     // canciones pendientes de añadir y diálogos de nombre/borrado.
     var playlistSheetId by remember { mutableStateOf<String?>(null) }
@@ -319,6 +328,8 @@ fun MainScreen(nav: NavController) {
         }
     }
 
+    fun coverOf(key: String?): ByteArray? = state.grouped[key]?.firstOrNull { it.albumArt != null }?.albumArt
+
     // ---- Tablet: diseño de la web de escritorio ----
     val isTablet = isTabletLayout()
     val tabletNav = remember { TabletNav() }
@@ -336,7 +347,7 @@ fun MainScreen(nav: NavController) {
     // con portadas nuevas parece "igual" y remember no lo vería.
     val tabletLib = remember(
         state.grouped, state.artVersion, albumKeys, state.playlists, state.playlistCovers,
-        currentSongUri, playingAlbumKey, state.gridColumns,
+        currentSongUri, playingAlbumKey, state.gridColumns, state.insights, state.monthStats, state.artists,
     ) {
         TabletLibrary(
             grouped = state.grouped,
@@ -347,6 +358,9 @@ fun MainScreen(nav: NavController) {
             currentSongUri = currentSongUri,
             playingAlbumKey = playingAlbumKey,
             gridColumns = state.gridColumns,
+            insights = state.insights,
+            monthStats = state.monthStats,
+            artists = state.artists,
         )
     }
     val tabletActions = remember(vm) {
@@ -379,7 +393,7 @@ fun MainScreen(nav: NavController) {
     // Playlist borrada mientras su vista estaba abierta: se quita del historial.
     LaunchedEffect(state.playlists) {
         tabletNav.stack.filterIsInstance<TabletRoute.Playlist>()
-            .filter { r -> state.playlists.none { it.id == r.id } }
+            .filter { r -> !r.id.startsWith(LibraryInsights.AUTO_PREFIX) && state.playlists.none { it.id == r.id } }
             .forEach { tabletNav.drop(it) }
     }
 
@@ -409,6 +423,7 @@ fun MainScreen(nav: NavController) {
                 },
                 onCreatePlaylist = { creatingPlaylist = true },
                 onSettings = { showSettings = true },
+                onStats = { showStats = true },
                 queueOpen = tabletQueueOpen,
                 onQueueOpenChange = { tabletQueueOpen = it },
                 queueContent = { mod ->
@@ -465,6 +480,10 @@ fun MainScreen(nav: NavController) {
                     onRemoteAccess = { showRemoteAccess = true },
                     gridColumns = state.gridColumns,
                     onSetGridColumns = { vm.setGridColumns(it) },
+                    albumSort = state.albumSort,
+                    onSetAlbumSort = { vm.setAlbumSort(it) },
+                    onStats = { showStats = true },
+                    onSleepTimer = { showSleepTimer = true },
                     onToggleReorder = {
                         val wasReordering = state.reordering
                         vm.setReordering(!wasReordering)
@@ -513,7 +532,7 @@ fun MainScreen(nav: NavController) {
                             query = searchText.trim(),
                             bottomContentPadding = contentBottomPadding,
                             results = state.searchResults,
-                            artFor = { key -> state.grouped[key]?.firstOrNull { it.albumArt != null }?.albumArt },
+                            artFor = { key -> coverOf(key) },
                             currentSongUri = currentSongUri,
                             onOpenArtist = { artist ->
                                 focusManager.clearFocus(force = true)
@@ -566,9 +585,28 @@ fun MainScreen(nav: NavController) {
                                 userScrollEnabled = !state.reordering,
                                 modifier = Modifier.fillMaxSize(),
                             ) { page ->
-                                if (ViewTab.entries[page] == ViewTab.PLAYLISTS) {
-                                    PlaylistsTab(
+                                when (ViewTab.entries[page]) {
+                                    ViewTab.HOME -> HomeTab(
+                                        insights = state.insights,
+                                        monthStats = state.monthStats,
+                                        grouped = state.grouped,
+                                        songsByPath = songsByPath,
+                                        playingAlbumKey = playingAlbumKey,
+                                        currentSongUri = currentSongUri,
+                                        onOpenAlbum = { name, songs -> albumSheet = name to songs },
+                                        onPlaySongs = { label, songs, index -> vm.playAlbum(label, songs, index) },
+                                        onOpenStats = { showStats = true },
+                                        bottomContentPadding = contentBottomPadding,
+                                    )
+                                    ViewTab.ARTISTS -> ArtistsTab(
+                                        artists = state.artists,
+                                        coverOf = { coverOf(it) },
+                                        onOpen = { artistSheet = it.name },
+                                        bottomContentPadding = contentBottomPadding,
+                                    )
+                                    ViewTab.PLAYLISTS -> PlaylistsTab(
                                         playlists = state.playlists,
+                                        auto = state.insights.autoPlaylists,
                                         songsByPath = songsByPath,
                                         covers = state.playlistCovers,
                                         onCreate = { creatingPlaylist = true },
@@ -576,8 +614,7 @@ fun MainScreen(nav: NavController) {
                                         bottomContentPadding = contentBottomPadding,
                                         modifier = Modifier.fillMaxSize(),
                                     )
-                                } else if (ViewTab.entries[page] == ViewTab.ALBUMS) {
-                                    AlbumGrid(
+                                    ViewTab.ALBUMS -> AlbumGrid(
                                         grouped = state.grouped,
                                         sortedAlbumKeys = albumKeys,
                                         selectedAlbums = state.selectedAlbums,
@@ -592,8 +629,7 @@ fun MainScreen(nav: NavController) {
                                         playingAlbumKey = playingAlbumKey,
                                         modifier = Modifier.fillMaxSize(),
                                     )
-                                } else {
-                                    SongsTab(
+                                    ViewTab.SONGS -> SongsTab(
                                         songs = looseGroups,
                                         selected = state.selectedAlbums,
                                         onToggle = { vm.toggleAlbum(it) },
@@ -664,6 +700,23 @@ fun MainScreen(nav: NavController) {
         }
 
         // ---- Overlays ----
+        // Las primeras: el álbum o el artista que se toca en ellas sale encima.
+        if (showStats) {
+            StatsSheet(
+                songs = songsByPath.values,
+                onOpenSong = { song ->
+                    state.grouped.entries.firstOrNull { e -> song in e.value }?.let { (key, songs) ->
+                        // De una canción suelta, ella sola: su grupo mezcla las que no tienen álbum.
+                        albumSheet = if (AlbumGrouper.isLooseGroup(key, songs)) song.displayTitle to listOf(song) else key to songs
+                    }
+                },
+                onOpenArtist = { artistSheet = it },
+                onDismiss = { showStats = false },
+            )
+        }
+        if (showSleepTimer) {
+            SleepTimerSheet(onDismiss = { showSleepTimer = false })
+        }
         albumSheet?.let { (albumName, songs) ->
             AlbumDetailsSheet(
                 albumName = albumName,
@@ -683,7 +736,10 @@ fun MainScreen(nav: NavController) {
             )
         }
         playlistSheetId?.let { id ->
-            val playlist = state.playlists.firstOrNull { it.id == id }
+            val saved = state.playlists.firstOrNull { it.id == id }
+            val playlist = saved
+                ?: state.insights.autoPlaylists.firstOrNull { it.id == id }
+                ?: EMPTY_FAVORITES.takeIf { it.id == id }
             if (playlist == null) {
                 // Borrada mientras estaba abierta: se cierra la ficha.
                 LaunchedEffect(id) { playlistSheetId = null }
@@ -708,15 +764,18 @@ fun MainScreen(nav: NavController) {
                     },
                     onAddToNext = { vm.addToQueueNext(it) },
                     onAddToEnd = { vm.addToQueueEnd(it) },
-                    onRemove = { vm.removeFromPlaylist(playlist.id, it.path) },
-                    onAddSongs = { addingSongsTo = playlist.id },
-                    onChangeCover = {
-                        coverPickFor = playlist.id
-                        coverPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    // Sin guardar (automáticas, Favoritos por estrenar): solo se ve y se reproduce.
+                    onRemove = saved?.let { { song: Song -> vm.removeFromPlaylist(it.id, song.path) } },
+                    onAddSongs = saved?.let { { addingSongsTo = it.id } },
+                    onChangeCover = saved?.let {
+                        {
+                            coverPickFor = it.id
+                            coverPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        }
                     },
-                    onRemoveCover = { vm.removePlaylistCover(playlist.id) },
-                    onRename = { renamingPlaylist = playlist },
-                    onDelete = { deletingPlaylist = playlist },
+                    onRemoveCover = saved?.let { { vm.removePlaylistCover(it.id) } },
+                    onRename = saved?.takeIf { !it.isFavorites }?.let { { renamingPlaylist = it } },
+                    onDelete = saved?.takeIf { !it.isFavorites }?.let { { deletingPlaylist = it } },
                     onDismiss = { playlistSheetId = null },
                 )
             }
@@ -815,6 +874,10 @@ fun MainScreen(nav: NavController) {
                 gridColumns = state.gridColumns,
                 onSetGridColumns = { vm.setGridColumns(it) },
                 onRemoteAccess = { showRemoteAccess = true },
+                albumSort = state.albumSort,
+                onSetAlbumSort = { vm.setAlbumSort(it) },
+                onStats = { showStats = true },
+                onSleepTimer = { showSleepTimer = true },
                 onDismiss = { showSettings = false },
             )
         }

@@ -14,7 +14,9 @@ fun isTabletLayout(): Boolean = LocalConfiguration.current.smallestScreenWidthDp
 
 /** Vistas del panel central, las mismas rutas que la web (`#/album/…`). */
 sealed interface TabletRoute {
+    data object Home : TabletRoute
     data object Albums : TabletRoute
+    data object Artists : TabletRoute
     data object Songs : TabletRoute
     data object Now : TabletRoute
     data object Search : TabletRoute
@@ -25,7 +27,7 @@ sealed interface TabletRoute {
 
 /** Historial del panel central: la barra lateral lo reinicia, los enlaces apilan. */
 class TabletNav {
-    val stack = mutableStateListOf<TabletRoute>(TabletRoute.Albums)
+    val stack = mutableStateListOf<TabletRoute>(TabletRoute.Home)
 
     val current: TabletRoute get() = stack.last()
     val canGoBack: Boolean get() = stack.size > 1
@@ -50,6 +52,6 @@ class TabletNav {
     /** Quita una vista que ya no existe (playlist borrada, búsqueda vaciada). */
     fun drop(route: TabletRoute) {
         stack.remove(route)
-        if (stack.isEmpty()) stack.add(TabletRoute.Albums)
+        if (stack.isEmpty()) stack.add(TabletRoute.Home)
     }
 }

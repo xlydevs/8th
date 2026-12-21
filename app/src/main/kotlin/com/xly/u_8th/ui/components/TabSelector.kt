@@ -1,45 +1,47 @@
 package com.xly.u_8th.ui.components
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Album
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.ui.graphics.lerp
-import kotlin.math.abs
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.ui.semantics.Role
-import androidx.compose.foundation.background
-import androidx.compose.ui.graphics.Color
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xly.u_8th.domain.ViewTab
 import com.xly.u_8th.ui.theme.EighthTheme
+import kotlin.math.abs
 
 /**
- * Pestañas Listas/Álbumes/Cola como cápsulas que se reparten el ancho: la activa en sólido
- * (como el botón Reproducir de las fichas), las demás en cristal tenue. El
- * relleno sigue al pager en vivo ([pagerPosition] = página + fracción), así
- * acompaña al dedo al deslizar en vez de esperar a que la página se asiente.
+ * Pestañas como cápsulas: la activa en sólido (como el botón Reproducir de
+ * las fichas), las demás en cristal tenue. Se reparten el ancho si caben y,
+ * si no (pantalla estrecha, letra grande), la fila se desplaza sola hasta la
+ * activa. El relleno sigue al pager en vivo ([pagerPosition] = página +
+ * fracción), así acompaña al dedo al deslizar en vez de esperar a que la
+ * página se asiente.
  */
 @Composable
 fun TabSelector(
@@ -47,14 +49,20 @@ fun TabSelector(
     onTabSelected: (ViewTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier
-            .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        for (tab in ViewTab.entries) {
-            TabPill(tab, pagerPosition, Modifier.weight(1f)) { onTabSelected(tab) }
+    BoxWithConstraints(modifier.fillMaxWidth().padding(top = 8.dp, bottom = 10.dp)) {
+        val width = maxWidth
+        Row(
+            Modifier
+                .horizontalScroll(rememberScrollState())
+                .widthIn(min = width)
+                .padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            for (tab in ViewTab.entries) {
+                TabPill(tab, pagerPosition, Modifier.padding(end = if (tab == ViewTab.entries.last()) 0.dp else 6.dp)) {
+                    onTabSelected(tab)
+                }
+            }
         }
     }
 }
@@ -70,43 +78,36 @@ private fun TabPill(
     val amount by remember(tab) {
         derivedStateOf { (1f - abs(pagerPosition() - tab.ordinal)).coerceIn(0f, 1f) }
     }
+    val selected by remember(tab) { derivedStateOf { amount > 0.5f } }
+    val intoView = remember { BringIntoViewRequester() }
+    LaunchedEffect(selected) { if (selected) intoView.bringIntoView() }
     val fg = lerp(EighthTheme.TextPrimary, EighthTheme.OnSolid, amount)
     val bg = lerp(Color.White.copy(alpha = 0.07f), EighthTheme.Solid, amount)
-    Row(
+    Box(
         modifier
-            .height(38.dp)
+            .bringIntoViewRequester(intoView)
+            .height(36.dp)
             .clip(CircleShape)
             .background(bg)
             .selectable(
-                selected = amount > 0.5f,
+                selected = selected,
                 interactionSource = remember(tab) { MutableInteractionSource() },
                 indication = null,
                 role = Role.Tab,
                 onClick = onClick,
             )
-            // Poco relleno: con tres partes iguales en ~360 dp "Álbumes" justo cabe.
-            .padding(horizontal = 6.dp),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(horizontal = 11.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            when (tab) {
-                ViewTab.PLAYLISTS -> Icons.AutoMirrored.Rounded.PlaylistPlay
-                ViewTab.ALBUMS -> Icons.Rounded.Album
-                ViewTab.SONGS -> Icons.Rounded.MusicNote
-            },
-            null,
-            tint = fg,
-            modifier = Modifier.size(16.dp),
-        )
-        Spacer(Modifier.width(6.dp))
         Text(
             when (tab) {
-                ViewTab.PLAYLISTS -> "Listas"
+                ViewTab.HOME -> "Inicio"
                 ViewTab.ALBUMS -> "Álbumes"
+                ViewTab.ARTISTS -> "Artistas"
                 ViewTab.SONGS -> "Canciones"
+                ViewTab.PLAYLISTS -> "Listas"
             },
-            fontSize = 14.sp,
+            fontSize = 13.5.sp,
             fontWeight = FontWeight.SemiBold,
             letterSpacing = (-0.1).sp,
             color = fg,

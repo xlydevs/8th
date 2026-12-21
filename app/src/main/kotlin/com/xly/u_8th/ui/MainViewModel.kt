@@ -23,10 +23,15 @@ import com.xly.u_8th.data.CoverChange
 import com.xly.u_8th.data.SongDeleter
 import com.xly.u_8th.data.TagEditor
 import com.xly.u_8th.data.TagField
+import com.xly.u_8th.domain.AlbumSort
+import com.xly.u_8th.domain.LibraryInsights
+import com.xly.u_8th.domain.ListeningStats
 import com.xly.u_8th.domain.Playlist
 import com.xly.u_8th.domain.PlaylistCodec
 import com.xly.u_8th.domain.PlaylistEdits
 import com.xly.u_8th.domain.Song
+import com.xly.u_8th.domain.StatsPeriod
+import com.xly.u_8th.domain.StatsRange
 import com.xly.u_8th.domain.ViewTab
 import com.xly.u_8th.playback.PlaybackCatalog
 import com.xly.u_8th.playback.PlayerBus
@@ -34,6 +39,7 @@ import com.xly.u_8th.playback.PlayerConnection
 import com.xly.u_8th.remote.RemoteLibrary
 import com.xly.u_8th.ui.theme.AuraPalette
 import com.xly.u_8th.ui.theme.EighthTheme
+import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
@@ -44,7 +50,10 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -73,6 +82,7 @@ data class MainUiState(
     val songs: List<Song> = emptyList(),
     val grouped: Map<String, List<Song>> = emptyMap(),
     val albumOrder: List<String> = emptyList(),
+    val albumSort: AlbumSort = AlbumSort.MANUAL,
     /**
      * Claves ya ordenadas (albumOrder primero, luego el resto). Lo mantiene
      * el ViewModel en vez de derivarlo con un getter: la derivación creaba
@@ -100,7 +110,13 @@ data class MainUiState(
     val loading: Boolean = false,
     val initialized: Boolean = false,
     val selectedAlbums: Set<String> = emptySet(),
-    val currentTab: ViewTab = ViewTab.ALBUMS,
+    /** Artistas de la biblioteca, en el orden de su pestaña. */
+    val artists: List<ArtistHit> = emptyList(),
+    /** Inicio y listas automáticas. */
+    val insights: LibraryInsights = LibraryInsights(),
+    /** Estadísticas del mes en curso, para la tarjeta de Inicio. */
+    val monthStats: ListeningStats = ListeningStats(),
+    val currentTab: ViewTab = ViewTab.HOME,
     val reordering: Boolean = false,
     val searching: Boolean = false,
     val searchQuery: String = "",
@@ -135,7 +151,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /**
      * Un solo punto de escritura del estado: además de la actualización,
      * mantiene [MainUiState.sortedAlbumKeys] coherente con `grouped` y
-     * `albumOrder` sin recalcularlo en cada recomposición de la UI. Solo se
+     * el orden elegido sin recalcularlo en cada recomposición de la UI. Solo se
      * recalcula si cambian las claves o el orden (no al llegar portadas), y
      * se respeta si el bloque ya lo trae calculado (fuera del hilo principal).
      */
@@ -144,10 +160,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val next = block(current)
             val stale = next.sortedAlbumKeys === current.sortedAlbumKeys && (
                 next.albumOrder != current.albumOrder ||
+                    next.albumSort != current.albumSort ||
                     (next.grouped !== current.grouped && next.grouped.keys != current.grouped.keys)
                 )
             if (stale) {
-                next.copy(sortedAlbumKeys = AlbumGrouper.sortedAlbumKeys(next.grouped, next.albumOrder))
+                next.copy(sortedAlbumKeys = AlbumGrouper.sortedAlbumKeys(next.grouped, next.albumOrder, next.albumSort))
             } else {
                 next
             }
@@ -211,8 +228,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val savedPaths = prefs.getFilePaths()
             val savedGridColumns = prefs.getGridColumns()
             val savedPlaylists = playlistStore.current
+            val savedSort = prefs.getAlbumSort()
             updateState {
-                it.copy(albumOrder = savedAlbumOrder, gridColumns = savedGridColumns, playlists = savedPlaylists)
+                it.copy(albumOrder = savedAlbumOrder, albumSort = savedSort, gridColumns = savedGridColumns, playlists = savedPlaylists)
             }
             // La web del portátil también edita: la pantalla sigue al almacén.
             viewModelScope.launch {
@@ -239,6 +257,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 return@launch
             }
             updateState { it.copy(initialized = true) }
+        }
+
+        // Inicio y listas automáticas: con cada escucha y con cada biblioteca.
+        // Por identidad: Song.equals solo mira la ruta y tras editar
+        // etiquetas la lista parecería la misma.
+        viewModelScope.launch {
+            combine(
+                application.listeningHistory.plays,
+                _state.map { it.songs }.distinctUntilChanged { a, b -> a === b },
+            ) { plays, songs -> plays to songs }.collectLatest { (plays, songs) ->
+                val grouped = _state.value.grouped
+                val (insights, month) = withContext(Dispatchers.Default) {
+                    LibraryInsights.of(plays, songs, grouped, System.currentTimeMillis()) to
+                        ListeningStats.of(plays, StatsRange.of(StatsPeriod.MONTH, LocalDate.now()))
+                }
+                updateState { it.copy(insights = insights, monthStats = month) }
+            }
         }
 
         // Paleta después del slide (320ms), solo si cambió la canción.
@@ -359,9 +394,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // del hilo principal y fuera del lambda CAS de `update` (que puede
         // reintentarse).
         val albumOrder = _state.value.albumOrder
+        val albumSort = _state.value.albumSort
         val (grouped, sortedKeys) = withContext(Dispatchers.Default) {
             val g = AlbumGrouper.groupByAlbum(newSongs)
-            g to AlbumGrouper.sortedAlbumKeys(g, albumOrder)
+            g to AlbumGrouper.sortedAlbumKeys(g, albumOrder, albumSort)
         }
         if (gen != enrichGen) return
         pendingArt.clear()
@@ -371,19 +407,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 songs = newSongs,
                 grouped = grouped,
                 coversReady = false,
-                sortedAlbumKeys = if (it.albumOrder == albumOrder) {
+                sortedAlbumKeys = if (it.albumOrder == albumOrder && it.albumSort == albumSort) {
                     sortedKeys
                 } else {
-                    AlbumGrouper.sortedAlbumKeys(grouped, it.albumOrder)
+                    AlbumGrouper.sortedAlbumKeys(grouped, it.albumOrder, it.albumSort)
                 },
                 initialized = true,
                 loading = false,
             )
         }
-        val snapshot = _state.value
-        withContext(Dispatchers.Default) {
-            librarySearch.rebuild(snapshot.sortedAlbumKeys, snapshot.grouped, snapshot.songs.size)
-        }
+        rebuildIndex()
         // Catálogo = biblioteca actual: el panel de artista del reproductor
         // agrupa desde aquí y antes solo veía las canciones ya reproducidas.
         PlaybackCatalog.replaceAll(_state.value.grouped.values.flatten())
@@ -396,6 +429,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (gen == enrichGen) updateState { it.copy(coversReady = true) }
         enrichAlbumArt(gen)
         flushArt()
+    }
+
+    /** Índice de búsqueda y lista de artistas de la biblioteca actual. */
+    private suspend fun rebuildIndex() {
+        val snapshot = _state.value
+        val artists = withContext(Dispatchers.Default) {
+            librarySearch.rebuild(snapshot.sortedAlbumKeys, snapshot.grouped, snapshot.songs.size)
+            librarySearch.allArtists()
+        }
+        updateState { it.copy(artists = artists) }
     }
 
     // ---- Album art: disk cache + enrichment ----
@@ -646,9 +689,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             )
         }
         val snapshot = _state.value
-        withContext(Dispatchers.Default) {
-            librarySearch.rebuild(snapshot.sortedAlbumKeys, snapshot.grouped, snapshot.songs.size)
-        }
+        rebuildIndex()
         if (snapshot.searchQuery.isNotEmpty()) updateSearchQuery(snapshot.searchQuery)
         PlaybackCatalog.replaceAll(snapshot.grouped.values.flatten())
         RemoteLibrary.publish(snapshot.songs, snapshot.grouped)
@@ -784,6 +825,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** El orden a mano se conserva aunque se elija otro. */
+    fun setAlbumSort(sort: AlbumSort) {
+        viewModelScope.launch { prefs.setAlbumSort(sort) }
+        updateState { it.copy(albumSort = sort) }
+    }
+
     /** null = "pantalla" (auto). Persistido y reflejado al instante. */
     fun setGridColumns(n: Int?) {
         viewModelScope.launch { prefs.setGridColumns(n) }
@@ -876,6 +923,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setReordering(v: Boolean) {
+        // Arrastrar portadas solo tiene sentido en el orden a mano.
+        if (v && _state.value.albumSort != AlbumSort.MANUAL) setAlbumSort(AlbumSort.MANUAL)
         updateState { it.copy(reordering = v) }
     }
 
