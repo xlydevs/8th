@@ -30,6 +30,7 @@ import com.xly.u_8th.auto.AutoLibraryStore
 import com.xly.u_8th.auto.AutoNode
 import com.xly.u_8th.auto.AutoQueue
 import com.xly.u_8th.data.ArtCache
+import com.xly.u_8th.domain.ListenTracker
 import com.xly.u_8th.domain.LoopMode
 import com.xly.u_8th.domain.Song
 import kotlinx.coroutines.CoroutineScope
@@ -37,6 +38,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
@@ -76,6 +78,13 @@ class PlaybackService : MediaLibraryService() {
     private lateinit var session: MediaLibrarySession
     private lateinit var sessionStore: PlaybackSessionStore
     private lateinit var sessionSaver: SessionSaveScheduler
+    private val listenTracker by lazy {
+        ListenTracker(
+            elapsed = android.os.SystemClock::elapsedRealtime,
+            now = System::currentTimeMillis,
+            onPlay = EighthApplication.get(this).listeningHistory::record,
+        )
+    }
     private val restoreGate = RestoreGate()
     private var restoreJob: Job? = null
     private var libraryJob: Job? = null
@@ -128,6 +137,7 @@ class PlaybackService : MediaLibraryService() {
                 player.setHandleAudioBecomingNoisy(!silent)
             }
         }
+        scope.launch { SleepTimer.state.collectLatest(::runSleepTimer) }
         sessionStore = EighthApplication.get(this).playbackSessionStore
         sessionSaver = EighthApplication.get(this).playbackSessionSaver
         pushFullState()
@@ -152,6 +162,9 @@ class PlaybackService : MediaLibraryService() {
             val snapshot = queueManager.snapshot()
             sessionSaver.schedule(immediate = true) { snapshot }
         }
+        listenTracker.onPlaying(false)
+        // Sin servicio no hay nada que apagar: el temporizador no espera a otra sesión.
+        SleepTimer.set(SleepTimer.Off)
         destroying = true
         scope.cancel()
         player.removeListener(playerListener)
@@ -191,6 +204,21 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
+    // ---- Temporizador de apagado ----
+
+    private suspend fun runSleepTimer(timer: SleepTimer) {
+        player.pauseAtEndOfMediaItems = timer == SleepTimer.EndOfSong
+        if (timer !is SleepTimer.At) return
+        while (true) {
+            val left = timer.endsAt - android.os.SystemClock.elapsedRealtime()
+            if (left <= 0) break
+            delay(left.coerceAtMost(1_000))
+        }
+        fadeJob?.cancel()
+        player.pause()
+        SleepTimer.set(SleepTimer.Off)
+    }
+
     private fun newCommand() {
         restoreGate.command()
         restoreJob?.cancel()
@@ -211,6 +239,11 @@ class PlaybackService : MediaLibraryService() {
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             queueManager.onMediaItemTransition(player.currentMediaItemIndex)
+            // Un cambio de cola que conserva la canción no es otra escucha.
+            listenTracker.onSong(
+                queueManager.currentSong.takeIf { mediaItem != null },
+                again = reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED,
+            )
             PlayerBus.setCurrentMediaIndex(
                 if (player.mediaItemCount == 0) -1 else player.currentMediaItemIndex,
             )
@@ -223,7 +256,14 @@ class PlaybackService : MediaLibraryService() {
             pushFullState()
         }
 
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) SleepTimer.set(SleepTimer.Off)
+        }
+
         override fun onIsPlayingChanged(isPlaying: Boolean) {
+            // La cola restaurada puede haber puesto su canción sin transición.
+            if (isPlaying) listenTracker.onSong(queueManager.currentSong)
+            listenTracker.onPlaying(isPlaying)
             PlayerBus.setPlaying(isPlaying)
             PlayerBus.updatePosition(ops.positionMs)
             ticker?.cancel()
@@ -291,7 +331,11 @@ class PlaybackService : MediaLibraryService() {
             while (isActive && player.isPlaying) {
                 delay(500)
                 PlayerBus.updatePosition(ops.positionMs)
-                if (++ticks % 10 == 0) saveSession()
+                if (++ticks % 10 == 0) {
+                    saveSession()
+                    listenTracker.onSong(queueManager.currentSong)
+                    listenTracker.tick()
+                }
                 maybeCrossfade()
             }
         }
@@ -306,7 +350,7 @@ class PlaybackService : MediaLibraryService() {
      */
     private fun maybeCrossfade() {
         val x = PlaybackOutput.crossfadeMs.value
-        if (x <= 0 || fadeJob?.isActive == true || PlaybackOutput.silent.value) return
+        if (x <= 0 || SleepTimer.state.value == SleepTimer.EndOfSong || fadeJob?.isActive == true || PlaybackOutput.silent.value) return
         if (!player.isPlaying || queueManager.loopMode == LoopMode.ONE || !player.hasNextMediaItem()) return
         val dur = player.duration
         if (dur == C.TIME_UNSET || dur < x * 2 + 2_000) return

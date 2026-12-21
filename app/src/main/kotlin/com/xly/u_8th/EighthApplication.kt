@@ -23,6 +23,9 @@ class EighthApplication : Application() {
     val playlistStore: com.xly.u_8th.data.PlaylistStore by lazy {
         com.xly.u_8th.data.PlaylistStore(prefs.getPlaylists(), prefs::savePlaylists)
     }
+    val listeningHistory: com.xly.u_8th.data.ListeningHistory by lazy {
+        com.xly.u_8th.data.ListeningHistory(java.io.File(filesDir, "listening-history.tsv"), appScope)
+    }
     val libraryRepository: LibraryRepository by lazy { LibraryRepository(this, prefs) }
     val lyricsRepository: LyricsRepository by lazy {
         LyricsRepository(this, SharedPreferencesLrcPrefs(prefs))
