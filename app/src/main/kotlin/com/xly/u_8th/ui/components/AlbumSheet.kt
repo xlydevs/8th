@@ -131,7 +131,7 @@ fun AlbumDetailsSheet(
                     )
                 }
                 item(key = "actions") {
-                    Row(Modifier.padding(top = 18.dp, bottom = 14.dp)) {
+                    Row(Modifier.padding(top = 18.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                         PillButton(
                             label = "Reproducir",
                             onClick = {
@@ -143,14 +143,15 @@ fun AlbumDetailsSheet(
                             primary = true,
                         )
                         Spacer(Modifier.width(10.dp))
-                        PillButton(
-                            label = "Aleatorio",
+                        // Solo icono: con cuatro botones los dos textos salían cortados.
+                        GlassIconButton(
+                            icon = Icons.Rounded.Shuffle,
+                            contentDescription = "Aleatorio",
                             onClick = {
                                 onDismiss()
                                 onPlayAlbumShuffled(albumName, albumSongs)
                             },
-                            modifier = Modifier.weight(1f),
-                            icon = Icons.Rounded.Shuffle,
+                            size = EighthTheme.IconButtonM,
                         )
                         if (onAddToPlaylist != null) {
                             Spacer(Modifier.width(10.dp))
