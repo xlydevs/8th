@@ -39,7 +39,14 @@ data class SongMedia(
     val duration: Long = 0,
     val artUri: String? = null,
     val path: String? = null,
+    val year: Int = 0,
+    val addedAtMs: Long = 0,
 )
+
+/** Año de las etiquetas: el campo propio o los cuatro primeros dígitos de la fecha ("2016-08-20"). */
+private fun MediaMetadataRetriever.year(): Int? =
+    listOf(MediaMetadataRetriever.METADATA_KEY_YEAR, MediaMetadataRetriever.METADATA_KEY_DATE)
+        .firstNotNullOfOrNull { key -> extractMetadata(key)?.trim()?.take(4)?.toIntOrNull()?.takeIf { it in 1000..2999 } }
 
 /**
  * Result of a native folder listing. [songs] == null means MediaStore/SAF
@@ -244,6 +251,8 @@ open class LibraryRepository(context: Context?, prefs: Prefs?) {
             trackNumber = track,
             durationMs = m.duration.takeIf { it > 0 },
             albumArtUri = m.artUri?.takeIf { it.isNotEmpty() },
+            year = m.year.takeIf { it > 0 },
+            addedAtMs = m.addedAtMs.takeIf { it > 0 },
             albumArt = null,
         )
     }
@@ -269,6 +278,7 @@ open class LibraryRepository(context: Context?, prefs: Prefs?) {
         metadata.copy(
             path = row.uri,
             contentUri = row.uri,
+            addedAtMs = fallback.addedAtMs,
             title = metadata.title?.takeIf { it.isNotBlank() } ?: fallback.title,
         )
     }.filterNotNull()
@@ -299,6 +309,7 @@ open class LibraryRepository(context: Context?, prefs: Prefs?) {
                     album = album,
                     trackNumber = trackRaw?.substringBefore('/')?.trim()?.toIntOrNull()?.takeIf { it > 0 },
                     durationMs = durationRaw?.toLongOrNull()?.takeIf { it > 0 },
+                    year = retriever.year(),
                     albumArt = null,
                 )
             } finally {
@@ -336,6 +347,8 @@ open class LibraryRepository(context: Context?, prefs: Prefs?) {
                     album = album,
                     trackNumber = trackRaw?.substringBefore('/')?.trim()?.toIntOrNull()?.takeIf { it > 0 },
                     durationMs = durationRaw?.toLongOrNull()?.takeIf { it > 0 },
+                    year = retriever.year(),
+                    addedAtMs = File(path).lastModified().takeIf { it > 0 },
                     albumArt = null,
                 )
             } finally {

@@ -1,6 +1,7 @@
 package com.xly.u_8th.data
 
 import android.content.Context
+import com.xly.u_8th.domain.AlbumSort
 import com.xly.u_8th.domain.Playlist
 import com.xly.u_8th.domain.PlaylistCodec
 import androidx.core.content.edit
@@ -86,6 +87,15 @@ class Prefs(context: Context) {
         }
     }
 
+    // ---- album_sort ----
+
+    fun getAlbumSort(): AlbumSort =
+        AlbumSort.entries.firstOrNull { it.name == prefs.getString(KEY_ALBUM_SORT, null) } ?: AlbumSort.MANUAL
+
+    suspend fun setAlbumSort(sort: AlbumSort) = withContext(Dispatchers.IO) {
+        prefs.edit { putString(KEY_ALBUM_SORT, sort.name) }
+    }
+
     // ---- playlists ----
 
     fun getPlaylists(): List<Playlist> = PlaylistCodec.decode(prefs.getString(KEY_PLAYLISTS, null))
@@ -159,6 +169,7 @@ class Prefs(context: Context) {
         private const val KEY_FILE_PATHS = "file_paths"
         private const val KEY_ALBUM_ORDER = "album_order"
         private const val KEY_GRID_COLUMNS = "grid_columns"
+        private const val KEY_ALBUM_SORT = "album_sort"
         private const val KEY_CROSSFADE_SEC = "crossfade_sec"
         const val MAX_CROSSFADE_SEC = 12
         private const val KEY_PLAYLISTS = "playlists"

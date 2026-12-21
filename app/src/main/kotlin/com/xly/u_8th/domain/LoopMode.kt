@@ -11,5 +11,8 @@ enum class LoopMode(val wire: Int) {
     }
 }
 
+/** Orden de los álbumes; el nombre se guarda en preferencias. */
+enum class AlbumSort { MANUAL, NAME, ARTIST, YEAR, ADDED }
+
 /** Main screen tabs, in pager order. */
 enum class ViewTab { PLAYLISTS, ALBUMS, SONGS }

@@ -1,7 +1,9 @@
 package com.xly.u_8th.data
 
 import com.xly.u_8th.domain.Song
+import com.xly.u_8th.domain.AlbumSort
 import com.xly.u_8th.util.AppStrings
+import com.xly.u_8th.util.normSearch
 
 /**
  * Pure album grouping/sorting helpers, shared by the UI grid, the search
@@ -132,6 +134,44 @@ object AlbumGrouper {
         return ordered
     }
 
+    /** Cuándo llegó el álbum: su canción más reciente (0 si no se sabe). */
+    fun addedAt(songs: List<Song>): Long = songs.maxOfOrNull { it.addedAtMs ?: 0L } ?: 0L
+
+    /** Año del álbum: el más repetido entre sus canciones. */
+    fun yearOf(songs: List<Song>): Int? =
+        songs.mapNotNull { it.year }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
+
+    /**
+     * Claves en el orden elegido. [albumOrder] (colocado a mano) solo cuenta
+     * en MANUAL. Lo que no tiene el dato (sin año, sin artista) va al final.
+     */
+    fun sortedAlbumKeys(grouped: Map<String, List<Song>>, albumOrder: List<String>, sort: AlbumSort): List<String> {
+        val name = { key: String -> normSearch(key) }
+        fun artist(key: String) = Artists.albumArtistFor(grouped.getValue(key))?.let(::normSearch)
+        fun year(key: String) = yearOf(grouped.getValue(key))
+        // Cada clave se calcula una vez por álbum, no una por comparación.
+        fun <T> by(value: (String) -> T, order: Comparator<Pair<String, T>>) =
+            grouped.keys.map { it to value(it) }.sortedWith(order).map { it.first }
+        return when (sort) {
+            AlbumSort.MANUAL -> sortedAlbumKeys(grouped, albumOrder)
+            AlbumSort.NAME -> by(name, compareBy { it.second })
+            AlbumSort.ARTIST -> by(
+                { Triple(artist(it), year(it), name(it)) },
+                compareBy<Pair<String, Triple<String?, Int?, String>>, String?>(nullsLast()) { it.second.first }
+                    .thenBy(nullsLast()) { it.second.second }
+                    .thenBy { it.second.third },
+            )
+            AlbumSort.YEAR -> by(
+                { year(it) to name(it) },
+                compareByDescending<Pair<String, Pair<Int?, String>>> { it.second.first ?: 0 }.thenBy { it.second.second },
+            )
+            AlbumSort.ADDED -> by(
+                { addedAt(grouped.getValue(it)) to name(it) },
+                compareByDescending<Pair<String, Pair<Long, String>>> { it.second.first }.thenBy { it.second.second },
+            )
+        }
+    }
+
     /**
      * Grupo que no es un álbum de verdad: una sola canción (un single) o
      * las canciones sin etiqueta de álbum ("Desconocido").
@@ -147,7 +187,7 @@ object AlbumGrouper {
         grouped.asSequence()
             .filter { (key, songs) -> isLooseGroup(key, songs) }
             .flatMap { it.value.asSequence() }
-            .sortedWith(compareBy({ com.xly.u_8th.util.normSearch(it.displayTitle) }, { it.path }))
+            .sortedWith(compareBy({ normSearch(it.displayTitle) }, { it.path }))
             .toList()
 
     /** Claves del grid de Álbumes: [sortedKeys] sin los grupos sueltos ([isLooseGroup]). */

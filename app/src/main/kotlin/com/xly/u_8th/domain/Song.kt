@@ -22,6 +22,9 @@ data class Song(
     val durationMs: Long? = null,
     val albumArtUri: String? = null,
     val albumArt: ByteArray? = null,
+    val year: Int? = null,
+    /** Cuándo llegó al teléfono (epoch, ms); null si no se sabe. */
+    val addedAtMs: Long? = null,
 ) : Parcelable {
 
     val playUri: String

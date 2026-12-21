@@ -208,4 +208,22 @@ class AlbumGrouperTest {
         album = album,
         trackNumber = track,
     )
+
+    @Test
+    fun `album sorts put missing data last`() {
+        fun s(p: String, album: String, artist: String?, year: Int?, added: Long?) =
+            Song(p, title = p, album = album, artist = artist, year = year, addedAtMs = added)
+        val grouped = linkedMapOf(
+            "Zeta" to listOf(s("1", "Zeta", "Ábaco", 2001, 5)),
+            "alfa" to listOf(s("2", "alfa", "beta", null, null)),
+            "Medio" to listOf(s("3", "Medio", "abaco", 1999, 9)),
+            "Sin" to listOf(s("4", "Sin", null, 2020, 1)),
+        )
+        fun by(sort: com.xly.u_8th.domain.AlbumSort) = AlbumGrouper.sortedAlbumKeys(grouped, listOf("Sin"), sort)
+        assertEquals(listOf("Sin", "Zeta", "alfa", "Medio"), by(com.xly.u_8th.domain.AlbumSort.MANUAL))
+        assertEquals(listOf("alfa", "Medio", "Sin", "Zeta"), by(com.xly.u_8th.domain.AlbumSort.NAME))
+        assertEquals(listOf("Medio", "Zeta", "alfa", "Sin"), by(com.xly.u_8th.domain.AlbumSort.ARTIST))
+        assertEquals(listOf("Sin", "Zeta", "Medio", "alfa"), by(com.xly.u_8th.domain.AlbumSort.YEAR))
+        assertEquals(listOf("Medio", "Zeta", "Sin", "alfa"), by(com.xly.u_8th.domain.AlbumSort.ADDED))
+    }
 }

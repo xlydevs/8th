@@ -40,6 +40,8 @@ internal class MediaScanner(private val resolver: ContentResolver?) {
             MediaStore.Audio.Media.DURATION,
             MediaStore.Audio.Media.DATA,
             MediaStore.Audio.Media.DISPLAY_NAME,
+            MediaStore.Audio.Media.YEAR,
+            MediaStore.Audio.Media.DATE_ADDED,
         )
         var relativeColName: String? = null
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -70,6 +72,8 @@ internal class MediaScanner(private val resolver: ContentResolver?) {
             val durationCol = cursor.getColumnIndex(MediaStore.Audio.Media.DURATION)
             val dataCol = cursor.getColumnIndex(MediaStore.Audio.Media.DATA)
             val nameCol = cursor.getColumnIndex(MediaStore.Audio.Media.DISPLAY_NAME)
+            val yearCol = cursor.getColumnIndex(MediaStore.Audio.Media.YEAR)
+            val addedCol = cursor.getColumnIndex(MediaStore.Audio.Media.DATE_ADDED)
             val relCol = relativeColName?.let { cursor.getColumnIndex(it) } ?: -1
 
             while (cursor.moveToNext()) {
@@ -106,6 +110,8 @@ internal class MediaScanner(private val resolver: ContentResolver?) {
                             ).toString()
                         },
                         path = data,
+                        year = if (yearCol >= 0) cursor.getInt(yearCol) else 0,
+                        addedAtMs = if (addedCol >= 0) cursor.getLong(addedCol) * 1000 else 0,
                     )
                 )
             }
@@ -166,12 +172,14 @@ internal class MediaScanner(private val resolver: ContentResolver?) {
                         DocumentsContract.Document.COLUMN_DOCUMENT_ID,
                         DocumentsContract.Document.COLUMN_DISPLAY_NAME,
                         DocumentsContract.Document.COLUMN_MIME_TYPE,
+                        DocumentsContract.Document.COLUMN_LAST_MODIFIED,
                     ),
                     null, null, null,
                 )?.use { cursor ->
                     val idCol = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
                     val nameCol = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
                     val mimeCol = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_MIME_TYPE)
+                    val modifiedCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED)
                     while (cursor.moveToNext()) {
                         currentCoroutineContext().ensureActive()
                         val docId = cursor.getString(idCol) ?: continue
@@ -186,6 +194,7 @@ internal class MediaScanner(private val resolver: ContentResolver?) {
                                     SongMedia(
                                         uri = DocumentsContract.buildDocumentUriUsingTree(uri, docId).toString(),
                                         name = name,
+                                        addedAtMs = if (modifiedCol >= 0) cursor.getLong(modifiedCol) else 0,
                                     )
                                 )
                             }
