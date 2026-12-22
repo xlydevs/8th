@@ -42,6 +42,9 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - One look for every menu, dialog and button: menus and settings now use the
   cover's colours instead of grey framed panels, and all buttons share the
   same fill and size, on the phone, on tablets and in the browser.
+- New mini player: progress is now a ring around the play button instead of
+  a line along the bottom edge, everything is centred with even margins, and
+  the card keeps its colour while it opens. To seek, open the player.
 - "Play" and "Shuffle" no longer get cut off in the album view: shuffle is
   now an icon.
 - Tag edits show at once everywhere (album, player, queue), with no need to
