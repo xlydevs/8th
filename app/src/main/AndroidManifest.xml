@@ -12,6 +12,8 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- Importar y exportar la copia aunque se salga de la app. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Acceso desde el ordenador: servidor en la WiFi con la pantalla apagada. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -111,5 +113,10 @@
             android:name=".remote.RemoteAccessService"
             android:exported="false"
             android:foregroundServiceType="connectedDevice" />
+        <!-- Importar y exportar datos y música. -->
+        <service
+            android:name=".data.backup.BackupService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
     </application>
 </manifest>

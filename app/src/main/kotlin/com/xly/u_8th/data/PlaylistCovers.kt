@@ -89,6 +89,13 @@ class PlaylistCovers(context: Context) {
         }
     }
 
+    /** Portada de una copia; si ya hay una, se queda la de aquí. Bloqueante (IO). */
+    fun restore(id: String, jpeg: ByteArray) {
+        if (id.none { it.isLetterOrDigit() } || fileFor(id).isFile) return
+        dir.mkdirs()
+        fileFor(id).writeBytes(jpeg)
+    }
+
     fun delete(id: String) {
         fileFor(id).delete()
     }
