@@ -45,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -77,12 +78,18 @@ import kotlinx.coroutines.launch
  */
 @Stable
 class CoverOrigin(internal val size: Dp, internal val radius: Dp) {
-    internal var coords: LayoutCoordinates? = null
+    internal var coords by mutableStateOf<LayoutCoordinates?>(null)
     var hidden by mutableStateOf(false)
         internal set
 
+    /** Dónde está dentro de [parent]. */
+    internal fun within(parent: LayoutCoordinates): Rect? =
+        coords?.takeIf { it.isAttached && parent.isAttached }
+            ?.let { parent.localBoundingBoxOf(it, clipBounds = false) }
+            ?.takeIf { it.width > 1f }
+
     /** Escala con la que se pinta (la del reproductor encoge en pausa). */
-    internal fun scale(onScreen: Rect): Float = onScreen.width / (coords?.size?.width?.toFloat()?.takeIf { it > 0f } ?: onScreen.width)
+    internal fun scale(drawn: Rect): Float = drawn.width / (coords?.size?.width?.toFloat()?.takeIf { it > 0f } ?: drawn.width)
 
     /** Dónde está ahora, en píxeles de pantalla (la ficha vive en otra ventana). */
     internal fun onScreen(): Rect? {
@@ -107,9 +114,28 @@ fun Modifier.coverOrigin(origin: CoverOrigin): Modifier = this
     .graphicsLayer { alpha = if (origin.hidden) 0f else 1f }
 
 /**
+ * Como [coverOrigin], en un carrusel: el origen es la portada de la canción
+ * [current], y al cambiar de canción pasa a la nueva aunque nada se recoloque.
+ * [away]: otro vuelo que también se la lleva.
+ */
+@Composable
+fun Modifier.coverOrigin(origin: CoverOrigin, current: Boolean, away: () -> Boolean): Modifier {
+    val own = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    val isCurrent by rememberUpdatedState(current)
+    SideEffect { if (current) own[0]?.let { origin.coords = it } }
+    return this
+        .onPlaced {
+            own[0] = it
+            if (isCurrent) origin.coords = it
+        }
+        .graphicsLayer { alpha = if (isCurrent && (origin.hidden || away())) 0f else 1f }
+}
+
+/**
  * Movimiento de una [CoverSheet]. Dos valores bastan: [flight] (0 = la
- * portada está en su origen, 1 = en la ficha) y [drag] (cuánto ha bajado la
- * ficha entera). Sin origen no hay vuelo y la ficha sube y baja con [drag].
+ * portada está en su origen, 1 = en la ficha), que también mueve el dedo al
+ * tirar de la ficha, y [drag] (cuánto ha bajado la ficha entera), solo para
+ * cuando no hay portada a la que volver.
  */
 @Stable
 class CoverSheetState internal constructor(
@@ -196,41 +222,87 @@ class CoverSheetState internal constructor(
         flying = false
     }
 
+    /** Despega la portada de la ficha. False si no tiene a dónde volver. */
+    private fun takeOff(): Boolean {
+        val target = origin?.takeIf { it.onScreen() != null } ?: return false
+        if (!flying) landing = measureLanding()
+        if (landing == null) return false
+        target.hidden = true
+        flying = true
+        return true
+    }
+
     /** Cierra devolviendo la portada a su sitio; si ya no está, la ficha baja. */
-    fun close() {
+    fun close(velocity: Float = 0f) {
         if (closing) return
         closing = true
+        pulled = 0f
         scope.launch {
-            val target = origin?.takeIf { it.onScreen() != null }
-            val from = if (flying) landing else measureLanding()
-            if (target == null || from == null) {
+            if (takeOff()) {
+                flight.animateTo(0f, CLOSE, -(velocity / pullRange).coerceIn(0f, MAX_FLIGHT_SPEED))
+                origin?.hidden = false
+                repeat(2) { withFrameNanos { } }
+            } else {
                 origin?.hidden = false
                 drag.animateTo(height, tween(260, easing = EighthTheme.EasingInCubic))
-            } else {
-                landing = from
-                target.hidden = true
-                flying = true
-                flight.animateTo(0f, CLOSE)
-                target.hidden = false
-                repeat(2) { withFrameNanos { } }
             }
             onClosed()
         }
     }
 
+    /** Lo que el dedo ha bajado desde que tira de la ficha, en px. */
+    internal var pulled = 0f
+        private set
+
+    /** Recorrido del dedo que equivale al vuelo entero. */
+    private val pullRange get() = height * PULL_RANGE
+
+    /**
+     * El dedo tira de la ficha: recorre el mismo vuelo del cierre, hacia
+     * delante o hacia atrás, así que soltar solo lo continúa.
+     */
     internal fun dragBy(delta: Float): Float {
-        if (closing) return 0f
-        val before = drag.value
-        val after = (before + delta).coerceAtLeast(0f)
+        if (closing || (pulled <= 0f && delta <= 0f)) return 0f
+        val before = if (pulled > 0f) pulled else maxOf((1f - flight.value) * pullRange, drag.value, 0f)
+        val flies = takeOff()
+        pulled = (before + delta).coerceIn(0f, if (flies) pullRange else height)
         // UNDISPATCHED: se aplica ya, no en el siguiente frame.
-        scope.launch(start = CoroutineStart.UNDISPATCHED) { drag.snapTo(after) }
-        return after - before
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            if (flies) flight.snapTo(1f - pulled / pullRange) else drag.snapTo(pulled)
+        }
+        return pulled - before
     }
 
     internal fun release(velocity: Float) {
-        if (closing || drag.value <= 0f) return
-        if (velocity > FLING_PX_S || (velocity > -FLING_PX_S && drag.value > height * CLOSE_AT)) close()
-        else scope.launch { drag.animateTo(0f, SETTLE, velocity) }
+        if (closing) return
+        if (pulled <= 0f) {
+            if (!flight.isRunning && flight.value >= 1f) flying = false
+            return
+        }
+        if (velocity > FLING_PX_S || (velocity > -FLING_PX_S && pulled > height * CLOSE_AT)) {
+            close(velocity)
+        } else {
+            settle(velocity)
+        }
+    }
+
+    /** El gesto de atrás enseña el principio del cierre. */
+    internal suspend fun peek(progress: Float) {
+        if (closing) return
+        if (takeOff()) flight.snapTo(1f - progress * PEEK) else drag.snapTo(progress * height * 0.08f)
+    }
+
+    /** Vuelve a dejar la ficha abierta del todo. */
+    internal fun settle(velocity: Float = 0f) {
+        pulled = 0f
+        scope.launch {
+            if (flying) {
+                flight.animateTo(1f, OPEN, (-velocity / pullRange).coerceIn(0f, MAX_FLIGHT_SPEED))
+                flying = false
+            } else {
+                drag.animateTo(0f, SETTLE, velocity)
+            }
+        }
     }
 
     /** 0..1: lo que se ve de la ficha (fondo) y de lo que lleva dentro. */
@@ -239,7 +311,10 @@ class CoverSheetState internal constructor(
 
     private companion object {
         const val FLING_PX_S = 900f
-        const val CLOSE_AT = 0.16f
+        const val CLOSE_AT = 0.13f
+        const val PULL_RANGE = 0.5f
+        const val PEEK = 0.35f
+        const val MAX_FLIGHT_SPEED = 6f
         val OPEN = spring(dampingRatio = 0.92f, stiffness = 260f, visibilityThreshold = 0.001f)
         val CLOSE = spring(dampingRatio = 1f, stiffness = 380f, visibilityThreshold = 0.001f)
         val SETTLE = spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
@@ -267,16 +342,16 @@ fun CoverSheet(
     DisposableEffect(state) { onDispose { state.origin?.hidden = false } }
 
     Dialog(
-        onDismissRequest = state::close,
+        onDismissRequest = { state.close() },
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
         SheetWindow(passTouches = state.closing)
         PredictiveBackHandler { progress ->
             try {
-                progress.collect { state.drag.snapTo(it.progress * state.height * 0.08f) }
+                progress.collect { state.peek(it.progress) }
                 state.close()
             } catch (e: CancellationException) {
-                scope.launch { state.drag.animateTo(0f) }
+                state.settle()
                 throw e
             }
         }
@@ -428,20 +503,26 @@ private fun FlyingCover(state: CoverSheetState, root: LayoutCoordinates, art: By
             .background(EighthTheme.GlassSurfaceLight),
         contentAlignment = Alignment.Center,
     ) {
-        if (thumb == null && large == null) {
-            Icon(Icons.Rounded.Album, null, tint = EighthTheme.TextTertiary, modifier = Modifier.size(full * 0.28f))
-        }
-        thumb?.let { Image(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
-        large?.let {
-            Image(
-                it,
-                null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().graphicsLayer {
-                    alpha = if (thumb == null) 1f else (state.flight.value / 0.3f).coerceIn(0f, 1f)
-                },
-            )
-        }
+        FlyingArt(thumb, large, full) { state.flight.value }
+    }
+}
+
+/** Imagen de una portada en vuelo: la miniatura y, según crece, la grande encima. */
+@Composable
+internal fun FlyingArt(thumb: ImageBitmap?, large: ImageBitmap?, size: Dp, progress: () -> Float) {
+    if (thumb == null && large == null) {
+        Icon(Icons.Rounded.Album, null, tint = EighthTheme.TextTertiary, modifier = Modifier.size(size * 0.28f))
+    }
+    thumb?.let { Image(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+    large?.let {
+        Image(
+            it,
+            null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize().graphicsLayer {
+                alpha = if (thumb == null) 1f else (progress() / 0.3f).coerceIn(0f, 1f)
+            },
+        )
     }
 }
 
@@ -453,9 +534,9 @@ private class ListToSheetDrag(private val state: CoverSheetState) : NestedScroll
     private var listScrolled = false
 
     override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset =
-        if (available.y < 0f && !state.landForScroll()) {
+        if (available.y < 0f && state.pulled <= 0f && !state.landForScroll()) {
             available
-        } else if (source == NestedScrollSource.UserInput && available.y < 0f && state.drag.value > 0f) {
+        } else if (source == NestedScrollSource.UserInput && available.y < 0f && state.pulled > 0f) {
             Offset(0f, state.dragBy(available.y))
         } else {
             Offset.Zero
@@ -463,15 +544,15 @@ private class ListToSheetDrag(private val state: CoverSheetState) : NestedScroll
 
     override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
         if (source != NestedScrollSource.UserInput) return Offset.Zero
-        if (consumed.y != 0f && state.drag.value <= 0f) listScrolled = true
+        if (consumed.y != 0f && state.pulled <= 0f) listScrolled = true
         if (listScrolled || available.y <= 0f) return Offset.Zero
         return Offset(0f, state.dragBy(available.y))
     }
 
     override suspend fun onPreFling(available: Velocity): Velocity {
         listScrolled = false
-        if (state.drag.value <= 0f) return Velocity.Zero
+        val pulling = state.pulled > 0f
         state.release(available.y)
-        return available
+        return if (pulling) available else Velocity.Zero
     }
 }
