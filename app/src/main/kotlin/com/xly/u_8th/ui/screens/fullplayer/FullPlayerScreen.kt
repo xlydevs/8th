@@ -39,15 +39,25 @@ import androidx.compose.foundation.layout.padding
 import com.xly.u_8th.ui.components.pressClickable
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.Person
+import com.xly.u_8th.data.Artists
 import com.xly.u_8th.domain.LoopMode
+import com.xly.u_8th.domain.Song
+import com.xly.u_8th.ui.components.ActionDivider
+import com.xly.u_8th.ui.components.ActionGroup
+import com.xly.u_8th.ui.components.ActionRow
+import com.xly.u_8th.ui.components.ActionSheet
+import com.xly.u_8th.ui.components.EditTarget
+import com.xly.u_8th.ui.components.LocalEditSongs
+import com.xly.u_8th.ui.components.SongActionHeader
 import com.xly.u_8th.playback.PlayerBus
-import com.xly.u_8th.playback.SleepTimer
-import com.xly.u_8th.ui.components.FavoriteButton
 import com.xly.u_8th.ui.components.SleepTimerSheet
 import com.xly.u_8th.ui.components.sleepTimerLabel
 import androidx.compose.material.icons.rounded.Bedtime
 import com.xly.u_8th.ui.components.GlassIconButton
-import com.xly.u_8th.ui.components.GlassPill
 import com.xly.u_8th.ui.components.SongCarousel
 import com.xly.u_8th.ui.components.rememberSongCarouselState
 import com.xly.u_8th.ui.nav.LocalPlayerExpansion
@@ -58,9 +68,10 @@ import com.xly.u_8th.ui.theme.auraState
 import kotlin.math.abs
 
 /**
- * Full player: song showcase over a blurred-art backdrop, scrubber,
- * transport (shuffle / prev / play / next / repeat) and fling gestures
- * (left/right skip, up opens the queue sheet, drag down closes).
+ * Reproductor: carátula, título con el corazón al lado, progreso, controles
+ * y, abajo, letra y cola. Lo demás va en "···". Solo el botón de reproducir
+ * lleva fondo. Deslizar a los lados cambia de canción, hacia arriba abre la
+ * cola y hacia abajo lo cierra.
  */
 @Composable
 fun FullPlayerScreen(nav: NavController) {
@@ -81,14 +92,14 @@ fun FullPlayerScreen(nav: NavController) {
     var artistSheetName by remember { mutableStateOf<String?>(null) }
     var showAlbumSheet by remember { mutableStateOf(false) }
     var showSleepTimer by remember { mutableStateOf(false) }
-    val sleepTimer by SleepTimer.state.collectAsStateWithLifecycle()
+    var showMenu by remember { mutableStateOf(false) }
 
     if (queue.isEmpty()) {
         GradientBackdrop {
             Column(Modifier.fillMaxSize().statusBarsPadding()) {
                 PlayerTopBar(
                     leading = {
-                        GlassIconButton(Icons.Rounded.KeyboardArrowDown, "Minimizar reproductor", onClick = { nav.pop() }, size = EighthTheme.IconButtonM)
+                        GlassIconButton(Icons.Rounded.KeyboardArrowDown, "Minimizar reproductor", onClick = { nav.pop() }, size = EighthTheme.IconButtonL, iconSize = 28.dp, plain = true)
                     },
                     title = {
                         Text(
@@ -143,7 +154,7 @@ fun FullPlayerScreen(nav: NavController) {
         ) {
             PlayerTopBar(
                 leading = {
-                    GlassIconButton(Icons.Rounded.KeyboardArrowDown, "Minimizar reproductor", onClick = { nav.pop() }, size = EighthTheme.IconButtonM)
+                    GlassIconButton(Icons.Rounded.KeyboardArrowDown, "Minimizar reproductor", onClick = { nav.pop() }, size = EighthTheme.IconButtonL, iconSize = 28.dp, plain = true)
                 },
                 title = {
                     Column(
@@ -154,31 +165,20 @@ fun FullPlayerScreen(nav: NavController) {
                             .padding(horizontal = 10.dp, vertical = 2.dp),
                     ) {
                         Text(
-                            "REPRODUCIENDO",
-                            color = EighthTheme.TextTertiary,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 1.2.sp,
-                        )
-                        Text(
                             queueLabel.ifBlank { "Cola" },
                             color = EighthTheme.TextPrimary.copy(alpha = 0.85f),
-                            fontSize = 13.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
                             letterSpacing = (-0.2).sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
+                        // Solo con el temporizador en marcha.
+                        sleepTimerLabel()?.let { Text(it, color = EighthTheme.TextSecondary, fontSize = 12.sp, maxLines = 1) }
                     }
                 },
                 trailing = {
-                    GlassIconButton(
-                        Icons.Rounded.Bedtime,
-                        sleepTimerLabel()?.let { "Temporizador. $it" } ?: "Temporizador",
-                        onClick = { showSleepTimer = true },
-                        size = EighthTheme.IconButtonM,
-                        active = sleepTimer != SleepTimer.Off,
-                    )
+                    GlassIconButton(Icons.Rounded.MoreHoriz, "Más opciones", onClick = { showMenu = true }, size = EighthTheme.IconButtonL, iconSize = 24.dp, plain = true)
                 },
             )
             Column(
@@ -204,7 +204,7 @@ fun FullPlayerScreen(nav: NavController) {
                         onTitleTap = { showAlbumSheet = true },
                     )
                 }
-                Spacer(Modifier.height(28.dp))
+                Spacer(Modifier.height(22.dp))
 
                 // Seek row: while scrubbing show the drag value, on end (or tap) seek.
                 SeekRow(
@@ -221,51 +221,47 @@ fun FullPlayerScreen(nav: NavController) {
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    GlassIconButton(
-                        icon = Icons.Rounded.Shuffle,
-                        contentDescription = if (shuffleEnabled) "Restaurar orden original" else "Aleatorio",
-                        onClick = { connection.launch { setShuffled(!shuffleEnabled) } },
-                        size = EighthTheme.IconButtonL,
+                    ModeIcon(
+                        Icons.Rounded.Shuffle,
+                        if (shuffleEnabled) "Restaurar orden original" else "Aleatorio",
                         active = shuffleEnabled,
-                    )
+                    ) { connection.launch { setShuffled(!shuffleEnabled) } }
                     TransportIcon(Icons.Rounded.SkipPrevious, "Anterior") { skipPrev() }
                     PlayPauseButton(playing = playing) {
                         connection.launch { togglePlay() }
                     }
                     TransportIcon(Icons.Rounded.SkipNext, "Siguiente") { skipNext() }
-                    GlassIconButton(
-                        icon = if (loopMode == LoopMode.ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
-                        contentDescription = when (loopMode) {
+                    ModeIcon(
+                        if (loopMode == LoopMode.ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+                        when (loopMode) {
                             LoopMode.OFF -> "Repetir: desactivado"
                             LoopMode.ALL -> "Repetir: toda la cola"
                             LoopMode.ONE -> "Repetir: esta canción"
                         },
-                        onClick = { connection.launch { cycleLoop() } },
-                        size = EighthTheme.IconButtonL,
                         active = loopMode != LoopMode.OFF,
-                    )
+                    ) { connection.launch { cycleLoop() } }
                 }
                 Spacer(Modifier.weight(1f))
-                Box(Modifier.fillMaxWidth().padding(bottom = 12.dp), contentAlignment = Alignment.Center) {
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        GlassPill(Icons.Rounded.Lyrics, "Letra", onClick = { nav.push(AppScreen.Lyrics) })
-                        GlassPill(
-                            Icons.AutoMirrored.Rounded.QueueMusic,
-                            "Cola · ${safeIndex + 1}/${queue.size}",
-                            onClick = { showQueueSheet = true },
-                        )
-                    }
-                    // Encima y no en la fila: las cápsulas miden distinto y lo descentraban.
-                    FavoriteButton(song)
+                Row(
+                    Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    QuietButton(Icons.Rounded.Lyrics, "Letra") { nav.push(AppScreen.Lyrics) }
+                    QuietButton(Icons.AutoMirrored.Rounded.QueueMusic, "Cola") { showQueueSheet = true }
                 }
             }
         }
     }
 
+    if (showMenu) {
+        PlayerMenu(
+            song = song,
+            onSleepTimer = { showSleepTimer = true },
+            onAlbum = { showAlbumSheet = true },
+            onArtist = { artistSheetName = it },
+            onDismiss = { showMenu = false },
+        )
+    }
     if (showSleepTimer) {
         SleepTimerSheet(onDismiss = { showSleepTimer = false })
     }
@@ -284,5 +280,43 @@ fun FullPlayerScreen(nav: NavController) {
     }
     artistSheetName?.let { name ->
         ArtistSheetForFullPlayer(artist = name, onDismiss = { artistSheetName = null })
+    }
+}
+
+/** Lo que no hace falta tener siempre a la vista en el reproductor. */
+@Composable
+private fun PlayerMenu(
+    song: Song,
+    onSleepTimer: () -> Unit,
+    onAlbum: () -> Unit,
+    onArtist: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val edit = LocalEditSongs.current
+    fun run(action: () -> Unit) {
+        onDismiss()
+        action()
+    }
+    ActionSheet(onDismiss) {
+        SongActionHeader(song)
+        ActionGroup {
+            ActionRow(Icons.Rounded.Bedtime, "Temporizador", { run(onSleepTimer) }, subtitle = sleepTimerLabel())
+        }
+        ActionGroup {
+            ActionRow(Icons.Rounded.Album, "Ver el álbum", { run(onAlbum) })
+            Artists.primaryArtist(song.artist)?.let { artist ->
+                ActionDivider()
+                ActionRow(Icons.Rounded.Person, "Ver a $artist", { run { onArtist(artist) } })
+            }
+        }
+        if (edit != null) {
+            ActionGroup {
+                ActionRow(
+                    Icons.Rounded.Edit,
+                    "Editar información",
+                    { run { edit(EditTarget(listOf(song), song.displayTitle, isAlbum = false)) } },
+                )
+            }
+        }
     }
 }

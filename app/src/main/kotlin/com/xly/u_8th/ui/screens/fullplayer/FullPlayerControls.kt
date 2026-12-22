@@ -1,5 +1,8 @@
 package com.xly.u_8th.ui.screens.fullplayer
 
+import com.xly.u_8th.ui.components.FavoriteButton
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.foundation.layout.offset
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -42,7 +45,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withLink
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -80,7 +82,7 @@ internal fun SongShowcase(
     onArtistTap: (String) -> Unit,
     onTitleTap: () -> Unit,
 ) {
-    val art = rememberArtBitmap(song.albumArt, targetSize = 320.dp)
+    val art = rememberArtBitmap(song.albumArt, targetSize = 360.dp)
     val artShape = RoundedCornerShape(EighthTheme.RadiusXL)
     // En pausa la carátula "se retira" un poco, como en Apple Music.
     val artScale by animateFloatAsState(
@@ -88,11 +90,13 @@ internal fun SongShowcase(
         animationSpec = spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessLow),
         label = "artScale",
     )
+    // En pantallas bajas la carátula cede sitio a los controles.
+    val maxCover = minOf(360.dp, (LocalConfiguration.current.screenHeightDp * 0.42f).dp)
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
         Box(
             Modifier
                 .fillMaxWidth()
-                .widthIn(max = 320.dp)
+                .widthIn(max = maxCover)
                 .aspectRatio(1f)
                 .graphicsLayer {
                     scaleX = artScale
@@ -135,88 +139,121 @@ internal fun SongShowcase(
                 }
             }
         }
-        Spacer(Modifier.height(30.dp))
-        // Una línea con marquee: el ellipsis a dos líneas desplazaba los
-        // controles según la longitud del título.
-        Text(
-            song.displayTitle,
-            color = EighthTheme.TextPrimary,
-            fontSize = 22.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = (-0.6).sp,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            modifier = Modifier
-                .fillMaxWidth()
-                .pressClickable(pressedScale = 0.97f, onClick = onTitleTap)
-                .basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 2000, repeatDelayMillis = 2500),
-        )
-        Spacer(Modifier.height(4.dp))
-        // Sin artista no hay panel que abrir: antes se pasaba el nombre del
-        // álbum como si fuera el artista y el panel salía vacío.
-        val artistName = Artists.primaryArtist(song.artist)
-        val segments = androidx.compose.runtime.remember(song.artist) { Artists.segments(song.artist) }
-        if (segments.count { it.second != null } > 1) {
-            // Varios artistas: cada nombre abre su propio panel.
-            val accentColor = EighthTheme.accent(aura)
-            val linked = androidx.compose.ui.text.buildAnnotatedString {
-                for ((text, name) in segments) {
-                    if (name == null) {
-                        append(text)
-                    } else {
-                        withLink(
-                            androidx.compose.ui.text.LinkAnnotation.Clickable(
-                                tag = name,
-                                styles = androidx.compose.ui.text.TextLinkStyles(
-                                    style = androidx.compose.ui.text.SpanStyle(color = accentColor, fontWeight = FontWeight.SemiBold),
-                                    pressedStyle = androidx.compose.ui.text.SpanStyle(color = accentColor.copy(alpha = 0.6f)),
-                                ),
-                            ) { onArtistTap(name) },
-                        ) { append(text) }
+        Spacer(Modifier.height(26.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                // Una línea con marquee: el ellipsis a dos líneas desplazaba los
+                // controles según la longitud del título.
+                Text(
+                    song.displayTitle,
+                    color = EighthTheme.TextPrimary,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.6).sp,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .pressClickable(pressedScale = 0.97f, onClick = onTitleTap)
+                        .basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 2000, repeatDelayMillis = 2500),
+                )
+                Spacer(Modifier.height(2.dp))
+                // Sin artista no hay panel que abrir: antes se pasaba el nombre del
+                // álbum como si fuera el artista y el panel salía vacío.
+                val artistName = Artists.primaryArtist(song.artist)
+                val segments = androidx.compose.runtime.remember(song.artist) { Artists.segments(song.artist) }
+                if (segments.count { it.second != null } > 1) {
+                    // Varios artistas: cada nombre abre su propio panel.
+                    val accentColor = EighthTheme.accent(aura)
+                    val linked = androidx.compose.ui.text.buildAnnotatedString {
+                        for ((text, name) in segments) {
+                            if (name == null) {
+                                append(text)
+                            } else {
+                                withLink(
+                                    androidx.compose.ui.text.LinkAnnotation.Clickable(
+                                        tag = name,
+                                        styles = androidx.compose.ui.text.TextLinkStyles(
+                                            style = androidx.compose.ui.text.SpanStyle(color = accentColor, fontWeight = FontWeight.SemiBold),
+                                            pressedStyle = androidx.compose.ui.text.SpanStyle(color = accentColor.copy(alpha = 0.6f)),
+                                        ),
+                                    ) { onArtistTap(name) },
+                                ) { append(text) }
+                            }
+                        }
+                    }
+                    Text(
+                        linked,
+                        color = accentColor.copy(alpha = 0.75f),
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Medium,
+                        letterSpacing = 0.1.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(vertical = 3.dp),
+                    )
+                } else Row(
+                    Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .then(
+                            if (artistName == null) Modifier
+                            else Modifier.pressClickable(pressedScale = 0.95f) { onArtistTap(artistName) },
+                        )
+                        .padding(vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        song.artist ?: song.album ?: AppStrings.UNKNOWN,
+                        color = EighthTheme.accent(aura),
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Medium,
+                        letterSpacing = 0.1.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (artistName != null) {
+                        Spacer(Modifier.width(3.dp))
+                        Icon(
+                            Icons.Rounded.ChevronRight,
+                            contentDescription = null,
+                            tint = EighthTheme.accent(aura),
+                            modifier = Modifier.size(16.dp),
+                        )
                     }
                 }
             }
-            Text(
-                linked,
-                color = accentColor.copy(alpha = 0.75f),
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Medium,
-                letterSpacing = 0.1.sp,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
-            )
-        } else Row(
-            Modifier
-                .clip(RoundedCornerShape(8.dp))
-                .then(
-                    if (artistName == null) Modifier
-                    else Modifier.pressClickable(pressedScale = 0.95f) { onArtistTap(artistName) },
-                )
-                .padding(horizontal = 10.dp, vertical = 3.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                song.artist ?: song.album ?: AppStrings.UNKNOWN,
-                color = EighthTheme.accent(aura),
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Medium,
-                letterSpacing = 0.1.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
-            )
-            if (artistName != null) {
-                Spacer(Modifier.width(3.dp))
-                Icon(
-                    Icons.Rounded.ChevronRight,
-                    contentDescription = null,
-                    tint = EighthTheme.accent(aura),
-                    modifier = Modifier.size(16.dp),
-                )
-            }
+            Spacer(Modifier.width(8.dp))
+            FavoriteButton(song, plain = true, modifier = Modifier.offset(x = 8.dp))
         }
+    }
+}
+
+/** Aleatorio y repetir: sin caja; encendidos, en el color de la carátula y con un punto debajo. */
+@Composable
+internal fun ModeIcon(icon: ImageVector, contentDescription: String, active: Boolean, onClick: () -> Unit) {
+    val tint = if (active) EighthTheme.accent(animatedAura()) else EighthTheme.TextSecondary
+    Box(
+        Modifier.size(44.dp).clip(CircleShape).pressClickable(pressedScale = 0.84f, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription, tint = tint, modifier = Modifier.size(24.dp))
+        if (active) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 3.dp).size(4.dp).background(tint, CircleShape))
+    }
+}
+
+/** Acción secundaria al pie del reproductor: icono y texto, sin fondo. */
+@Composable
+internal fun QuietButton(icon: ImageVector, label: String, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .clip(CircleShape)
+            .pressClickable(pressedScale = 0.94f, onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = EighthTheme.TextSecondary, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(label, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = EighthTheme.TextSecondary)
     }
 }
 

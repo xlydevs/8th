@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.xly.u_8th.EighthApplication
 import com.xly.u_8th.domain.PlaylistEdits
@@ -30,7 +31,7 @@ fun rememberFavorite(song: Song): FavoriteState {
 }
 
 @Composable
-fun FavoriteButton(song: Song, size: Dp = EighthTheme.IconButtonL, modifier: Modifier = Modifier) {
+fun FavoriteButton(song: Song, size: Dp = EighthTheme.IconButtonL, modifier: Modifier = Modifier, plain: Boolean = false) {
     val state = rememberFavorite(song)
     GlassIconButton(
         icon = if (state.isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
@@ -39,5 +40,7 @@ fun FavoriteButton(song: Song, size: Dp = EighthTheme.IconButtonL, modifier: Mod
         modifier = modifier,
         size = size,
         active = state.isFavorite,
+        iconSize = if (plain) 26.dp else size * 0.5f,
+        plain = plain,
     )
 }
