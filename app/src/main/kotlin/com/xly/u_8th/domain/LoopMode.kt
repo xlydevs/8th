@@ -15,4 +15,14 @@ enum class LoopMode(val wire: Int) {
 enum class AlbumSort { MANUAL, NAME, ARTIST, YEAR, ADDED }
 
 /** Main screen tabs, in pager order. */
-enum class ViewTab { HOME, ALBUMS, ARTISTS, SONGS, PLAYLISTS }
+enum class ViewTab { HOME, ALBUMS, SONGS, PLAYLISTS }
+
+/** Pestaña que se ve al abrir la app; el nombre se guarda en preferencias. */
+enum class StartScreen(val tab: ViewTab?) {
+    /** La que estaba abierta la última vez. */
+    LAST(null),
+    HOME(ViewTab.HOME),
+    ALBUMS(ViewTab.ALBUMS),
+    SONGS(ViewTab.SONGS),
+    PLAYLISTS(ViewTab.PLAYLISTS),
+}

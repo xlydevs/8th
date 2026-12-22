@@ -23,15 +23,16 @@ import com.xly.u_8th.data.CoverChange
 import com.xly.u_8th.data.SongDeleter
 import com.xly.u_8th.data.TagEditor
 import com.xly.u_8th.data.TagField
+import com.xly.u_8th.data.backup.Backup
+import com.xly.u_8th.data.liveAlbum
+import com.xly.u_8th.data.withTags
 import com.xly.u_8th.domain.AlbumSort
 import com.xly.u_8th.domain.LibraryInsights
-import com.xly.u_8th.domain.ListeningStats
 import com.xly.u_8th.domain.Playlist
 import com.xly.u_8th.domain.PlaylistCodec
 import com.xly.u_8th.domain.PlaylistEdits
 import com.xly.u_8th.domain.Song
-import com.xly.u_8th.domain.StatsPeriod
-import com.xly.u_8th.domain.StatsRange
+import com.xly.u_8th.domain.StartScreen
 import com.xly.u_8th.domain.ViewTab
 import com.xly.u_8th.playback.PlaybackCatalog
 import com.xly.u_8th.playback.PlayerBus
@@ -39,7 +40,6 @@ import com.xly.u_8th.playback.PlayerConnection
 import com.xly.u_8th.remote.RemoteLibrary
 import com.xly.u_8th.ui.theme.AuraPalette
 import com.xly.u_8th.ui.theme.EighthTheme
-import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
@@ -53,6 +53,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
@@ -110,13 +111,10 @@ data class MainUiState(
     val loading: Boolean = false,
     val initialized: Boolean = false,
     val selectedAlbums: Set<String> = emptySet(),
-    /** Artistas de la biblioteca, en el orden de su pestaña. */
-    val artists: List<ArtistHit> = emptyList(),
     /** Inicio y listas automáticas. */
     val insights: LibraryInsights = LibraryInsights(),
-    /** Estadísticas del mes en curso, para la tarjeta de Inicio. */
-    val monthStats: ListeningStats = ListeningStats(),
     val currentTab: ViewTab = ViewTab.HOME,
+    val startScreen: StartScreen = StartScreen.HOME,
     val reordering: Boolean = false,
     val searching: Boolean = false,
     val searchQuery: String = "",
@@ -145,7 +143,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val lyricsRepository = application.lyricsRepository
     private val connection: PlayerConnection = application.playerConnection
 
-    private val _state = MutableStateFlow(MainUiState())
+    private val _state = MutableStateFlow(MainUiState(currentTab = prefs.startTab(), startScreen = prefs.getStartScreen()))
     val state: StateFlow<MainUiState> = _state
 
     /**
@@ -191,6 +189,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var enrichGen = 0
 
     private val librarySearch = LibrarySearch()
+
+    /** Rutas cuya portada en pantalla ya no vale: la próxima relectura la saca del archivo. */
+    private val artToReread = HashSet<String>()
 
     /** Portadas pendientes de publicar en `grouped` (solo hilo principal). */
     private val pendingArt = LinkedHashMap<String, ByteArray>()
@@ -268,11 +269,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 _state.map { it.songs }.distinctUntilChanged { a, b -> a === b },
             ) { plays, songs -> plays to songs }.collectLatest { (plays, songs) ->
                 val grouped = _state.value.grouped
-                val (insights, month) = withContext(Dispatchers.Default) {
-                    LibraryInsights.of(plays, songs, grouped, System.currentTimeMillis()) to
-                        ListeningStats.of(plays, StatsRange.of(StatsPeriod.MONTH, LocalDate.now()))
+                val insights = withContext(Dispatchers.Default) {
+                    LibraryInsights.of(plays, songs, grouped, System.currentTimeMillis())
                 }
-                updateState { it.copy(insights = insights, monthStats = month) }
+                updateState { it.copy(insights = insights) }
             }
         }
 
@@ -295,6 +295,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         AuraPalette.updateForArt(art)
                     }
                 }
+        }
+
+        // Copia importada: ajustes, portadas de listas y biblioteca nuevos.
+        viewModelScope.launch {
+            Backup.imports.drop(1).collect {
+                val covers = withContext(Dispatchers.IO) { playlistCovers.loadAll(playlistStore.current.map { it.id }) }
+                updateState {
+                    it.copy(
+                        albumOrder = prefs.getAlbumOrder(),
+                        albumSort = prefs.getAlbumSort(),
+                        gridColumns = prefs.getGridColumns(),
+                        startScreen = prefs.getStartScreen(),
+                        playlistCovers = covers,
+                    )
+                }
+                reloadLibrary()
+            }
         }
 
         // Resultado de playQueueList: avisa de temas que no se pudieron abrir.
@@ -375,7 +392,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 return@startLibraryLoad
             }
             prefs.setLibrarySource(treeUri, scanned)
-            applyLibrary(songs, gen)
+            applyLibrary(songs, gen, silent)
         }
     }
 
@@ -384,29 +401,57 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val newSongs = libraryRepository.parseMetadataForPaths(paths)
             if (gen != enrichGen) return@startLibraryLoad
             if (persistPaths) prefs.setLibrarySource(null, paths)
-            applyLibrary(newSongs, gen)
+            applyLibrary(newSongs, gen, silent)
         }
     }
 
-    private suspend fun applyLibrary(newSongs: List<Song>, gen: Int) {
+    /**
+     * Relectura en segundo plano ([silent]): conserva las portadas que ya se
+     * ven, menos las de [artToReread], para que nada parpadee.
+     */
+    private suspend fun applyLibrary(newSongs: List<Song>, gen: Int, silent: Boolean = false) {
         if (gen != enrichGen) return
+        val art = if (silent) _state.value.artByPath().apply { keys.removeAll(artToReread) } else HashMap()
+        artToReread.clear()
+        if (!showLibrary(newSongs, art, keepCovers = silent) { gen == enrichGen }) return
+        restoreCachedArt(gen)
+        // Antes de extraer: el enriquecimiento salta los álbumes que ya
+        // tienen portada en `grouped`.
+        flushArt()
+        if (gen == enrichGen) updateState { it.copy(coversReady = true) }
+        enrichAlbumArt(gen)
+        flushArt()
+    }
+
+    /**
+     * Publica [newSongs] como biblioteca en la pantalla, el catálogo, la
+     * búsqueda y la web, con las portadas de [art] (por ruta).
+     */
+    private suspend fun showLibrary(
+        newSongs: List<Song>,
+        art: Map<String, ByteArray>,
+        keepCovers: Boolean,
+        valid: () -> Boolean = { true },
+    ): Boolean {
         // Agrupar, ordenar e indexar una biblioteca grande es CPU pura: fuera
         // del hilo principal y fuera del lambda CAS de `update` (que puede
         // reintentarse).
         val albumOrder = _state.value.albumOrder
         val albumSort = _state.value.albumSort
         val (grouped, sortedKeys) = withContext(Dispatchers.Default) {
-            val g = AlbumGrouper.groupByAlbum(newSongs)
+            val g = AlbumGrouper.groupByAlbum(newSongs).let { plain -> if (art.isEmpty()) plain else plain.mapValues { withArt(it.value, art) } }
             g to AlbumGrouper.sortedAlbumKeys(g, albumOrder, albumSort)
         }
-        if (gen != enrichGen) return
+        if (!valid()) return false
         pendingArt.clear()
         artFlushJob?.cancel()
         updateState {
             it.copy(
                 songs = newSongs,
                 grouped = grouped,
-                coversReady = false,
+                coversReady = keepCovers && it.coversReady,
+                // Song solo compara la ruta: sin esto, un cambio de etiquetas no se vería.
+                artVersion = it.artVersion + 1,
                 sortedAlbumKeys = if (it.albumOrder == albumOrder && it.albumSort == albumSort) {
                     sortedKeys
                 } else {
@@ -420,25 +465,30 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // Catálogo = biblioteca actual: el panel de artista del reproductor
         // agrupa desde aquí y antes solo veía las canciones ya reproducidas.
         PlaybackCatalog.replaceAll(_state.value.grouped.values.flatten())
+        application.appScope.launch { Backup.relink(application, newSongs) }
         // La web del ordenador ve la misma biblioteca que la pantalla.
         RemoteLibrary.publish(newSongs, grouped)
-        restoreCachedArt(gen)
-        // Antes de extraer: el enriquecimiento salta los álbumes que ya
-        // tienen portada en `grouped`.
-        flushArt()
-        if (gen == enrichGen) updateState { it.copy(coversReady = true) }
-        enrichAlbumArt(gen)
-        flushArt()
+        return true
     }
 
-    /** Índice de búsqueda y lista de artistas de la biblioteca actual. */
+    /** Cada canción con su portada; las que no tienen, con la de su álbum. */
+    private fun withArt(songs: List<Song>, art: Map<String, ByteArray>): List<Song> {
+        val shared = songs.firstNotNullOfOrNull { art[it.path] } ?: return songs
+        return songs.map { it.copy(albumArt = art[it.path] ?: shared) }
+    }
+
+    private fun MainUiState.artByPath(): HashMap<String, ByteArray> {
+        val out = HashMap<String, ByteArray>(songs.size * 2)
+        for (album in grouped.values) for (s in album) s.albumArt?.let { out[s.path] = it }
+        return out
+    }
+
+    /** Índice de búsqueda de la biblioteca actual. */
     private suspend fun rebuildIndex() {
         val snapshot = _state.value
-        val artists = withContext(Dispatchers.Default) {
+        withContext(Dispatchers.Default) {
             librarySearch.rebuild(snapshot.sortedAlbumKeys, snapshot.grouped, snapshot.songs.size)
-            librarySearch.allArtists()
         }
-        updateState { it.copy(artists = artists) }
     }
 
     // ---- Album art: disk cache + enrichment ----
@@ -538,13 +588,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     private fun MainUiState.songsWithArt(): List<Song> {
         if (songs.isEmpty()) return songs
-        val artByPath = HashMap<String, ByteArray>(songs.size * 2)
-        for ((_, albumSongs) in grouped) {
-            for (s in albumSongs) {
-                val art = s.albumArt
-                if (art != null) artByPath[s.path] = art
-            }
-        }
+        val artByPath = artByPath()
         if (artByPath.isEmpty()) return songs
         return songs.map { s ->
             if (s.albumArt != null) s else artByPath[s.path]?.let { s.copy(albumArt = it) } ?: s
@@ -717,7 +761,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun coverFromImage(uri: android.net.Uri): ByteArray? =
         withContext(Dispatchers.IO) { playlistCovers.squareJpeg(uri, COVER_SIZE) }
 
-    /** Escribe las etiquetas en los archivos y relee la biblioteca. */
+    /**
+     * Enseña los cambios al momento, los escribe en los archivos y relee la
+     * biblioteca; lo que no se pudo guardar vuelve a como estaba.
+     */
     fun editTags(edits: List<TagEditor.Edit>) {
         val pending = edits.filterNot { it.changes.isEmpty }
         if (pending.isEmpty()) return
@@ -727,8 +774,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     UiEvent.ShowNotification("Guardando ${pending.size} canciones…", Icons.Rounded.Edit, durationMs = 2500),
                 )
             }
+            showEdits(pending)
             val result = tagEditor.apply(pending, prefs.getTreeUri())
-            if (result.edited.isNotEmpty()) afterTagEdit(result.edited)
+            for (edit in result.edited) if (edit.changes.cover != CoverChange.Keep) artCache.forgetSong(edit.song)
+            if (result.failed.isNotEmpty()) undoEdits(result.failed) else if (result.edited.isNotEmpty()) reloadLibrary()
+            connection.launch { refreshSongs() }
             result.request?.let { writeRequestChannel.send(it) }
             val failed = result.failed.size
             val edited = result.edited.size
@@ -751,17 +801,58 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Respuesta al permiso del sistema: con él, se reintenta. */
     fun onWriteRequestResult(request: TagEditor.WriteRequest, accepted: Boolean) {
-        if (accepted) editTags(request.edits)
+        if (accepted) editTags(request.edits) else undoEdits(request.edits)
     }
 
-    private suspend fun afterTagEdit(edited: List<TagEditor.Edit>) {
+    /** Los cambios en pantalla, la cola y la notificación, antes de tocar los archivos. */
+    private suspend fun showEdits(edits: List<TagEditor.Edit>) {
+        val changes = edits.associate { it.song.path to it.changes }
+        val before = _state.value
+        val art = before.artByPath()
+        for ((path, change) in changes) when (val cover = change.cover) {
+            CoverChange.Keep -> Unit
+            CoverChange.Remove -> art.remove(path)
+            is CoverChange.Replace -> art[path] = cover.jpeg
+        }
+        showLibrary(before.songs.map { s -> changes[s.path]?.let(s::withTags) ?: s }, art, keepCovers = true)
+        val after = _state.value
         // Portada nueva o quitada: la de la caché ya no vale.
-        val coverPaths = edited.filter { it.changes.cover != CoverChange.Keep }.mapTo(HashSet()) { it.song.path }
+        val coverPaths = changes.filterValues { it.cover != CoverChange.Keep }.keys
         if (coverPaths.isNotEmpty()) {
-            for ((key, albumSongs) in _state.value.grouped) {
-                if (albumSongs.any { it.path in coverPaths }) artCache.removeAlbumArt(key, Artists.albumArtistFor(albumSongs))
+            for ((key, songs) in before.grouped.entries + after.grouped.entries) {
+                if (songs.any { it.path in coverPaths }) artCache.removeAlbumArt(key, Artists.albumArtistFor(songs))
             }
         }
+        keepAlbumPlaces(before.grouped, after.grouped)
+        if (after.searching && after.searchQuery.isNotEmpty()) updateSearchQuery(after.searchQuery)
+        connection.launch { refreshSongs() }
+        val current = PlayerBus.currentSong?.path
+        if (current != null && current in coverPaths) AuraPalette.updateForArt(art[current])
+    }
+
+    /** Un álbum renombrado conserva su sitio en el orden a mano. */
+    private suspend fun keepAlbumPlaces(before: Map<String, List<Song>>, after: Map<String, List<Song>>) {
+        val order = _state.value.albumOrder
+        val renamed = order.map { key ->
+            if (key in after) key else before[key]?.let { liveAlbum(key, it, after) }?.first?.takeIf { it !in order } ?: key
+        }.distinct()
+        if (renamed == order) return
+        prefs.saveAlbumOrder(renamed)
+        updateState { it.copy(albumOrder = renamed) }
+    }
+
+    /** No se guardaron: se vuelve a lo que dicen los archivos. */
+    private fun undoEdits(edits: List<TagEditor.Edit>) {
+        for (edit in edits) if (edit.changes.cover != CoverChange.Keep) artToReread += edit.song.path
+        reloadLibrary()
+        viewModelScope.launch {
+            libraryLoadJob?.join()
+            connection.launch { refreshSongs() }
+        }
+    }
+
+    /** Relee la biblioteca de donde vino, sin parpadeos. */
+    private fun reloadLibrary() {
         val treeUri = prefs.getTreeUri()
         val paths = prefs.getFilePaths()
         when {
@@ -918,7 +1009,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         updateState { it.copy(playlists = list) }
     }
 
+    fun setStartScreen(screen: StartScreen) {
+        viewModelScope.launch { prefs.setStartScreen(screen) }
+        updateState { it.copy(startScreen = screen) }
+    }
+
     fun setTab(tab: ViewTab) {
+        prefs.saveLastTab(tab)
         updateState { it.copy(currentTab = tab) }
     }
 

@@ -738,10 +738,10 @@ fun AddSongsSheet(
     var query by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
     // Texto normalizado una vez por canción: filtrar al teclear es barato.
-    val haystack = remember(library) {
+    val haystack = remember(System.identityHashCode(library)) {
         library.map { normSearch(listOfNotNull(it.displayTitle, it.artist, it.album).joinToString(" ")) }
     }
-    val visible = remember(library, haystack, query) {
+    val visible = remember(haystack, query) {
         val terms = normSearch(query).split(' ').filter { it.isNotEmpty() }
         if (terms.isEmpty()) library
         else library.filterIndexed { i, _ -> terms.all { it in haystack[i] } }

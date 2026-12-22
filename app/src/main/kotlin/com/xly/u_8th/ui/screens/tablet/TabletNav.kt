@@ -16,7 +16,6 @@ fun isTabletLayout(): Boolean = LocalConfiguration.current.smallestScreenWidthDp
 sealed interface TabletRoute {
     data object Home : TabletRoute
     data object Albums : TabletRoute
-    data object Artists : TabletRoute
     data object Songs : TabletRoute
     data object Now : TabletRoute
     data object Search : TabletRoute
@@ -26,8 +25,8 @@ sealed interface TabletRoute {
 }
 
 /** Historial del panel central: la barra lateral lo reinicia, los enlaces apilan. */
-class TabletNav {
-    val stack = mutableStateListOf<TabletRoute>(TabletRoute.Home)
+class TabletNav(start: TabletRoute = TabletRoute.Home) {
+    val stack = mutableStateListOf(start)
 
     val current: TabletRoute get() = stack.last()
     val canGoBack: Boolean get() = stack.size > 1
@@ -43,6 +42,12 @@ class TabletNav {
     fun root(route: TabletRoute) {
         stack.clear()
         stack.add(route)
+    }
+
+    /** El álbum [old] cambió de nombre con su vista abierta. */
+    fun rename(old: String, new: String) {
+        val i = stack.indexOf(TabletRoute.Album(old))
+        if (i >= 0) stack[i] = TabletRoute.Album(new)
     }
 
     fun back() {

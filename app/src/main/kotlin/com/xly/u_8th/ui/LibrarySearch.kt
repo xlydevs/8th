@@ -74,12 +74,6 @@ class LibrarySearch {
         artistIndex = buildArtistIndex(idx.map { it.song }, grouped)
     }
 
-    /**
-     * Todos los artistas para su pestaña: primero los que tienen algún álbum,
-     * luego los de colaboraciones y canciones sueltas; cada grupo por nombre.
-     */
-    fun allArtists(): List<ArtistHit> = artistIndex.sortedWith(compareBy({ it.albumCount == 0 }, { it.key }))
-
     /** Pares (álbum, canción) del índice, en el orden del grid. */
     fun entries(): List<Pair<String, Song>> = index.map { it.albumKey to it.song }
 

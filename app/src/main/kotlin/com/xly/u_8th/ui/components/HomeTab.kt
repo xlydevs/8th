@@ -23,8 +23,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Album
-import androidx.compose.material.icons.rounded.BarChart
-import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,7 +30,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -41,7 +38,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xly.u_8th.data.Artists
 import com.xly.u_8th.domain.LibraryInsights
-import com.xly.u_8th.domain.ListeningStats
 import com.xly.u_8th.domain.Song
 import com.xly.u_8th.ui.theme.EighthTheme
 import com.xly.u_8th.ui.theme.animatedAura
@@ -54,14 +50,12 @@ import com.xly.u_8th.util.AppStrings
 @Composable
 fun HomeTab(
     insights: LibraryInsights,
-    monthStats: ListeningStats,
     grouped: Map<String, List<Song>>,
     songsByPath: Map<String, Song>,
     playingAlbumKey: String?,
     currentSongUri: String?,
     onOpenAlbum: (String, List<Song>) -> Unit,
     onPlaySongs: (label: String, songs: List<Song>, index: Int) -> Unit,
-    onOpenStats: () -> Unit,
     modifier: Modifier = Modifier,
     sidePadding: Dp = 16.dp,
     topPadding: Dp = 8.dp,
@@ -76,9 +70,6 @@ fun HomeTab(
         // este una sección que llega después quedaba escondida por arriba.
         item(key = "top") { Spacer(Modifier.height(topPadding)) }
         albums("recent", "Seguir escuchando", null, insights.recentAlbums, grouped, playingAlbumKey, sidePadding, onOpenAlbum)
-        item(key = "stats") {
-            StatsCard(monthStats, onOpenStats, Modifier.padding(start = sidePadding, end = sidePadding, bottom = 26.dp))
-        }
         if (topSongs.isNotEmpty()) {
             item(key = "h:top") {
                 SectionHeading(
@@ -163,7 +154,7 @@ private fun AlbumCard(title: String, songs: List<Song>, playing: Boolean, onClic
             overflow = TextOverflow.Ellipsis,
         )
         Text(
-            remember(songs) { Artists.albumArtistFor(songs) } ?: AppStrings.UNKNOWN,
+            remember(System.identityHashCode(songs)) { Artists.albumArtistFor(songs) } ?: AppStrings.UNKNOWN,
             fontSize = 12.sp,
             color = EighthTheme.TextSecondary,
             maxLines = 1,
@@ -207,42 +198,18 @@ private fun TopSongRow(song: Song, isCurrent: Boolean, onClick: () -> Unit, modi
     }
 }
 
-/** Resumen del mes; lleva a las estadísticas completas. */
+
+/** Título de sección dentro de una pestaña, con explicación opcional. */
 @Composable
-private fun StatsCard(stats: ListeningStats, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val accent = EighthTheme.accent(animatedAura())
-    Row(
-        modifier
-            .fillMaxWidth()
-            .pressClickable(pressedScale = 0.98f, onClick = onClick)
-            .clip(RoundedCornerShape(EighthTheme.RadiusL))
-            .background(Color.White.copy(alpha = 0.06f))
-            .padding(horizontal = 14.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        TintedIconBadge(Icons.Rounded.BarChart, accent)
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                if (stats.isEmpty) "Tus estadísticas" else "${formatListLength(stats.listenedMs)} este mes",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = (-0.3).sp,
-                color = EighthTheme.TextPrimary,
-            )
-            val artist = stats.artists.firstOrNull()?.name
-            Text(
-                when {
-                    stats.isEmpty -> "Se llenan solas según escuchas"
-                    artist != null -> "Sobre todo, $artist"
-                    else -> "Ver tus estadísticas"
-                },
-                fontSize = 13.sp,
-                color = EighthTheme.TextSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Icon(Icons.Rounded.ChevronRight, null, tint = EighthTheme.TextTertiary, modifier = Modifier.size(20.dp))
+fun SectionHeading(title: String, modifier: Modifier = Modifier, detail: String? = null) {
+    Column(modifier) {
+        Text(
+            title,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = (-0.4).sp,
+            color = EighthTheme.TextPrimary,
+        )
+        if (detail != null) Text(detail, fontSize = 12.5.sp, color = EighthTheme.TextSecondary)
     }
 }

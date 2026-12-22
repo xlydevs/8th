@@ -38,7 +38,6 @@ import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Search
@@ -128,7 +127,6 @@ internal fun TabletSidebar(
         Spacer(Modifier.height(14.dp))
         NavItem(Icons.Rounded.Home, "Inicio", current == TabletRoute.Home) { goRoot(TabletRoute.Home) }
         NavItem(Icons.Rounded.Album, "Álbumes", current == TabletRoute.Albums) { goRoot(TabletRoute.Albums) }
-        NavItem(Icons.Rounded.Person, "Artistas", current == TabletRoute.Artists) { goRoot(TabletRoute.Artists) }
         NavItem(Icons.Rounded.MusicNote, "Canciones", current == TabletRoute.Songs) { goRoot(TabletRoute.Songs) }
         NavItem(Icons.Rounded.Equalizer, "Reproduciendo", current == TabletRoute.Now) { goRoot(TabletRoute.Now) }
         Row(Modifier.fillMaxWidth().padding(start = 10.dp, top = 20.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -25,6 +25,7 @@ import com.xly.u_8th.ui.theme.EighthTheme
 @Composable
 fun EmptyState(
     onPickFolder: () -> Unit,
+    onImport: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -63,6 +64,8 @@ fun EmptyState(
                 icon = Icons.Rounded.FolderOpen,
                 primary = true,
             )
+            Spacer(Modifier.height(10.dp))
+            PillButton("Importar una copia", onImport)
         }
     }
 }

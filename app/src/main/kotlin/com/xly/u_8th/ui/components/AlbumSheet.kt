@@ -51,6 +51,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.xly.u_8th.data.LOOSE_SONGS_TITLE
 import com.xly.u_8th.domain.Song
 import com.xly.u_8th.ui.LibrarySearch
 import com.xly.u_8th.ui.theme.EighthTheme
@@ -97,7 +98,7 @@ fun AlbumDetailsSheet(
     val collapse = rememberSheetCollapseState(listState)
     // Pista "propia": quita el número de disco que MediaStore codifica
     // como disco * 1000 + pista. Sin número, la posición en el álbum.
-    val trackNumbers = remember(albumSongs) {
+    val trackNumbers = remember(System.identityHashCode(albumSongs)) {
         albumSongs.mapIndexed { i, song -> song.trackNumber?.rem(1000)?.takeIf { it > 0 } ?: (i + 1) }
     }
     val albumArtistKey = remember(artistName) { artistName?.trim()?.lowercase() }
@@ -367,9 +368,9 @@ fun ArtistAlbumsSheet(
     onPlayArtistShuffled: (String, List<Song>) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val artistSongs = remember(albums, looseSongs) { albums.flatMap { it.second } + looseSongs }
+    val artistSongs = remember(System.identityHashCode(albums), System.identityHashCode(looseSongs)) { albums.flatMap { it.second } + looseSongs }
     // Foto del artista: portada de su primer álbum (o de una canción suelta).
-    val photoArt = remember(albums, looseSongs) {
+    val photoArt = remember(System.identityHashCode(albums), System.identityHashCode(looseSongs)) {
         albums.firstNotNullOfOrNull { (_, s) -> s.firstOrNull { it.albumArt != null }?.albumArt }
             ?: looseSongs.firstOrNull { it.albumArt != null }?.albumArt
     }
@@ -464,9 +465,6 @@ fun ArtistAlbumsSheet(
         }
     }
 }
-
-/** Título de la fila (y de la ficha) con las canciones fuera de álbumes. */
-private const val LOOSE_SONGS_TITLE = "Fuera de álbumes"
 
 private fun countLabel(n: Int, one: String, many: String): String = if (n == 1) "1 $one" else "$n $many"
 

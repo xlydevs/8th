@@ -103,7 +103,6 @@ private fun TabPill(
             when (tab) {
                 ViewTab.HOME -> "Inicio"
                 ViewTab.ALBUMS -> "Álbumes"
-                ViewTab.ARTISTS -> "Artistas"
                 ViewTab.SONGS -> "Canciones"
                 ViewTab.PLAYLISTS -> "Listas"
             },

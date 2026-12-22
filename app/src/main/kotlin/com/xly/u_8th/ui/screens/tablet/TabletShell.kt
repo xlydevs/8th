@@ -59,7 +59,6 @@ internal fun BoxScope.TabletShell(
     onSearchChange: (String) -> Unit,
     onCreatePlaylist: () -> Unit,
     onSettings: () -> Unit,
-    onStats: () -> Unit,
     queueOpen: Boolean,
     onQueueOpenChange: (Boolean) -> Unit,
     queueContent: @Composable (Modifier) -> Unit,
@@ -99,8 +98,7 @@ internal fun BoxScope.TabletShell(
                 ) { route ->
                     holder.SaveableStateProvider(route.toString()) {
                         when (route) {
-                            TabletRoute.Home -> HomeView(lib, nav, actions, onStats)
-                            TabletRoute.Artists -> ArtistsView(lib, nav)
+                            TabletRoute.Home -> HomeView(lib, nav, actions)
                             TabletRoute.Albums -> AlbumsView(lib, nav, actions)
                             TabletRoute.Songs -> SongsView(lib, nav, actions)
                             TabletRoute.Now -> NowView(song, lib, nav)

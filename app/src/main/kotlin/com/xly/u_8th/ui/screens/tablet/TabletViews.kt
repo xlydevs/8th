@@ -45,10 +45,7 @@ import com.xly.u_8th.data.AlbumGrouper
 import com.xly.u_8th.data.Artists
 import com.xly.u_8th.util.AppStrings
 import com.xly.u_8th.domain.LibraryInsights
-import com.xly.u_8th.domain.ListeningStats
 import com.xly.u_8th.domain.Playlist
-import com.xly.u_8th.ui.ArtistHit
-import com.xly.u_8th.ui.components.ArtistsTab
 import com.xly.u_8th.ui.components.HomeTab
 import com.xly.u_8th.ui.components.emptyPlaylistText
 import com.xly.u_8th.ui.components.isAutomatic
@@ -80,8 +77,6 @@ internal class TabletLibrary(
     val playingAlbumKey: String?,
     val gridColumns: Int?,
     val insights: LibraryInsights,
-    val monthStats: ListeningStats,
-    val artists: List<ArtistHit>,
 ) {
     /** Clave de álbum (la del grid) de cada canción, para los enlaces. */
     val albumKeyByPath: Map<String, String> by lazy {
@@ -145,7 +140,7 @@ private fun LazyGridScope.albumCells(
         Box(Modifier.padding(bottom = 20.dp)) {
             AlbumCell(
                 title = key,
-                artist = remember(songs) { Artists.albumArtistFor(songs) },
+                artist = remember(System.identityHashCode(songs)) { Artists.albumArtistFor(songs) },
                 art = lib.coverOf(key),
                 playing = key == lib.playingAlbumKey,
                 onOpen = { nav.go(TabletRoute.Album(key)) },
@@ -190,33 +185,18 @@ private fun LazyGridScope.trackRows(
 }
 
 @Composable
-internal fun HomeView(lib: TabletLibrary, nav: TabletNav, actions: TabletActions, onStats: () -> Unit) {
+internal fun HomeView(lib: TabletLibrary, nav: TabletNav, actions: TabletActions) {
     HomeTab(
         insights = lib.insights,
-        monthStats = lib.monthStats,
         grouped = lib.grouped,
         songsByPath = lib.songsByPath,
         playingAlbumKey = lib.playingAlbumKey,
         currentSongUri = lib.currentSongUri,
         onOpenAlbum = { key, _ -> nav.go(TabletRoute.Album(key)) },
         onPlaySongs = { label, songs, index -> actions.play(label, songs, index) },
-        onOpenStats = onStats,
         sidePadding = ViewPadding,
         topPadding = 26.dp,
         bottomContentPadding = ContentBottomInset,
-    )
-}
-
-@Composable
-internal fun ArtistsView(lib: TabletLibrary, nav: TabletNav) {
-    ArtistsTab(
-        artists = lib.artists,
-        coverOf = { key -> key?.let { lib.coverOf(it) } },
-        onOpen = { nav.go(TabletRoute.Artist(it.name)) },
-        sidePadding = ViewPadding,
-        topPadding = 26.dp,
-        bottomContentPadding = ContentBottomInset,
-        header = { ViewHead("Artistas", countLabel(lib.artists.size, "artista", "artistas")) },
     )
 }
 
@@ -276,7 +256,7 @@ internal fun AlbumView(key: String, lib: TabletLibrary, nav: TabletNav, actions:
         EmptyView("Álbum no encontrado")
         return
     }
-    val artist = remember(songs) { Artists.albumArtistFor(songs) }
+    val artist = remember(System.identityHashCode(songs)) { Artists.albumArtistFor(songs) }
     ViewGrid(lib.gridColumns) { wide ->
         full("back") { BackLink { nav.back() } }
         full("hero") {
@@ -314,13 +294,13 @@ internal fun AlbumView(key: String, lib: TabletLibrary, nav: TabletNav, actions:
 @Composable
 internal fun ArtistView(name: String, lib: TabletLibrary, nav: TabletNav, actions: TabletActions) {
     val display = remember(name) { Artists.displayName(name) }
-    val albums = remember(name, lib.grouped) { Artists.albumsOf(name, lib.grouped) }
-    val loose = remember(name, lib.grouped) { Artists.looseSongsOf(name, lib.grouped) }
+    val albums = remember(name, System.identityHashCode(lib.grouped)) { Artists.albumsOf(name, lib.grouped) }
+    val loose = remember(name, System.identityHashCode(lib.grouped)) { Artists.looseSongsOf(name, lib.grouped) }
     if (albums.isEmpty() && loose.isEmpty()) {
         EmptyView("Artista no encontrado")
         return
     }
-    val all = remember(albums, loose) { albums.flatMap { it.second } + loose }
+    val all = remember(name, System.identityHashCode(lib.grouped)) { albums.flatMap { it.second } + loose }
     val art = albums.firstNotNullOfOrNull { (k, _) -> lib.coverOf(k) } ?: loose.firstOrNull { it.albumArt != null }?.albumArt
     ViewGrid(lib.gridColumns) { wide ->
         full("back") { BackLink { nav.back() } }

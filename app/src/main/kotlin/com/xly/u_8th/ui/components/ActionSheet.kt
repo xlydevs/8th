@@ -57,6 +57,7 @@ fun ActionSheetHeader(
     title: String,
     subtitle: String?,
     art: (@Composable () -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     Row(
         Modifier
@@ -88,6 +89,7 @@ fun ActionSheetHeader(
                 )
             }
         }
+        trailing?.invoke()
     }
 }
 

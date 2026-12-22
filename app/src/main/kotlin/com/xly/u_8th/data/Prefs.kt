@@ -4,6 +4,8 @@ import android.content.Context
 import com.xly.u_8th.domain.AlbumSort
 import com.xly.u_8th.domain.Playlist
 import com.xly.u_8th.domain.PlaylistCodec
+import com.xly.u_8th.domain.StartScreen
+import com.xly.u_8th.domain.ViewTab
 import androidx.core.content.edit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -96,6 +98,23 @@ class Prefs(context: Context) {
         prefs.edit { putString(KEY_ALBUM_SORT, sort.name) }
     }
 
+    // ---- start_screen ----
+
+    fun getStartScreen(): StartScreen =
+        StartScreen.entries.firstOrNull { it.name == prefs.getString(KEY_START_SCREEN, null) } ?: StartScreen.HOME
+
+    suspend fun setStartScreen(screen: StartScreen) = withContext(Dispatchers.IO) {
+        prefs.edit { putString(KEY_START_SCREEN, screen.name) }
+    }
+
+    fun saveLastTab(tab: ViewTab) = prefs.edit { putString(KEY_LAST_TAB, tab.name) }
+
+    /** Pestaña con la que abrir la app. */
+    fun startTab(): ViewTab =
+        getStartScreen().tab
+            ?: ViewTab.entries.firstOrNull { it.name == prefs.getString(KEY_LAST_TAB, null) }
+            ?: ViewTab.HOME
+
     // ---- playlists ----
 
     fun getPlaylists(): List<Playlist> = PlaylistCodec.decode(prefs.getString(KEY_PLAYLISTS, null))
@@ -170,6 +189,8 @@ class Prefs(context: Context) {
         private const val KEY_ALBUM_ORDER = "album_order"
         private const val KEY_GRID_COLUMNS = "grid_columns"
         private const val KEY_ALBUM_SORT = "album_sort"
+        private const val KEY_START_SCREEN = "start_screen"
+        private const val KEY_LAST_TAB = "last_tab"
         private const val KEY_CROSSFADE_SEC = "crossfade_sec"
         const val MAX_CROSSFADE_SEC = 12
         private const val KEY_PLAYLISTS = "playlists"
