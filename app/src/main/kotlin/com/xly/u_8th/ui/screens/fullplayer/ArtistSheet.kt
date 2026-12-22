@@ -1,5 +1,7 @@
 package com.xly.u_8th.ui.screens.fullplayer
 
+import androidx.compose.runtime.LaunchedEffect
+import com.xly.u_8th.data.liveAlbum
 import com.xly.u_8th.ui.components.AlbumDetailsSheet
 import com.xly.u_8th.ui.components.ArtistAlbumsSheet
 import androidx.compose.runtime.mutableStateOf
@@ -17,6 +19,19 @@ import com.xly.u_8th.playback.PlaybackCatalog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+/** Sin equals a propósito: dos agrupados con otras etiquetas serían "iguales" (Song compara la ruta). */
+private class Albums(val grouped: Map<String, List<Song>>)
+
+/** El catálogo agrupado por álbumes, fuera del hilo principal y al día; null hasta tenerlo. */
+@Composable
+private fun rememberCatalogAlbums(): Map<String, List<Song>>? {
+    val revision by PlaybackCatalog.revision.collectAsStateWithLifecycle()
+    val albums by produceState<Albums?>(null, revision) {
+        value = withContext(Dispatchers.Default) { Albums(AlbumGrouper.groupByAlbum(PlaybackCatalog.contents())) }
+    }
+    return albums?.grouped
+}
+
 /**
  * Panel de artista del reproductor: el mismo [ArtistAlbumsSheet] de la
  * pantalla principal, con los álbumes agrupados desde [PlaybackCatalog]
@@ -29,26 +44,20 @@ fun ArtistSheetForFullPlayer(
     onDismiss: () -> Unit,
 ) {
     val connection = rememberPlayerConnection()
-    val catalogRevision by PlaybackCatalog.revision.collectAsStateWithLifecycle()
-    // Reagrupar TODO el catálogo dentro de la composición bloqueaba el hilo
-    // principal; con la revisión como clave no se queda obsoleto mientras
-    // el panel siga abierto.
-    // Álbumes y canciones fuera de ellos, del mismo agrupado.
-    val artistContent by produceState(
-        initialValue = emptyList<Pair<String, List<Song>>>() to emptyList<Song>(),
-        key1 = artist,
-        key2 = catalogRevision,
-    ) {
-        value = withContext(Dispatchers.Default) {
-            val grouped = AlbumGrouper.groupByAlbum(PlaybackCatalog.contents())
-            Artists.albumsOf(artist, grouped) to Artists.looseSongsOf(artist, grouped)
-        }
+    val grouped = rememberCatalogAlbums()
+    val (albums, looseSongs) = remember(artist, System.identityHashCode(grouped)) {
+        if (grouped == null) emptyList<Pair<String, List<Song>>>() to emptyList()
+        else Artists.albumsOf(artist, grouped) to Artists.looseSongsOf(artist, grouped)
     }
-    val (albums, looseSongs) = artistContent
     val queue by PlayerBus.queue.collectAsStateWithLifecycle()
     val queueIndex by PlayerBus.queueIndex.collectAsStateWithLifecycle()
     var openAlbum by remember(artist) { mutableStateOf<Pair<String, List<Song>>?>(null) }
-    val album = openAlbum
+    val opened = openAlbum
+    // Contra la biblioteca de ahora: los cambios de etiquetas se ven al momento.
+    val album = remember(opened, System.identityHashCode(grouped)) {
+        if (opened == null || grouped == null) opened else liveAlbum(opened.first, opened.second, grouped)
+    }
+    LaunchedEffect(album) { openAlbum = album }
     if (album == null) {
         ArtistAlbumsSheet(
             artist = remember(artist) { Artists.displayName(artist) },
@@ -98,17 +107,9 @@ fun AlbumSheetForFullPlayer(
     onDismiss: () -> Unit,
 ) {
     val connection = rememberPlayerConnection()
-    val catalogRevision by PlaybackCatalog.revision.collectAsStateWithLifecycle()
-    val album by produceState<Pair<String, List<Song>>?>(
-        initialValue = null,
-        key1 = song.playUri,
-        key2 = catalogRevision,
-    ) {
-        value = withContext(Dispatchers.Default) {
-            AlbumGrouper.groupByAlbum(PlaybackCatalog.contents()).entries
-                .firstOrNull { (_, songs) -> songs.any { it.playUri == song.playUri } }
-                ?.toPair()
-        }
+    val grouped = rememberCatalogAlbums()
+    val album = remember(song.playUri, System.identityHashCode(grouped)) {
+        grouped?.entries?.firstOrNull { (_, songs) -> songs.any { it.playUri == song.playUri } }?.toPair()
     }
     val queue by PlayerBus.queue.collectAsStateWithLifecycle()
     val queueIndex by PlayerBus.queueIndex.collectAsStateWithLifecycle()

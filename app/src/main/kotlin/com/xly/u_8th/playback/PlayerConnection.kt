@@ -197,6 +197,9 @@ class PlayerConnection private constructor(private val context: Context, private
 
     suspend fun refreshArt() = sendCustom(PlaybackService.ACTION_REFRESH_ART) {}
 
+    /** Las etiquetas de la biblioteca han cambiado: cola y notificación las releen del catálogo. */
+    suspend fun refreshSongs() = sendCustom(PlaybackService.ACTION_REFRESH_SONGS) {}
+
     /** "Aleatorio Todo" over the whole library; handled service-side. */
     suspend fun shuffleAll() = sendCustom(PlaybackService.ACTION_SHUFFLE_ALL) {}
 

@@ -457,6 +457,7 @@ class PlaybackService : MediaLibraryService() {
                     .add(SessionCommand(ACTION_SET_SHUFFLE, Bundle.EMPTY))
                     .add(SessionCommand(ACTION_CYCLE_LOOP, Bundle.EMPTY))
                     .add(SessionCommand(ACTION_REFRESH_ART, Bundle.EMPTY))
+                    .add(SessionCommand(ACTION_REFRESH_SONGS, Bundle.EMPTY))
                     .add(SessionCommand(ACTION_SHUFFLE_ALL, Bundle.EMPTY))
                     .add(SessionCommand(ACTION_TOGGLE_SHUFFLE, Bundle.EMPTY))
                     .build()
@@ -610,7 +611,7 @@ class PlaybackService : MediaLibraryService() {
 
     /** false = argumentos inválidos (p. ej. token de cola caducado). */
     private fun handleCustomCommand(action: String, args: Bundle): Boolean {
-        if (action != ACTION_REFRESH_ART) newCommand()
+        if (action != ACTION_REFRESH_ART && action != ACTION_REFRESH_SONGS) newCommand()
         when (action) {
             ACTION_PLAY_URIS -> {
                 // La cola la deja PlayerConnection en el catálogo; un token
@@ -665,6 +666,12 @@ class PlaybackService : MediaLibraryService() {
             }
 
             ACTION_REFRESH_ART -> resolveArtworkForCurrent()
+
+            ACTION_REFRESH_SONGS -> {
+                queueManager.refreshSongs { it.withCatalogArt() }
+                resolveArtworkForCurrent()
+                pushFullState()
+            }
 
             ACTION_SHUFFLE_ALL -> shuffleAll()
 
@@ -929,6 +936,7 @@ class PlaybackService : MediaLibraryService() {
         const val ACTION_SET_SHUFFLE = "com.xly.u_8th.SET_SHUFFLE"
         const val ACTION_CYCLE_LOOP = "com.xly.u_8th.CYCLE_LOOP"
         const val ACTION_REFRESH_ART = "com.xly.u_8th.REFRESH_ART"
+        const val ACTION_REFRESH_SONGS = "com.xly.u_8th.REFRESH_ART_SONGS"
         const val ACTION_SHUFFLE_ALL = "com.xly.u_8th.SHUFFLE_ALL"
         const val ACTION_TOGGLE_SHUFFLE = "com.xly.u_8th.TOGGLE_SHUFFLE"
 

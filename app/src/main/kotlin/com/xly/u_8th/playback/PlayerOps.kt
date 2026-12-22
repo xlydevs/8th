@@ -63,6 +63,9 @@ interface PlayerOps {
 
     fun setRepeatMode(mode: LoopMode)
 
+    /** Lleva a los elementos ya cargados las etiquetas de [songs] que hayan cambiado. */
+    fun refreshMetadata(songs: List<Song>) {}
+
     /** Re-publishes the current item's metadata with resolved artwork. */
     fun setMediaItemArtwork(song: Song)
 }

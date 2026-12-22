@@ -51,6 +51,33 @@ class TagChanges(val fields: Map<TagField, String>, val cover: CoverChange = Cov
 }
 
 /**
+ * La canción como quedará con [changes]: la pantalla la enseña al guardar,
+ * sin esperar a que se escriba el archivo y el sistema lo relea.
+ */
+fun Song.withTags(changes: TagChanges): Song {
+    fun tag(field: TagField, now: String?): String? =
+        if (field in changes.fields) changes.fields[field]?.trim()?.ifEmpty { null } else now
+    val album = tag(TagField.ALBUM, album)
+    return copy(
+        title = tag(TagField.TITLE, title),
+        artist = MetadataFixes.artistFor(album, tag(TagField.ARTIST, artist)),
+        album = album,
+        year = if (TagField.YEAR in changes.fields) tag(TagField.YEAR, null)?.take(4)?.toIntOrNull() else year,
+        // MediaStore codifica disco * 1000 + pista: el disco se conserva.
+        trackNumber = if (TagField.TRACK in changes.fields) {
+            tag(TagField.TRACK, null)?.toIntOrNull()?.takeIf { it > 0 }?.let { it + (trackNumber ?: 0) / 1000 * 1000 }
+        } else {
+            trackNumber
+        },
+        albumArt = when (val cover = changes.cover) {
+            CoverChange.Keep -> albumArt
+            CoverChange.Remove -> null
+            is CoverChange.Replace -> cover.jpeg
+        },
+    )
+}
+
+/**
  * Reescribe las etiquetas y la portada de los archivos con jaudiotagger (el
  * audio no se toca).
  *

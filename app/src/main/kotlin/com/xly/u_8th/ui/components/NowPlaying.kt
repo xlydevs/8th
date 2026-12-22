@@ -42,9 +42,8 @@ import com.xly.u_8th.ui.theme.EighthTheme
  */
 @Composable
 fun Song.rememberWithCatalogArt(): Song {
-    if (albumArt != null) return this
     val revision by PlaybackCatalog.revision.collectAsStateWithLifecycle()
-    return remember(this, revision) { withCatalogArt() }
+    return remember(this, System.identityHashCode(albumArt), revision) { withCatalogArt() }
 }
 
 /**

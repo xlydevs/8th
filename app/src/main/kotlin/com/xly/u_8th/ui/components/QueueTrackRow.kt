@@ -66,6 +66,7 @@ fun QueueTrackRow(
     val endDrag by rememberUpdatedState(onEndDrag)
     val tap by rememberUpdatedState(onTap)
     val rowShape = RoundedCornerShape(EighthTheme.RadiusM)
+    val shown = song.rememberWithCatalogArt()
     Box(
         Modifier
             .zIndex(if (isDragging) 1f else 0f)
@@ -146,7 +147,7 @@ fun QueueTrackRow(
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    song.displayTitle,
+                    shown.displayTitle,
                     color = if (isPlaying) accent else EighthTheme.TextPrimary,
                     fontSize = 15.sp,
                     fontWeight = if (isPlaying) FontWeight.SemiBold else FontWeight.Medium,
@@ -155,7 +156,7 @@ fun QueueTrackRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    song.artist ?: song.album ?: AppStrings.UNKNOWN,
+                    shown.artist ?: shown.album ?: AppStrings.UNKNOWN,
                     color = EighthTheme.TextSecondary,
                     fontSize = 12.sp,
                     maxLines = 1,

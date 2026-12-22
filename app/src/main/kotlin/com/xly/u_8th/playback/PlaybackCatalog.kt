@@ -73,8 +73,10 @@ object PlaybackCatalog {
 }
 
 /**
- * La misma canción con portada del catálogo si a esta le falta (p. ej. una
- * cola restaurada: la sesión guardada no incluye los bytes de la portada).
+ * La canción tal como está ahora en la biblioteca (etiquetas editadas,
+ * portada). La cola guarda la que se encoló y una restaurada no trae portada.
  */
-fun Song.withCatalogArt(): Song =
-    if (albumArt != null) this else PlaybackCatalog.get(playUri)?.takeIf { it.albumArt != null } ?: this
+fun Song.withCatalogArt(): Song {
+    val now = PlaybackCatalog.get(playUri) ?: return this
+    return if (now.albumArt == null && albumArt != null) now.copy(albumArt = albumArt) else now
+}

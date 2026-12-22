@@ -170,6 +170,19 @@ class ExoPlayerOps(
         }
     }
 
+    override fun refreshMetadata(songs: List<Song>) {
+        for ((i, song) in songs.withIndex()) {
+            if (i >= player.mediaItemCount) return
+            val item = player.getMediaItemAt(i)
+            if (item.mediaId != song.playUri) continue
+            val old = item.mediaMetadata
+            val new = mediaItemFor(song).mediaMetadata
+            if (old.title == new.title && old.artist == new.artist && old.albumTitle == new.albumTitle) continue
+            val metadata = old.buildUpon().setTitle(new.title).setArtist(new.artist).setAlbumTitle(new.albumTitle).build()
+            runCatching { player.replaceMediaItem(i, item.buildUpon().setMediaMetadata(metadata).build()) }
+        }
+    }
+
     /** Builds the media3 item for a song; art only from the cheap MediaStore URI. */
     private fun mediaItemFor(song: Song): MediaItem {
         val metadata = MediaMetadata.Builder()

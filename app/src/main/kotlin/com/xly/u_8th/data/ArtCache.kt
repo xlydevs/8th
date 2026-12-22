@@ -40,7 +40,7 @@ class ArtCache(private val context: Context) {
         if (art != null && art.isNotEmpty()) {
             try {
                 val stable = fnv1a(cacheKey).toString(16).padStart(8, '0')
-                val file = File(tempDir, "art_$stable.img")
+                val file = File(tempDir, "art_$stable${version(cacheKey)}.img")
                 if (!file.exists()) {
                     file.writeBytes(art)
                     tempArtFiles[cacheKey] = file
@@ -71,7 +71,7 @@ class ArtCache(private val context: Context) {
         if (key in noEmbeddedArt) return@withContext null
         val stable = fnv1a(key).toString(16).padStart(8, '0')
         // Prefijo art_ y extensión .img: entra en la poda de pruneTempArt.
-        val file = File(tempDir, "art_${stable}_s2.img")
+        val file = File(tempDir, "art_${stable}_s2${version(key)}.img")
         if (file.exists()) return@withContext Uri.fromFile(file)
         val normalized = embeddedArt(song)?.let { runCatching { ArtSquare.normalize(it) }.getOrNull() }
         if (normalized == null) {
@@ -85,6 +85,21 @@ class ArtCache(private val context: Context) {
         } catch (_: Exception) {
             null
         }
+    }
+
+    /** Portada cambiada: otro nombre de archivo, para que nadie use la copia que ya tenía. */
+    private val versions = ConcurrentHashMap<String, Long>()
+
+    private fun version(key: String) = versions[key]?.let { "_v$it" }.orEmpty()
+
+    /** Olvida la portada de [song] (acaba de cambiar en su archivo). */
+    suspend fun forgetSong(song: Song) = withContext(Dispatchers.IO) {
+        val key = song.playUri
+        val prefix = "art_" + fnv1a(key).toString(16).padStart(8, '0')
+        noEmbeddedArt.remove(key)
+        tempArtFiles.remove(key)
+        versions[key] = System.currentTimeMillis()
+        tempDir.listFiles { f -> f.name.startsWith(prefix) }?.forEach { it.delete() }
     }
 
     /** Canciones sin portada incrustada legible: no se vuelven a leer. */

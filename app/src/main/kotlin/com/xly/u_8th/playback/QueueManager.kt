@@ -130,6 +130,14 @@ class QueueManager(private val player: PlayerOps, private val random: Random = R
 
     fun restoreSession(state: PlaybackSession): Boolean = loadSession(state, autoPlay = false)
 
+    /** Las canciones de la cola con lo que dice [current] de ellas (etiquetas editadas). */
+    fun refreshSongs(current: (Song) -> Song) {
+        val list = queueState.list
+        for (i in list.indices) list[i] = current(list[i])
+        touchQueue()
+        player.refreshMetadata(list)
+    }
+
     fun playNext() = skip(1)
 
     fun playPrevious() = skip(-1)
