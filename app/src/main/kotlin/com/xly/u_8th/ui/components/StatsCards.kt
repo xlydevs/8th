@@ -33,6 +33,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -137,7 +138,7 @@ private fun plural(n: Int, one: String, many: String) = "$n ${if (n == 1) one el
 internal fun StatTiles(stats: ListeningStats, library: LibraryListening?) {
     val tiles = buildList {
         if (stats.elapsedDays > 1) {
-            add(Tile("Media al día", listenedLabel(stats.dailyMs), "${stats.activeDays} de ${stats.elapsedDays} días con música"))
+            add(Tile("Media al día", listenedLabel(stats.dailyMs), "Música ${stats.activeDays} de ${stats.elapsedDays} días"))
         }
         stats.bestDay?.let { add(Tile("Tu mejor día", listenedLabel(it.listenedMs), it.start.fmt("d MMM yyyy"))) }
         stats.longestSession?.let { add(Tile("Sin parar", listenedLabel(it.listenedMs), it.day.fmt("d MMM yyyy"))) }
@@ -180,7 +181,7 @@ private fun TileCard(tile: Tile, modifier: Modifier) {
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        if (tile.detail != null) Text(tile.detail, fontSize = 12.sp, color = EighthTheme.TextTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (tile.detail != null) Text(tile.detail, fontSize = 12.sp, lineHeight = 16.sp, color = EighthTheme.TextTertiary, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -193,7 +194,7 @@ internal fun DecadesCard(decades: List<StatsDecade>, accent: Color) {
     if (decades.size < 2) return
     val max = decades.maxOf { it.listenedMs }.coerceAtLeast(1)
     val top = decades.maxBy { it.listenedMs }
-    StatsCard("De qué época", "${decadeName(top.start)}, lo que más. Según el año de cada canción") {
+    StatsCard("De qué época", "Sobre todo, ${decadeName(top.start).replaceFirstChar(Char::lowercase)}") {
         Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
             decades.forEach { d ->
                 Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
@@ -214,7 +215,9 @@ internal fun DecadesCard(decades: List<StatsDecade>, accent: Color) {
                         fontSize = 12.sp,
                         color = EighthTheme.TextSecondary,
                         maxLines = 1,
-                        modifier = Modifier.padding(start = 10.dp),
+                        textAlign = TextAlign.End,
+                        // Ancho fijo: todas las barras con la misma escala.
+                        modifier = Modifier.width(84.dp),
                     )
                 }
             }

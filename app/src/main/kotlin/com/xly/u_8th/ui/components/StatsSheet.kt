@@ -225,7 +225,7 @@ fun StatsSheet(
                 item(key = "more") {
                     if (entries.size > SHORT_RANKING) {
                         PillButton(
-                            if (wholeRanking) "Ver menos" else "Ver ${entries.size}",
+                            if (wholeRanking) "Ver menos" else "Ver más",
                             { wholeRanking = !wholeRanking },
                             Modifier.fillMaxWidth().padding(top = 6.dp),
                         )
