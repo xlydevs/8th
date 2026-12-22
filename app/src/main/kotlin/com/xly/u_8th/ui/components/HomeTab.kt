@@ -70,8 +70,11 @@ fun HomeTab(
     val topSongs = remember(insights, System.identityHashCode(songsByPath)) { insights.topSongs.mapNotNull { songsByPath[it] } }
     LazyColumn(
         modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = topPadding, bottom = bottomContentPadding),
+        contentPadding = PaddingValues(bottom = bottomContentPadding),
     ) {
+        // Siempre el primero: la lista se ancla a su primer elemento, y sin
+        // este una sección que llega después quedaba escondida por arriba.
+        item(key = "top") { Spacer(Modifier.height(topPadding)) }
         albums("recent", "Seguir escuchando", null, insights.recentAlbums, grouped, playingAlbumKey, sidePadding, onOpenAlbum)
         item(key = "stats") {
             StatsCard(monthStats, onOpenStats, Modifier.padding(start = sidePadding, end = sidePadding, bottom = 26.dp))
@@ -97,7 +100,7 @@ fun HomeTab(
         }
         albums("added", "Añadido hace poco", null, insights.addedAlbums, grouped, playingAlbumKey, sidePadding, onOpenAlbum)
         albums(
-            "forgotten", "Hace tiempo que no escuchas", "Sonaban mucho y llevan más de mes y medio paradas",
+            "forgotten", "Hace tiempo que no escuchas", "Sonaban mucho y llevan más de mes y medio parados",
             insights.forgottenAlbums, grouped, playingAlbumKey, sidePadding, onOpenAlbum,
         )
     }

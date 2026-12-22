@@ -246,20 +246,21 @@ fun FullPlayerScreen(nav: NavController) {
                     )
                 }
                 Spacer(Modifier.weight(1f))
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    GlassPill(Icons.Rounded.Lyrics, "Letra", onClick = { nav.push(AppScreen.Lyrics) })
+                Box(Modifier.fillMaxWidth().padding(bottom = 12.dp), contentAlignment = Alignment.Center) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        GlassPill(Icons.Rounded.Lyrics, "Letra", onClick = { nav.push(AppScreen.Lyrics) })
+                        GlassPill(
+                            Icons.AutoMirrored.Rounded.QueueMusic,
+                            "Cola · ${safeIndex + 1}/${queue.size}",
+                            onClick = { showQueueSheet = true },
+                        )
+                    }
+                    // Encima y no en la fila: las cápsulas miden distinto y lo descentraban.
                     FavoriteButton(song)
-                    GlassPill(
-                        Icons.AutoMirrored.Rounded.QueueMusic,
-                        "Cola · ${safeIndex + 1}/${queue.size}",
-                        onClick = { showQueueSheet = true },
-                    )
                 }
             }
         }

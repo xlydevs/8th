@@ -344,7 +344,7 @@ private fun BarChart(stats: ListeningStats, range: StatsRange, accent: Color, se
     val max = bars.maxOfOrNull { it.listenedMs }?.coerceAtLeast(1) ?: return
     Column {
         // Referencia de escala: la línea de arriba es la barra más alta.
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.Bottom) {
             Box(Modifier.weight(1f).height(0.6.dp).background(Color.White.copy(alpha = 0.10f)))
             Text(listenedLabel(max), fontSize = 10.5.sp, color = EighthTheme.TextTertiary, modifier = Modifier.padding(start = 6.dp))
         }
