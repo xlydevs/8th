@@ -2,6 +2,7 @@ package com.xly.u_8th
 
 import com.xly.u_8th.data.ListeningHistory
 import com.xly.u_8th.domain.LibraryInsights
+import com.xly.u_8th.domain.LibraryListening
 import com.xly.u_8th.domain.ListenTracker
 import com.xly.u_8th.domain.ListeningStats
 import com.xly.u_8th.domain.Play
@@ -163,6 +164,50 @@ class ListeningTest {
         assertEquals(LocalDate.of(2026, 1, 3), s.bestDay?.start)
         assertEquals(22, s.topHour)
         assertEquals(3, s.longestStreak)
+    }
+
+    @Test
+    fun `habits sessions repeats and discoveries`() {
+        val min = 60_000L
+        val t = at(2026, 12, 9, 22) // miércoles
+        val plays = listOf(
+            play(at(2026, 11, 1), "vieja", artist = "Queen"),
+            play(t, "vieja", artist = "Queen"),
+            play(t + 2 * min, "bucle", artist = "Queen feat. Bowie"),
+            play(t + 4 * min, "bucle", artist = "Queen feat. Bowie"),
+            play(t + 6 * min, "bucle", artist = "Queen feat. Bowie"),
+            play(t + 40 * min, "suelta", artist = "Otro", ms = 6_000),
+            play(at(2026, 12, 12, 10), "vieja", artist = "Queen"),
+        )
+        val s = ListeningStats.of(plays, StatsRange.of(StatsPeriod.MONTH, LocalDate.of(2026, 12, 1)), zone, today = LocalDate.of(2026, 12, 20))
+        assertEquals(2 to 20, s.activeDays to s.elapsedDays)
+        assertEquals(306_000L / 20, s.dailyMs)
+        assertEquals(2, s.topWeekday)
+        assertEquals(246_000L, s.week[2 * 24 + 22])
+        assertEquals(s.listenedMs, s.week.sum())
+        assertEquals(LocalDate.of(2026, 12, 9) to 240_000L, s.longestSession?.let { it.day to it.listenedMs })
+        assertEquals("bucle" to 3, s.repeated?.let { it.title to it.times })
+        // "suelta" se saltó: no es un descubrimiento.
+        assertEquals(1 to 1, s.newSongs to s.newArtists)
+        val first = ListeningStats.of(plays, StatsRange.of(StatsPeriod.MONTH, LocalDate.of(2026, 11, 1)), zone, today = LocalDate.of(2026, 12, 20))
+        assertEquals(null, first.newSongs)
+        assertEquals(null, first.repeated)
+        assertEquals(30, first.elapsedDays)
+        assertEquals(first.songs[0].key, s.songs.first { it.name == "vieja" }.key)
+    }
+
+    @Test
+    fun `library share and decades`() {
+        val library = listOf(
+            Song("a", title = "a", artist = "A", album = "X", year = 1994),
+            Song("b", title = "b", artist = "A", album = "X", year = 2016),
+            Song("c", title = "c", artist = "A", album = "X"),
+            Song("d", title = "d", artist = "A", album = "X", year = 1971),
+        )
+        val plays = listOf(play(1, "a"), play(2, "a"), play(3, "b", ms = 10_000), play(4, "c"), play(5, "borrada"))
+        val l = LibraryListening.of(plays, SongIndex(library), library.size)
+        assertEquals(listOf(1990 to 120_000L, 2000 to 0L, 2010 to 10_000L), l.decades.map { it.start to it.listenedMs })
+        assertEquals(2 to 4, l.heard to l.total)
     }
 
     @Test

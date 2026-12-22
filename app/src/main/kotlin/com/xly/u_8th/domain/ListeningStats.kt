@@ -42,10 +42,18 @@ data class StatsEntry(
     val listenedMs: Long,
     /** Escucha más reciente de la entrada. */
     val sample: Play,
+    /** Identifica la entrada entre periodos, para comparar puestos. */
+    val key: String = name,
 )
 
 /** Barra del gráfico: días (semana, mes), meses (año) o años/meses (siempre). */
 data class StatsBar(val start: LocalDate, val listenedMs: Long)
+
+/** Escuchas seguidas, sin parar más de [ListeningStats.SESSION_GAP_MS]. */
+data class StatsSession(val day: LocalDate, val listenedMs: Long)
+
+/** La canción que más veces sonó en un mismo día. */
+data class StatsRepeat(val title: String, val day: LocalDate, val times: Int)
 
 data class ListeningStats(
     val listenedMs: Long = 0,
@@ -64,27 +72,58 @@ data class ListeningStats(
     val topHour: Int? = null,
     /** Días seguidos escuchando: la racha más larga del periodo. */
     val longestStreak: Int = 0,
+    /** Tiempo por día de la semana y hora: `[día * 24 + hora]`, con el lunes en 0. */
+    val week: List<Long> = List(7 * 24) { 0L },
+    /** Día de la semana (lunes = 0) en el que más se escucha. */
+    val topWeekday: Int? = null,
+    val activeDays: Int = 0,
+    /** Días del periodo que ya han pasado, desde la primera escucha de todas. */
+    val elapsedDays: Int = 0,
+    val longestSession: StatsSession? = null,
+    val repeated: StatsRepeat? = null,
+    /** Lo que sonó por primera vez; null si no hay historial anterior con el que comparar. */
+    val newSongs: Int? = null,
+    val newArtists: Int? = null,
 ) {
     val isEmpty: Boolean get() = listenedMs <= 0
 
+    /** Media por día transcurrido, también los que no sonó nada. */
+    val dailyMs: Long get() = if (elapsedDays > 0) listenedMs / elapsedDays else 0
+
     companion object {
         const val TOP = 50
+        const val SESSION_GAP_MS = 15 * 60_000L
 
-        fun of(all: List<Play>, range: StatsRange, zone: ZoneId = ZoneId.systemDefault()): ListeningStats {
+        /** Menos veces en un día no es tener una canción en bucle. */
+        const val MIN_REPEATS = 3
+
+        fun inRange(all: List<Play>, range: StatsRange, zone: ZoneId = ZoneId.systemDefault()): List<Play> {
             val from = range.start.atStartOfDay(zone).toInstant().toEpochMilli()
             val to = range.end.atStartOfDay(zone).toInstant().toEpochMilli()
-            val plays = all.filter { it.startedAt in from until to }
+            return all.filter { it.startedAt in from until to }
+        }
+
+        /** [all], de la más antigua a la más reciente. */
+        fun of(
+            all: List<Play>,
+            range: StatsRange,
+            zone: ZoneId = ZoneId.systemDefault(),
+            today: LocalDate = LocalDate.now(zone),
+        ): ListeningStats {
+            val plays = inRange(all, range, zone)
             if (plays.isEmpty()) return ListeningStats(bars = emptyBars(range).second, yearlyBars = emptyBars(range).first)
 
             val songs = Tally()
             val artists = Tally()
             val albums = Tally()
             val days = HashMap<LocalDate, Long>()
-            val hours = LongArray(24)
+            val week = LongArray(7 * 24)
+            val perDay = HashMap<Pair<String, LocalDate>, Int>()
             for (p in plays) {
                 val at = Instant.ofEpochMilli(p.startedAt).atZone(zone)
                 days.merge(at.toLocalDate(), p.listenedMs, Long::plus)
-                hours[at.hour] += p.listenedMs
+                week[(at.dayOfWeek.value - 1) * 24 + at.hour] += p.listenedMs
+                if (p.counted) perDay.merge(p.tagKey to at.toLocalDate(), 1, Int::plus)
                 songs.add(p.tagKey, p.title, p.artist, p)
                 val credited = Artists.parseArtists(p.artist)
                 for (a in credited) artists.add(Artists.normalize(a), a, null, p)
@@ -98,6 +137,14 @@ data class ListeningStats(
                 val i = frame.indexOfLast { it.start <= day }
                 if (i >= 0) bars[i] += ms
             }
+            val hours = LongArray(24) { h -> (0 until 7).sumOf { week[it * 24 + h] } }
+            val weekdays = LongArray(7) { d -> (0 until 24).sumOf { week[d * 24 + it] } }
+            val firstEver = Instant.ofEpochMilli(all.first().startedAt).atZone(zone).toLocalDate()
+            val elapsed = ChronoUnit.DAYS.between(maxOf(range.start, firstEver), minOf(range.end, today.plusDays(1)))
+            val repeat = perDay.entries.filter { it.value >= MIN_REPEATS }
+                .maxWithOrNull(compareBy({ it.value }, { it.key.second }))
+            val earlier = all.takeWhile { it.startedAt < plays.first().startedAt }
+            val counted = plays.filter { it.counted }
             return ListeningStats(
                 listenedMs = plays.sumOf { it.listenedMs },
                 plays = plays.count { it.counted },
@@ -112,6 +159,14 @@ data class ListeningStats(
                 bestDay = days.maxByOrNull { it.value }?.let { StatsBar(it.key, it.value) },
                 topHour = hours.indices.maxByOrNull { hours[it] },
                 longestStreak = longestStreak(days.keys),
+                week = week.asList(),
+                topWeekday = weekdays.indices.maxByOrNull { weekdays[it] },
+                activeDays = days.size,
+                elapsedDays = elapsed.toInt().coerceAtLeast(days.size),
+                longestSession = longestSession(plays, zone),
+                repeated = repeat?.let { (k, n) -> StatsRepeat(plays.last { it.tagKey == k.first }.title, k.second, n) },
+                newSongs = if (earlier.isEmpty()) null else (songKeys(counted) - songKeys(earlier)).size,
+                newArtists = if (earlier.isEmpty()) null else (artistKeys(counted) - artistKeys(earlier)).size,
             )
         }
 
@@ -130,6 +185,28 @@ data class ListeningStats(
                     }
                 }
             }
+        }
+
+        private fun songKeys(plays: List<Play>) = plays.mapTo(HashSet()) { it.tagKey }
+
+        private fun artistKeys(plays: List<Play>): Set<String> = plays.mapNotNullTo(HashSet()) { it.artist }
+            .flatMapTo(HashSet()) { Artists.parseArtists(it).map(Artists::normalize) }
+
+        private fun longestSession(plays: List<Play>, zone: ZoneId): StatsSession? {
+            var best: Pair<Long, Long>? = null
+            var start = 0L
+            var total = 0L
+            var end = Long.MIN_VALUE / 2
+            for (p in plays) {
+                if (p.startedAt - end > SESSION_GAP_MS) {
+                    start = p.startedAt
+                    total = 0
+                }
+                total += p.listenedMs
+                end = p.startedAt + p.listenedMs
+                if (best == null || total > best.second) best = start to total
+            }
+            return best?.let { (at, ms) -> StatsSession(Instant.ofEpochMilli(at).atZone(zone).toLocalDate(), ms) }
         }
 
         private fun longestStreak(days: Set<LocalDate>): Int {
@@ -158,9 +235,38 @@ data class ListeningStats(
         }
 
         /** Por reproducciones y, a igualdad, por tiempo. */
-        fun top(): List<StatsEntry> = rows.values
-            .sortedWith(compareByDescending<Row> { it.plays }.thenByDescending { it.ms }.thenBy { it.name })
+        fun top(): List<StatsEntry> = rows.entries
+            .sortedWith(compareByDescending<Map.Entry<String, Row>> { it.value.plays }.thenByDescending { it.value.ms }.thenBy { it.value.name })
             .take(TOP)
-            .map { StatsEntry(it.name, it.detail, it.plays, it.ms, it.last) }
+            .map { (key, it) -> StatsEntry(it.name, it.detail, it.plays, it.ms, it.last, key) }
+    }
+}
+
+/** Tiempo escuchado de una década ([start] = 1990 para los 90). */
+data class StatsDecade(val start: Int, val listenedMs: Long)
+
+/** Lo que las escuchas dicen de la biblioteca: hace falta la canción, no solo sus etiquetas de entonces. */
+data class LibraryListening(
+    /** Todas las décadas entre la primera y la última, también las vacías. */
+    val decades: List<StatsDecade> = emptyList(),
+    /** Canciones de la biblioteca que sonaron. */
+    val heard: Int = 0,
+    val total: Int = 0,
+) {
+    companion object {
+        /** [plays]: las del periodo. */
+        fun of(plays: List<Play>, index: SongIndex, total: Int): LibraryListening {
+            val heard = HashSet<String>()
+            val byDecade = HashMap<Int, Long>()
+            for (p in plays) {
+                val song = index.find(p) ?: continue
+                if (p.counted) heard += song.path
+                val year = song.year?.takeIf { it in 1900..2100 } ?: continue
+                byDecade.merge(year / 10 * 10, p.listenedMs, Long::plus)
+            }
+            val decades = if (byDecade.isEmpty()) emptyList() else
+                (byDecade.keys.min()..byDecade.keys.max() step 10).map { StatsDecade(it, byDecade[it] ?: 0) }
+            return LibraryListening(decades, heard.size, total)
+        }
     }
 }
