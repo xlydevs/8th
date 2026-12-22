@@ -126,13 +126,13 @@ fun BackupSheet(songs: List<Song>, pickMusicFolder: ((Uri) -> Unit) -> Unit, onD
                 if (chosen == null) {
                     Start(songs, withMusic, { withMusic = it }, error, { creator.launch(fileName()) }, { opener.launch(arrayOf("application/zip", "application/octet-stream", "application/x-zip-compressed")) })
                 } else {
-                    ConfirmImport(chosen.second, onCancel = { picked = null }) { music ->
+                    val tree = writableMusicTree(context.contentResolver, EighthApplication.get(context).prefs.getTreeUri())
+                    ConfirmImport(chosen.second, asksFolder = tree == null, onCancel = { picked = null }) { music ->
                         val (uri, _) = chosen
                         fun start(tree: Uri?) {
                             picked = null
                             Backup.start(context, BackupJob.Import(uri, tree))
                         }
-                        val tree = writableMusicTree(context.contentResolver, EighthApplication.get(context).prefs.getTreeUri())
                         if (!music || tree != null) start(tree.takeIf { music }) else pickMusicFolder(::start)
                     }
                 }
@@ -175,7 +175,7 @@ private fun Start(
 }
 
 @Composable
-private fun ConfirmImport(info: BackupInfo, onCancel: () -> Unit, onImport: (Boolean) -> Unit) {
+private fun ConfirmImport(info: BackupInfo, asksFolder: Boolean, onCancel: () -> Unit, onImport: (Boolean) -> Unit) {
     val context = LocalContext.current
     var music by remember { mutableStateOf(info.musicFiles > 0) }
     Header(
@@ -186,7 +186,8 @@ private fun ConfirmImport(info: BackupInfo, onCancel: () -> Unit, onImport: (Boo
         CheckRow(
             "Copiar también la música",
             if (info.musicFiles > 0) {
-                "${count(info.musicFiles, "canción", "canciones")} · ${Formatter.formatShortFileSize(context, info.musicBytes)}. Las que ya tienes no se repiten"
+                "${count(info.musicFiles, "canción", "canciones")} · ${Formatter.formatShortFileSize(context, info.musicBytes)}. " +
+                    if (asksFolder) "Ahora eliges en qué carpeta" else "Las que ya tienes no se repiten"
             } else {
                 "Esta copia se hizo sin la música"
             },
