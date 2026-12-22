@@ -29,6 +29,8 @@
     <application
         android:name=".EighthApplication"
         android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
         android:extractNativeLibs="true"
         android:appCategory="audio"
         tools:targetApi="o"
