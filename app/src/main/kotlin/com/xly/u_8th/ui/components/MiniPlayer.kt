@@ -2,7 +2,6 @@ package com.xly.u_8th.ui.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.drawBehind
 import com.xly.u_8th.ui.theme.animatedAura
 
@@ -14,11 +13,8 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -26,10 +22,12 @@ import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,7 +51,10 @@ import kotlin.math.abs
  * - horizontal: carrusel con la canción anterior/siguiente que sigue al dedo;
  * - vertical hacia arriba: el reproductor completo sube con el dedo
  *   ([onExpandDrag] / [onExpandRelease]); al soltar decide abrir o volver;
- * - tap: abre el reproductor; la franja inferior es la barra de progreso.
+ * - tap: abre el reproductor.
+ * El progreso es un anillo en torno al botón de reproducir: una barra recta
+ * pegada al borde de una tarjeta tan redonda no casaba con la curva ni con
+ * nada de dentro. Para buscar en la canción está el reproductor completo.
  * [expandedFraction] (0 = cerrado) atenúa la tarjeta mientras la capa sube.
  */
 @Composable
@@ -68,7 +69,6 @@ fun MiniPlayer(
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     onTogglePlay: () -> Unit,
-    onSeek: (Long) -> Unit,
     onExpandDrag: (totalDy: Float) -> Unit,
     onExpandRelease: (velocityY: Float) -> Unit,
     onExpandCancel: () -> Unit,
@@ -76,21 +76,23 @@ fun MiniPlayer(
     modifier: Modifier = Modifier,
     /** Posición de la tarjeta (raíz): origen de la animación del player. */
     onCardBounds: (Rect) -> Unit = {},
+    onCardTint: (Color) -> Unit = {},
     /** Abre la cola. Null: sin botón (tablet usa su propio panel). */
     onQueue: (() -> Unit)? = null,
 ) {
     val carousel = rememberSongCarouselState()
-    var scrubbing by remember(song.playUri) { mutableStateOf(false) }
-    var scrubRatio by remember(song.playUri) { mutableStateOf<Float?>(null) }
-    var lastProgressInteractionMs by remember { mutableLongStateOf(0L) }
     var expanding by remember { mutableStateOf(false) }
+    val currentTap by rememberUpdatedState(onTap)
 
-    // Isla flotante: fondo opaco teñido con el color de la portada que
-    // suena (como las fichas de álbum y cola) y el filo de cristal común.
+    // Isla flotante y opaca, sin marco: el color de la portada nace en ella y se
+    // apaga hacia los botones.
     val cardShape = RoundedCornerShape(EighthTheme.RadiusXL)
     val aura = animatedAura()
-    val coverColor = rememberCoverColor(song.rememberWithCatalogArt().albumArt) ?: aura
+    val art = song.rememberWithCatalogArt().albumArt
+    val coverColor = rememberCoverColor(art) ?: aura
     val tint by animateColorAsState(coverColor, tween(500), label = "miniTint")
+    // La transición al reproductor parte de este mismo fondo.
+    SideEffect { onCardTint(tint) }
 
     Box(modifier.padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 8.dp)) {
         Box(
@@ -101,9 +103,9 @@ fun MiniPlayer(
                     alpha = (1f - expandedFraction() * 2.5f).coerceIn(0f, 1f)
                 }
                 .shadow(18.dp, cardShape, spotColor = Color.Black.copy(alpha = 0.5f), ambientColor = Color.Transparent)
-                .background(EighthTheme.PopupSurface, cardShape)
-                .drawBehind { drawRect(tint.copy(alpha = 0.24f)) }
-                .glass(cardShape)
+                .clip(cardShape)
+                .background(EighthTheme.PopupSurface)
+                .drawBehind { drawRect(miniPlayerBrush(tint)) }
                 .semantics(mergeDescendants = true) {
                     onClick(label = "Abrir reproductor") {
                         onTap()
@@ -115,17 +117,7 @@ fun MiniPlayer(
                         CustomAccessibilityAction(if (playing) "Pausa" else "Reproducir") { onTogglePlay(); true },
                     )
                 }
-                // Tap fuera de la barra abre el full player; AquaSlider
-                // consume sus propios toques y drags, así no hay doble gesto.
-                .pointerInput(Unit) {
-                    detectTapGestures(
-                        onTap = {
-                            val now = System.currentTimeMillis()
-                            if (now - lastProgressInteractionMs < 300) return@detectTapGestures
-                            onTap()
-                        },
-                    )
-                }
+                .pointerInput(Unit) { detectTapGestures(onTap = { currentTap() }) }
                 .playerPanDetector(
                     onVerticalDrag = { dy ->
                         // Solo hacia arriba arranca la subida; una vez en
@@ -150,88 +142,41 @@ fun MiniPlayer(
                     expanding = false
                 },
         ) {
-            Box(Modifier.height(68.dp)) {
-                Row(
-                    Modifier
-                        .fillMaxSize()
-                        .padding(start = 9.dp, end = 8.dp, bottom = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    // Solo carátula y título se deslizan; los botones quedan fijos.
-                    SongCarousel(
-                        state = carousel,
-                        previous = previousSong,
-                        current = song,
-                        next = nextSong,
-                        gap = 24.dp,
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(EighthTheme.RadiusM)),
-                    ) { item, _ ->
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            MiniArt(item)
-                            Spacer(Modifier.width(12.dp))
-                            Box(Modifier.weight(1f)) { TitleColumn(item) }
-                        }
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = MiniInset, end = 6.dp, top = MiniInset, bottom = MiniInset),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // Solo carátula y título se deslizan; los botones quedan fijos.
+                SongCarousel(
+                    state = carousel,
+                    previous = previousSong,
+                    current = song,
+                    next = nextSong,
+                    gap = 24.dp,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(MiniArtShape),
+                ) { item, _ ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        MiniArt(item)
+                        Spacer(Modifier.width(12.dp))
+                        Box(Modifier.weight(1f)) { TitleColumn(item) }
                     }
-                    MiniIconButton(Icons.Rounded.SkipPrevious, "Anterior", onPrevious)
-                    // Reproducir/pausa en sólido, como el botón principal de
-                    // las fichas; anterior y siguiente quedan como iconos.
-                    Box(
-                        Modifier
-                            .padding(horizontal = 2.dp)
-                            .size(42.dp)
-                            .pressClickable(pressedScale = 0.86f, onClick = onTogglePlay)
-                            .clip(CircleShape)
-                            .background(EighthTheme.Solid),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        AnimatedPlayPauseIcon(playing, tint = EighthTheme.OnSolid, size = 24.dp)
-                    }
-                    MiniIconButton(Icons.Rounded.SkipNext, "Siguiente", onNext)
-                    if (onQueue != null) {
-                        MiniIconButton(Icons.AutoMirrored.Rounded.QueueMusic, "Cola", onQueue)
-                    }
-                    Spacer(Modifier.width(2.dp))
                 }
-                // Barra de progreso superpuesta al borde inferior.
-                // SOLO la franja inferior (14dp) es interactiva: si el
-                // slider cubriera la tarjeta entera, se comería los
-                // toques de abrir el player y los swipes de cambio.
-                Box(
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(start = 22.dp, end = 22.dp, bottom = 1.dp),
-                ) {
-                    val progress = scrubRatio?.takeIf { scrubbing }
-                        ?: (if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f)
-                    AquaSlider(
-                        progress = progress,
-                        onSeek = { fraction ->
-                            lastProgressInteractionMs = System.currentTimeMillis()
-                            if (durationMs > 0 && !scrubbing) onSeek((durationMs * fraction).toLong())
-                            if (scrubbing) scrubRatio = fraction
-                        },
-                        scrubbing = scrubbing,
-                        onScrubStart = { fraction ->
-                            lastProgressInteractionMs = System.currentTimeMillis()
-                            scrubbing = true
-                            // Ratio desde el punto tocado: con null la barra
-                            // volvía a pintar la posición viva del
-                            // reproductor y saltaba hacia atrás al agarrar.
-                            scrubRatio = fraction
-                        },
-                        onScrubEnd = { fraction ->
-                            if (durationMs > 0) onSeek((durationMs * fraction).toLong())
-                            scrubbing = false
-                            scrubRatio = null
-                        },
-                        gestureKey = song.playUri,
-                        onScrubCancel = { scrubbing = false; scrubRatio = null },
-                        touchHeight = 14.dp,
-                        compact = true,
-                        modifier = Modifier.fillMaxWidth(),
+                MiniIconButton(Icons.Rounded.SkipPrevious, "Anterior", onPrevious)
+                key(song.playUri) {
+                    PlayRing(
+                        playing = playing,
+                        progress = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f,
+                        color = EighthTheme.accent(tint),
+                        onClick = onTogglePlay,
                     )
+                }
+                MiniIconButton(Icons.Rounded.SkipNext, "Siguiente", onNext)
+                if (onQueue != null) {
+                    MiniIconButton(Icons.AutoMirrored.Rounded.QueueMusic, "Cola", onQueue)
                 }
             }
         }

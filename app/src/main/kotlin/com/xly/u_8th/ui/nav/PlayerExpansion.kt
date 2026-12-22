@@ -12,6 +12,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
@@ -37,6 +38,9 @@ class PlayerExpansion internal constructor(private val scope: CoroutineScope, in
      * desde ella al abrirse y vuelve a ella al cerrarse.
      */
     var miniBounds by mutableStateOf<Rect?>(null)
+
+    /** Color de la portada en el mini player, para que la tarjeta lo conserve al crecer. */
+    var miniTint by mutableStateOf(Color.Transparent)
 
     /** Un dedo está moviendo la capa (la navegación no debe animarla). */
     var dragging by mutableStateOf(false)

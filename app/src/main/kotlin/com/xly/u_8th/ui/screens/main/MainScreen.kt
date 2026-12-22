@@ -706,13 +706,13 @@ fun MainScreen(nav: NavController) {
                         onPrevious = { connection.launch { prev() } },
                         onNext = { connection.launch { next() } },
                         onTogglePlay = { connection.launch { togglePlay() } },
-                        onSeek = { ms -> connection.launch { seekTo(ms) } },
                         onExpandDrag = expansion::dragFromCollapsed,
                         onExpandRelease = { vy -> expansion.release(vy, nav) },
                         onExpandCancel = { expansion.cancel(nav) },
                         expandedFraction = { expansion.fraction.value },
                         modifier = Modifier.padding(start = 6.dp, end = 6.dp, bottom = 10.dp),
                         onCardBounds = { expansion.miniBounds = it },
+                        onCardTint = { expansion.miniTint = it },
                         onQueue = { showQueue = true },
                     )
                 }

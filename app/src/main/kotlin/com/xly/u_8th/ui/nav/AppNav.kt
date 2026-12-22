@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import com.xly.u_8th.ui.components.miniPlayerBrush
 import com.xly.u_8th.ui.theme.EighthTheme
 
 /** Top-level screens. Sheets/dialogs are state within MainScreen. */
@@ -191,7 +192,10 @@ fun AppNavHost(nav: NavController, content: @Composable (AppScreen) -> Unit) {
                             clip = true
                         }
                         .drawBehind {
-                            if (expansion.fraction.value < 1f) drawRect(surface)
+                            if (expansion.fraction.value < 1f) {
+                                drawRect(surface)
+                                drawRect(miniPlayerBrush(expansion.miniTint))
+                            }
                         },
                 ) {
                     Box(
