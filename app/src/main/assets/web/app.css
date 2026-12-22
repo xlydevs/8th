@@ -7,9 +7,10 @@
   --bg-top: #0f0f12;
   --surface: #1c1c1e;
   --surface-2: #2c2c2e;
-  --popup: #202023;
+  /* Menús y ventanas: el negro de la app teñido con la portada (EighthTheme.popupSurface). */
+  --popup: color-mix(in srgb, var(--accent) 7%, #09090b);
   --border: rgba(255, 255, 255, .06);
-  --border-strong: rgba(255, 255, 255, .08);
+  --border-strong: transparent;
   --text: #f5f5f7;
   --text-2: #8e8e93;
   --text-3: #636366;
@@ -17,8 +18,8 @@
   --danger: #ff6b6b;
   --aura: #ff3b30;
   --accent: #ff6b6b;
-  --glass-fill: linear-gradient(180deg, rgba(255, 255, 255, .09), rgba(255, 255, 255, .05));
-  --glass-stroke: rgba(255, 255, 255, .09);
+  --glass-fill: rgba(255, 255, 255, .09);
+  --glass-stroke: transparent;
   --hover: rgba(255, 255, 255, .05);
   --selected-fill: rgba(255, 255, 255, .1);
   /* Acción principal: relleno claro con tinta oscura (EighthTheme.Solid / OnSolid). */
@@ -171,8 +172,8 @@ input:not([type=range]):not(.switch):focus-visible, .tr:focus-visible { outline:
 .tr.drop-before { box-shadow: inset 0 2px 0 var(--accent); }
 .tr.drop-after { box-shadow: inset 0 -2px 0 var(--accent); }
 .tr.dragging, .nav.playlists a.dragging { opacity: .45; }
-.pill.danger { color: #fff; background: var(--danger); border-color: transparent; }
-.pill.danger:hover { background: color-mix(in srgb, var(--danger) 85%, #fff); border-color: transparent; }
+.pill.danger { color: var(--danger); background: color-mix(in srgb, var(--danger) 16%, transparent); }
+.pill.danger:hover { background: color-mix(in srgb, var(--danger) 24%, transparent); }
 .dialog-card { width: 400px; }
 .dialog-card p { color: var(--text-2); }
 .dialog-card .text-input {
@@ -218,7 +219,7 @@ input:not([type=range]):not(.switch):focus-visible, .tr:focus-visible { outline:
   background: var(--glass-fill); border: .8px solid var(--glass-stroke);
   transition: transform .15s var(--ease-back), background .15s, border-color .15s, opacity .15s;
 }
-.pill:hover { background: rgba(255, 255, 255, .12); border-color: rgba(255, 255, 255, .16); }
+.pill:hover { background: rgba(255, 255, 255, .14); }
 .pill:active { transform: scale(.96); }
 .pill .icon { width: 18px; height: 18px; }
 /* Plano: sin degradado, filo ni resplandor. */
