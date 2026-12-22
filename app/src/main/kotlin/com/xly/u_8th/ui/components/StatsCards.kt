@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -79,50 +81,54 @@ internal fun WeekMap(stats: ListeningStats, range: StatsRange, accent: Color) {
         "Cuándo escuchas",
         selected?.let { "${WEEKDAYS[it / 24].replaceFirstChar(Char::uppercase)}, ${hourSpan(it % 24)}: ${listenedLabel(stats.week[it])}" } ?: summary,
     ) {
-        Row {
-            Column(Modifier.width(18.dp)) {
-                WEEKDAY_LETTERS.forEach {
-                    Box(Modifier.height(CELL_HEIGHT), contentAlignment = Alignment.CenterStart) { AxisLabel(it) }
-                }
-            }
-            Column(Modifier.weight(1f)) {
-                Canvas(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(CELL_HEIGHT * 7)
-                        .semantics { contentDescription = summary }
-                        .pointerInput(range) {
-                            detectTapGestures { at ->
-                                val col = (at.x / size.width * 24).toInt().coerceIn(0, 23)
-                                val row = (at.y / size.height * 7).toInt().coerceIn(0, 6)
-                                val cell = row * 24 + col
-                                selected = if (selected == cell) null else cell
-                            }
-                        },
-                ) {
-                    val w = size.width / 24
-                    val h = size.height / 7
-                    val gap = 2.dp.toPx()
-                    val radius = CornerRadius(2.5.dp.toPx())
-                    for (i in stats.week.indices) {
-                        val ms = stats.week[i]
-                        val topLeft = Offset(i % 24 * w + gap / 2, i / 24 * h + gap / 2)
-                        val cell = Size(w - gap, h - gap)
-                        // Raíz: las horas flojas se distinguen de las vacías.
-                        val color = if (ms > 0) accent.copy(alpha = 0.18f + 0.82f * sqrt(ms / max.toFloat())) else Color.White.copy(alpha = 0.05f)
-                        drawRoundRect(color, topLeft, cell, radius)
-                        if (i == selected) drawRoundRect(Color.White, topLeft, cell, radius, style = Stroke(1.5.dp.toPx()))
+        // Casillas cuadradas: el alto sale del ancho que haya.
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val side = (maxWidth - DAY_LABEL_WIDTH) / 24
+            Row {
+                Column(Modifier.width(DAY_LABEL_WIDTH)) {
+                    WEEKDAY_LETTERS.forEach {
+                        Box(Modifier.height(side).wrapContentHeight(unbounded = true), contentAlignment = Alignment.CenterStart) { AxisLabel(it) }
                     }
                 }
-                Row(Modifier.fillMaxWidth().padding(top = 5.dp)) {
-                    listOf(0, 6, 12, 18).forEach { Box(Modifier.weight(1f)) { AxisLabel("$it h") } }
+                Column(Modifier.weight(1f)) {
+                    Canvas(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(side * 7)
+                            .semantics { contentDescription = summary }
+                            .pointerInput(range) {
+                                detectTapGestures { at ->
+                                    val col = (at.x / size.width * 24).toInt().coerceIn(0, 23)
+                                    val row = (at.y / size.height * 7).toInt().coerceIn(0, 6)
+                                    val cell = row * 24 + col
+                                    selected = if (selected == cell) null else cell
+                                }
+                            },
+                    ) {
+                        val w = size.width / 24
+                        val h = size.height / 7
+                        val gap = 2.dp.toPx()
+                        val radius = CornerRadius(2.5.dp.toPx())
+                        for (i in stats.week.indices) {
+                            val ms = stats.week[i]
+                            val topLeft = Offset(i % 24 * w + gap / 2, i / 24 * h + gap / 2)
+                            val cell = Size(w - gap, h - gap)
+                            // Raíz: las horas flojas se distinguen de las vacías.
+                            val color = if (ms > 0) accent.copy(alpha = 0.18f + 0.82f * sqrt(ms / max.toFloat())) else Color.White.copy(alpha = 0.05f)
+                            drawRoundRect(color, topLeft, cell, radius)
+                            if (i == selected) drawRoundRect(Color.White, topLeft, cell, radius, style = Stroke(1.5.dp.toPx()))
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth().padding(top = 5.dp)) {
+                        listOf(0, 6, 12, 18).forEach { Box(Modifier.weight(1f)) { AxisLabel("$it h") } }
+                    }
                 }
             }
         }
     }
 }
 
-private val CELL_HEIGHT = 15.dp
+private val DAY_LABEL_WIDTH = 18.dp
 
 @Composable
 private fun AxisLabel(text: String) {
