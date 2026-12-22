@@ -126,6 +126,7 @@ import com.xly.u_8th.ui.components.TabSelector
 import com.xly.u_8th.domain.LoopMode
 import com.xly.u_8th.ui.components.LibraryBackdrop
 import com.xly.u_8th.ui.nav.AppScreen
+import com.xly.u_8th.ui.components.coverOrigin
 import com.xly.u_8th.ui.nav.LocalPlayerExpansion
 import com.xly.u_8th.ui.nav.NavController
 import com.xly.u_8th.ui.theme.EighthTheme
@@ -715,6 +716,7 @@ fun MainScreen(nav: NavController) {
                         modifier = Modifier.padding(start = 6.dp, end = 6.dp, bottom = 10.dp),
                         onCardBounds = { expansion.miniBounds = it },
                         onCardTint = { expansion.miniTint = it },
+                        artModifier = { Modifier.coverOrigin(expansion.miniCover, it, expansion::coverFlying) },
                         onQueue = { showQueue = true },
                     )
                 }

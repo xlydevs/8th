@@ -46,13 +46,14 @@ internal fun miniPlayerBrush(tint: Color): Brush =
 
 /** Aire entre el borde de la tarjeta y la portada, igual por los tres lados. */
 internal val MiniInset = 9.dp
-private val MiniArtSize = 48.dp
+internal val MiniArtSize = 48.dp
+internal val MiniArtRadius = EighthTheme.RadiusXL - MiniInset
 
 /** Esquina concéntrica con la de la tarjeta: su radio menos el margen. */
-internal val MiniArtShape = RoundedCornerShape(EighthTheme.RadiusXL - MiniInset)
+internal val MiniArtShape = RoundedCornerShape(MiniArtRadius)
 
 @Composable
-internal fun MiniArt(song: Song) {
+internal fun MiniArt(song: Song, modifier: Modifier = Modifier) {
     // Con el catálogo: la canción restaurada al arrancar llega sin portada.
     val art: ImageBitmap? = rememberArtBitmap(song.rememberWithCatalogArt().albumArt, targetSize = MiniArtSize)
     if (art != null) {
@@ -60,14 +61,14 @@ internal fun MiniArt(song: Song) {
             bitmap = art,
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier = Modifier
+            modifier = modifier
                 .size(MiniArtSize)
                 .clip(MiniArtShape),
         )
     } else {
         ArtPlaceholder(
-            modifier = Modifier.size(MiniArtSize),
-            radius = EighthTheme.RadiusXL - MiniInset,
+            modifier = modifier.size(MiniArtSize),
+            radius = MiniArtRadius,
             icon = Icons.Rounded.MusicNote,
             iconTint = EighthTheme.TextSecondary,
         )

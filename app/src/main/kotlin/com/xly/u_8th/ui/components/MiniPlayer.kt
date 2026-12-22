@@ -77,6 +77,8 @@ fun MiniPlayer(
     /** Posición de la tarjeta (raíz): origen de la animación del player. */
     onCardBounds: (Rect) -> Unit = {},
     onCardTint: (Color) -> Unit = {},
+    /** Para la carátula: de ella sale la del reproductor. */
+    artModifier: @Composable (isCurrent: Boolean) -> Modifier = { Modifier },
     /** Abre la cola. Null: sin botón (tablet usa su propio panel). */
     onQueue: (() -> Unit)? = null,
 ) {
@@ -158,9 +160,9 @@ fun MiniPlayer(
                     modifier = Modifier
                         .weight(1f)
                         .clip(MiniArtShape),
-                ) { item, _ ->
+                ) { item, isCurrent ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        MiniArt(item)
+                        MiniArt(item, artModifier(isCurrent))
                         Spacer(Modifier.width(12.dp))
                         Box(Modifier.weight(1f)) { TitleColumn(item) }
                     }

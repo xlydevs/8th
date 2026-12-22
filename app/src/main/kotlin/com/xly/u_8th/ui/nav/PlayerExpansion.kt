@@ -13,6 +13,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import com.xly.u_8th.ui.components.CoverOrigin
+import com.xly.u_8th.ui.components.MiniArtRadius
+import com.xly.u_8th.ui.components.MiniArtSize
+import com.xly.u_8th.ui.screens.fullplayer.PLAYER_COVER
+import com.xly.u_8th.ui.theme.EighthTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
@@ -41,6 +46,15 @@ class PlayerExpansion internal constructor(private val scope: CoroutineScope, in
 
     /** Color de la portada en el mini player, para que la tarjeta lo conserve al crecer. */
     var miniTint by mutableStateOf(Color.Transparent)
+
+    /** Las dos portadas entre las que vuela la del reproductor. */
+    val miniCover = CoverOrigin(MiniArtSize, MiniArtRadius)
+    val playerCover = CoverOrigin(PLAYER_COVER, EighthTheme.RadiusXL)
+
+    /** La portada va de camino: ni la del mini ni la del reproductor se ven. */
+    fun coverFlying(): Boolean =
+        fraction.value > 0f && fraction.value < 1f &&
+            miniCover.coords?.isAttached == true && playerCover.coords?.isAttached == true
 
     /** Un dedo está moviendo la capa (la navegación no debe animarla). */
     var dragging by mutableStateOf(false)

@@ -14,6 +14,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
@@ -132,6 +134,8 @@ fun AppNavHost(nav: NavController, content: @Composable (AppScreen) -> Unit) {
     val playerComposed by remember {
         derivedStateOf { expansion.fraction.value > 0f || expansion.dragging }
     }
+    var mainCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var playerCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val cornerPx = with(LocalDensity.current) { 34.dp.toPx() }
     val miniCornerPx = with(LocalDensity.current) { EighthTheme.RadiusXL.toPx() }
 
@@ -157,7 +161,10 @@ fun AppNavHost(nav: NavController, content: @Composable (AppScreen) -> Unit) {
                         alpha = if (playerCovers || lyricsCovers) 0f else 1f - 0.45f * depth
                     },
             ) {
-                holder.SaveableStateProvider(AppScreen.Main.saveKey) { content(AppScreen.Main) }
+                // Medido por dentro de la capa: las portadas, en reposo.
+                Box(Modifier.fillMaxSize().onPlaced { mainCoords = it }) {
+                    holder.SaveableStateProvider(AppScreen.Main.saveKey) { content(AppScreen.Main) }
+                }
             }
             if (playerComposed || playerInStack) {
                 val surface = EighthTheme.PopupSurface
@@ -173,6 +180,9 @@ fun AppNavHost(nav: NavController, content: @Composable (AppScreen) -> Unit) {
                                 clip = false
                                 return@graphicsLayer
                             }
+                            // En el primer tramo se funde con el mini player: sus
+                            // botones y el título no desaparecen de golpe.
+                            alpha = (f / 0.14f).coerceIn(0f, 1f)
                             val mini = expansion.miniBounds ?: Rect(
                                 left = 16.dp.toPx(),
                                 top = size.height - 110.dp.toPx(),
@@ -212,9 +222,12 @@ fun AppNavHost(nav: NavController, content: @Composable (AppScreen) -> Unit) {
                                 translationY = (1f - f) * top * 0.85f
                             },
                     ) {
-                        holder.SaveableStateProvider(AppScreen.FullPlayer.saveKey) { content(AppScreen.FullPlayer) }
+                        Box(Modifier.fillMaxSize().onPlaced { playerCoords = it }) {
+                            holder.SaveableStateProvider(AppScreen.FullPlayer.saveKey) { content(AppScreen.FullPlayer) }
+                        }
                     }
                 }
+                PlayerCoverFlight(expansion, main = { mainCoords }, player = { playerCoords })
             }
             AnimatedVisibility(lyricsState, enter = layerEnter, exit = layerExit, label = "lyricsLayer") {
                 holder.SaveableStateProvider(AppScreen.Lyrics.saveKey) { content(AppScreen.Lyrics) }
