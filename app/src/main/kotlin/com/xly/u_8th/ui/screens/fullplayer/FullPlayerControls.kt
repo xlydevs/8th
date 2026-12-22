@@ -105,7 +105,7 @@ internal fun SongShowcase(
                 .shadow(if (playing) 24.dp else 10.dp, artShape, clip = false, ambientColor = aura, spotColor = aura)
                 .clip(artShape)
                 .background(EighthTheme.GlassSurface)
-                .border(BorderStroke(EighthTheme.GlassStrokeWidth, EighthTheme.GlassBorderStrong), artShape),
+                .border(BorderStroke(0.6.dp, EighthTheme.GlassBorderStrong), artShape),
         ) {
             if (art != null) {
                 Image(
@@ -238,22 +238,6 @@ internal fun ModeIcon(icon: ImageVector, contentDescription: String, active: Boo
     ) {
         Icon(icon, contentDescription, tint = tint, modifier = Modifier.size(24.dp))
         if (active) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 3.dp).size(4.dp).background(tint, CircleShape))
-    }
-}
-
-/** Acción secundaria al pie del reproductor: icono y texto, sin fondo. */
-@Composable
-internal fun QuietButton(icon: ImageVector, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Row(
-        modifier
-            .clip(CircleShape)
-            .pressClickable(pressedScale = 0.94f, onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, null, tint = EighthTheme.TextSecondary, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(label, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = EighthTheme.TextSecondary)
     }
 }
 

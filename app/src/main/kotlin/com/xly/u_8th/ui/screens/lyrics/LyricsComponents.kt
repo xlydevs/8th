@@ -1,5 +1,7 @@
 package com.xly.u_8th.ui.screens.lyrics
 
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -16,7 +18,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
 import com.xly.u_8th.ui.components.GlassIconButton
-import com.xly.u_8th.ui.components.glassSurface
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -121,12 +122,13 @@ internal fun OffsetControls(offsetMs: Long, enabled: Boolean, onChange: (Long) -
         Modifier
             .fillMaxWidth()
             .padding(horizontal = 20.dp, vertical = 6.dp)
-            .glassSurface(radius = 22.dp, opacity = 0.7f)
+            .background(EighthTheme.RowFill, CircleShape)
             .padding(horizontal = 6.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         GlassIconButton(
             Icons.Rounded.Remove, "Adelantar 100 ms",
+            size = EighthTheme.ButtonSizeSmall,
             onClick = { onChange(offsetMs - 100) },
             enabled = enabled && offsetMs > -60_000,
         )
@@ -150,12 +152,14 @@ internal fun OffsetControls(offsetMs: Long, enabled: Boolean, onChange: (Long) -
         }
         GlassIconButton(
             Icons.Rounded.Add, "Retrasar 100 ms",
+            size = EighthTheme.ButtonSizeSmall,
             onClick = { onChange(offsetMs + 100) },
             enabled = enabled && offsetMs < 60_000,
         )
         Spacer(Modifier.width(6.dp))
         GlassIconButton(
             Icons.Rounded.RestartAlt, "Restablecer desfase",
+            size = EighthTheme.ButtonSizeSmall,
             onClick = { onChange(0) },
             enabled = enabled && offsetMs != 0L,
         )

@@ -8,12 +8,8 @@ import android.content.Intent
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -93,16 +89,7 @@ fun RemoteAccessDialog(onDismiss: () -> Unit) {
                 .padding(start = 20.dp, top = 22.dp, end = 20.dp, bottom = 14.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier
-                        .size(34.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(aura.copy(alpha = 0.14f))
-                        .border(BorderStroke(0.8.dp, aura.copy(alpha = 0.16f)), RoundedCornerShape(10.dp)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(Icons.Rounded.Computer, null, tint = aura, modifier = Modifier.size(18.dp))
-                }
+                TintedIconBadge(Icons.Rounded.Computer, accent)
                 Spacer(Modifier.width(10.dp))
                 Text(
                     "Acceso desde el ordenador",
@@ -250,9 +237,9 @@ fun RemoteAccessDialog(onDismiss: () -> Unit) {
                 if (state.running) {
                     PillButton("Desactivar", onClick = { RemoteAccess.stop(context) })
                 } else {
-                    PillButton("Cerrar", onClick = onDismiss)
-                    Spacer(Modifier.width(8.dp))
-                    PillButton("Activar", onClick = { RemoteAccess.start(context) }, primary = true)
+                    PillButton("Cerrar", onDismiss, Modifier.weight(1f))
+                    Spacer(Modifier.width(10.dp))
+                    PillButton("Activar", { RemoteAccess.start(context) }, Modifier.weight(1f), primary = true)
                 }
             }
             state.error?.let {
@@ -318,14 +305,14 @@ fun PairQrConfirm() {
             Spacer(Modifier.height(16.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 if (info != null) {
-                    PillButton("Cancelar", onClick = dismiss)
-                    Spacer(Modifier.width(8.dp))
-                    PillButton("Emparejar", primary = true, onClick = {
+                    PillButton("Cancelar", dismiss, Modifier.weight(1f))
+                    Spacer(Modifier.width(10.dp))
+                    PillButton("Emparejar", modifier = Modifier.weight(1f), primary = true, onClick = {
                         RemoteAccess.approveQr(c)
                         dismiss()
                     })
                 } else {
-                    PillButton("Cerrar", onClick = dismiss)
+                    PillButton("Cerrar", dismiss, Modifier.weight(1f))
                 }
             }
         }

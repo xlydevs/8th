@@ -18,15 +18,15 @@ import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Tune
 import com.xly.u_8th.ui.components.GlassIconButton
-import com.xly.u_8th.ui.components.GlassDropdownMenu
-import com.xly.u_8th.ui.components.GlassMenuItem
-import com.xly.u_8th.ui.components.GlassPill
+import com.xly.u_8th.ui.components.ActionRow
+import com.xly.u_8th.ui.components.ActionSheet
+import com.xly.u_8th.ui.components.ActionSheetHeader
+import com.xly.u_8th.ui.components.PillButton
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import com.xly.u_8th.ui.components.DialogButtons
@@ -224,8 +224,7 @@ private fun SongLyrics(song: Song, modifier: Modifier) {
                     if (showOffset) "Ocultar ajuste de sincronización" else "Ajustar sincronización",
                     onClick = { showOffset = !showOffset },
                     active = showOffset || offsetMs != 0L,
-                    size = 34.dp,
-                    iconSize = 17.dp,
+                    size = EighthTheme.ButtonSizeSmall,
                 )
             }
             Spacer(Modifier.width(8.dp))
@@ -235,14 +234,11 @@ private fun SongLyrics(song: Song, modifier: Modifier) {
                     "Opciones de letra",
                     onClick = { menuOpen = true },
                     enabled = !busy && pendingImportSong == null,
-                    size = 34.dp,
-                    iconSize = 18.dp,
+                    size = EighthTheme.ButtonSizeSmall,
                 )
-                GlassDropdownMenu(
-                    expanded = menuOpen,
-                    onDismissRequest = { menuOpen = false },
-                ) {
-                    GlassMenuItem(
+                if (menuOpen) ActionSheet(onDismiss = { menuOpen = false }, art = song.albumArt) {
+                    ActionSheetHeader("Letra", song.displayTitle)
+                    ActionRow(
                         label = "Importar .lrc",
                         icon = Icons.Rounded.FileOpen,
                         onClick = {
@@ -251,7 +247,7 @@ private fun SongLyrics(song: Song, modifier: Modifier) {
                         },
                     )
                     // También con letra sin sincronizar: "Reintentar" busca una sincronizada.
-                    GlassMenuItem(
+                    ActionRow(
                         label = if (loadedState != null) "Buscar versión sincronizada" else "Reintentar búsqueda",
                         icon = Icons.Rounded.Refresh,
                         enabled = !synced,
@@ -260,7 +256,7 @@ private fun SongLyrics(song: Song, modifier: Modifier) {
                             action = LyricsAction.Retry
                         },
                     )
-                    GlassMenuItem(
+                    ActionRow(
                         label = "Editar manualmente",
                         icon = Icons.Rounded.Edit,
                         onClick = {
@@ -321,9 +317,9 @@ private fun SongLyrics(song: Song, modifier: Modifier) {
                         title = "Sin letra",
                         subtitle = "No se ha encontrado en LRCLIB ni NetEase.",
                     ) {
-                        GlassPill(Icons.Rounded.Refresh, "Buscar de nuevo", enabled = !busy, onClick = { action = LyricsAction.Retry })
+                        PillButton("Buscar de nuevo", { action = LyricsAction.Retry }, icon = Icons.Rounded.Refresh, enabled = !busy)
                         Spacer(Modifier.width(10.dp))
-                        GlassPill(Icons.Rounded.FileOpen, "Importar .lrc", enabled = !busy && pendingImportSong == null, onClick = { openImport() })
+                        PillButton("Importar .lrc", { openImport() }, icon = Icons.Rounded.FileOpen, enabled = !busy && pendingImportSong == null)
                     }
                     is LyricsUiState.Loaded -> {
                         if (current.synced) {
@@ -361,7 +357,7 @@ private fun SongLyrics(song: Song, modifier: Modifier) {
                         Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(EighthTheme.RadiusM))
-                            .background(Color.White.copy(alpha = 0.06f))
+                            .background(EighthTheme.Fill)
                             .padding(horizontal = 14.dp, vertical = 12.dp),
                     ) {
                         if (draft.isEmpty()) {

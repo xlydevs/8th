@@ -36,7 +36,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -162,7 +161,6 @@ private fun Start(
             on = withMusic && songs.isNotEmpty(),
             enabled = songs.isNotEmpty(),
         ) { onWithMusic(!withMusic) }
-        ActionDivider()
         ActionRow(
             Icons.Rounded.FileUpload, "Exportar", onExport,
             subtitle = if (withMusic && songs.isNotEmpty()) "Datos y música en un solo archivo" else "Estadísticas, listas, favoritos, letras y ajustes",

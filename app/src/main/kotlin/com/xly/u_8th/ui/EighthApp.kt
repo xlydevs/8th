@@ -25,7 +25,6 @@ import com.xly.u_8th.ui.screens.fullplayer.FullPlayerScreen
 import com.xly.u_8th.ui.screens.lyrics.LyricsScreen
 import com.xly.u_8th.ui.screens.main.MainScreen
 import com.xly.u_8th.ui.theme.EighthTheme
-import com.xly.u_8th.ui.theme.animatedAura
 
 /**
  * App root: gradient background + nav stack (Main / FullPlayer / Lyrics)

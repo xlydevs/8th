@@ -1,8 +1,6 @@
 package com.xly.u_8th.ui.components
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,7 +15,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.SystemUpdate
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -67,15 +64,7 @@ fun UpdateDialog(
                 .padding(start = 20.dp, top = 22.dp, end = 20.dp, bottom = 14.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier
-                        .size(34.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(aura.copy(alpha = 0.14f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(Icons.Rounded.SystemUpdate, null, tint = aura, modifier = Modifier.size(18.dp))
-                }
+                TintedIconBadge(Icons.Rounded.SystemUpdate, accent)
                 Spacer(Modifier.width(10.dp))
                 Column {
                     Text(
@@ -143,11 +132,12 @@ fun UpdateDialog(
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    PillButton("Más tarde", onLater)
-                    Spacer(Modifier.width(8.dp))
+                    PillButton("Más tarde", onLater, Modifier.weight(1f))
+                    Spacer(Modifier.width(10.dp))
                     PillButton(
                         if (state is UpdateState.Failed) "Reintentar" else "Actualizar",
                         onUpdate,
+                        Modifier.weight(1f),
                         primary = true,
                     )
                 }

@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -38,16 +37,21 @@ import com.xly.u_8th.ui.theme.EighthTheme
 
 /*
  * Hojas de acciones: sustituyen a los menús desplegables de los "···".
- * Suben desde abajo como un panel flotante, con una cabecera que dice sobre
- * qué se actúa (canción, playlist…) y las acciones en grupos de filas
- * grandes, fáciles de tocar con el pulgar.
+ * Suben desde abajo con el fondo de la portada, una cabecera que dice sobre
+ * qué se actúa (canción, playlist…) y las acciones en filas grandes, sin
+ * cajas ni separadores: el aire entre grupos basta.
  */
 
 /** Hoja de acciones, tan alta como su contenido. */
 @Composable
-fun ActionSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    GlassBottomSheet(onDismiss = onDismiss, heightFraction = 0f) {
-        Column(Modifier.padding(bottom = 4.dp), content = content)
+fun ActionSheet(
+    onDismiss: () -> Unit,
+    /** Portada de lo que se toca: da el fondo de la hoja. */
+    art: ByteArray? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    GlassBottomSheet(onDismiss, fullScreen = false, art = art, color = rememberCoverColor(art)) {
+        Column(Modifier.padding(bottom = 10.dp), content = content)
     }
 }
 
@@ -62,7 +66,7 @@ fun ActionSheetHeader(
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(start = 4.dp, end = 4.dp, bottom = 14.dp),
+            .padding(start = 8.dp, end = 8.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (art != null) {
@@ -103,15 +107,13 @@ fun SongActionHeader(song: Song) {
     )
 }
 
-/** Grupo de filas sobre una tarjeta; entre grupos queda un hueco. */
+/** Grupo de filas; entre grupos queda un hueco. */
 @Composable
 fun ActionGroup(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier
-            .padding(bottom = 10.dp)
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(EighthTheme.RadiusL))
-            .background(Color.White.copy(alpha = 0.05f)),
+            .padding(bottom = 8.dp)
+            .fillMaxWidth(),
         content = content,
     )
 }
@@ -135,7 +137,7 @@ fun ActionRow(
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val bg by animateColorAsState(
-        if (pressed) Color.White.copy(alpha = 0.07f) else Color.Transparent,
+        if (pressed) EighthTheme.FillPressed else Color.Transparent,
         tween(120),
         label = "actionRow",
     )
@@ -147,6 +149,7 @@ fun ActionRow(
     Column(
         Modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(EighthTheme.RadiusM))
             .background(bg)
             .then(
                 if (onClick != null) {
@@ -161,12 +164,12 @@ fun ActionRow(
                     Modifier
                 },
             )
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 8.dp),
     ) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .heightIn(min = 54.dp)
+                .heightIn(min = 52.dp)
                 .padding(vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -203,16 +206,4 @@ fun ActionRow(
             Box(Modifier.padding(start = 38.dp, bottom = 12.dp)) { below() }
         }
     }
-}
-
-/** Separador fino entre filas de un mismo grupo (alineado con el texto). */
-@Composable
-fun ActionDivider() {
-    Box(
-        Modifier
-            .padding(start = 54.dp)
-            .fillMaxWidth()
-            .height(0.6.dp)
-            .background(Color.White.copy(alpha = 0.07f)),
-    )
 }

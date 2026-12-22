@@ -1,5 +1,6 @@
 package com.xly.u_8th.ui.components
 
+import com.xly.u_8th.ui.theme.EighthTheme
 import android.app.Activity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
@@ -12,7 +13,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.graphics.Color
 import com.xly.u_8th.data.SongDeleter
 import com.xly.u_8th.domain.Song
 import com.xly.u_8th.ui.MainViewModel
@@ -71,7 +71,7 @@ private fun DeleteSongsDialog(target: DeleteTarget, onConfirm: () -> Unit, onDis
         DialogButtons(
             confirmLabel = "Borrar",
             confirmEnabled = true,
-            confirmColor = Color(0xFFE5484D),
+            confirmColor = EighthTheme.Danger,
             onConfirm = {
                 onConfirm()
                 onDismiss()

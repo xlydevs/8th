@@ -1,6 +1,7 @@
 package com.xly.u_8th.ui.components
 
-import androidx.compose.foundation.BorderStroke
+import com.xly.u_8th.ui.theme.animatedAura
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -30,7 +31,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
@@ -67,11 +67,7 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.ui.unit.sp
 import com.xly.u_8th.ui.theme.EighthTheme
 import com.xly.u_8th.ui.theme.auraIf
@@ -85,40 +81,13 @@ import kotlinx.coroutines.launch
 // near-solid dark background makes the translucent fill visually equivalent).
 // ---------------------------------------------------------------------------
 
-fun Modifier.glassSurface(
-    radius: Dp = EighthTheme.RadiusM,
-    opacity: Float = 0.62f,
-    borderColor: Color = EighthTheme.GlassBorder,
-    borderWidth: Dp = 0.7.dp,
-    shadowElevation: Dp = 0.dp,
-    color: Color = EighthTheme.GlassSurface,
-): Modifier = this
-    .then(if (shadowElevation > 0.dp) Modifier.shadow(shadowElevation, RoundedCornerShape(radius)) else Modifier)
-    .background(color.copy(alpha = opacity), RoundedCornerShape(radius))
-    .border(BorderStroke(borderWidth, borderColor), RoundedCornerShape(radius))
-
-/**
- * El cristal común de la app: degradado con brillo arriba y filo que se
- * apaga hacia abajo. Con [accent] se tiñe (estado activo).
- */
+/** El relleno común de la app: plano y sin filo. Con [accent] se tiñe (estado activo). */
 fun Modifier.glass(
     shape: Shape = CircleShape,
     accent: Color? = null,
 ): Modifier = this
     .clip(shape)
-    .background(Brush.verticalGradient(listOf(EighthTheme.GlassFillTop, EighthTheme.GlassFillBottom)))
-    .then(if (accent != null) Modifier.background(accent.copy(alpha = 0.14f)) else Modifier)
-    .border(
-        BorderStroke(
-            EighthTheme.GlassStrokeWidth,
-            if (accent != null) {
-                SolidColor(accent.copy(alpha = 0.22f))
-            } else {
-                Brush.verticalGradient(listOf(EighthTheme.GlassStrokeTop, EighthTheme.GlassStrokeBottom))
-            },
-        ),
-        shape,
-    )
+    .background(accent?.copy(alpha = 0.18f) ?: EighthTheme.Fill)
 
 /**
  * Tarjeta/fila de lista común (canciones, cola, playlists, álbumes): un
@@ -133,108 +102,32 @@ fun Modifier.glassCard(
     .clip(shape)
     .background(if (active) accent.copy(alpha = 0.15f) else EighthTheme.RowFill)
 
-/** Superficie opaca de diálogos y tarjetas flotantes. */
-fun Modifier.glassPopup(shape: Shape = RoundedCornerShape(EighthTheme.RadiusXL)): Modifier = this
-    .shadow(24.dp, shape, spotColor = Color.Black.copy(alpha = 0.5f), ambientColor = Color.Transparent)
-    .clip(shape)
-    .background(EighthTheme.PopupSurface)
-    .border(BorderStroke(EighthTheme.GlassStrokeWidth, EighthTheme.GlassBorderStrong), shape)
-
-/** Estilo único para los menús desplegables. */
-object GlassMenu {
-    val shape = RoundedCornerShape(EighthTheme.RadiusL)
-    val color = EighthTheme.PopupSurface
-    val border = BorderStroke(EighthTheme.GlassStrokeWidth, EighthTheme.GlassBorderStrong)
-}
-
 /**
- * Menú desplegable de la app (botones de 3 puntos): superficie opaca con
- * esquinas grandes y filas propias ([GlassMenuItem]) en vez de las de
- * Material, que traían ripple y tipografía de otro estilo.
+ * Superficie de diálogos y tarjetas flotantes: el negro de la app teñido con
+ * la portada que suena y un halo arriba, como el fondo de las hojas.
  */
 @Composable
-fun GlassDropdownMenu(
-    expanded: Boolean,
-    onDismissRequest: () -> Unit,
-    modifier: Modifier = Modifier,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    // Doble toque en el botón que abre el menú: el segundo toque cae fuera
-    // del popup recién abierto y lo cerraba al instante (abre-cierra en cada
-    // doble toque). Un cierre por toque fuera justo tras abrir se ignora, y
-    // una apertura justo tras un cierre también.
-    val openedAt = remember { longArrayOf(0L) }
-    val reopenTooSoon = expanded &&
-        android.os.SystemClock.uptimeMillis() - MenuGuard.lastDismissAt < MenuGuard.GUARD_MS
-    if (reopenTooSoon) {
-        androidx.compose.runtime.LaunchedEffect(Unit) { onDismissRequest() }
-    }
-    val shown = expanded && !reopenTooSoon
-    androidx.compose.runtime.LaunchedEffect(shown) {
-        if (shown) openedAt[0] = android.os.SystemClock.uptimeMillis()
-    }
-    DropdownMenu(
-        expanded = shown,
-        onDismissRequest = {
-            val now = android.os.SystemClock.uptimeMillis()
-            if (now - openedAt[0] >= MenuGuard.GUARD_MS) {
-                MenuGuard.lastDismissAt = now
-                onDismissRequest()
-            }
-        },
-        modifier = modifier.widthIn(min = 216.dp).padding(horizontal = 6.dp),
-        offset = DpOffset(0.dp, 8.dp),
-        shape = GlassMenu.shape,
-        containerColor = GlassMenu.color,
-        tonalElevation = 0.dp,
-        shadowElevation = 12.dp,
-        border = GlassMenu.border,
-        content = content,
-    )
-}
-
-/** Fila de [GlassDropdownMenu]: icono y texto, sin adornos. */
-@Composable
-fun GlassMenuItem(
-    label: String,
-    icon: ImageVector,
-    onClick: () -> Unit,
-    enabled: Boolean = true,
-    destructive: Boolean = false,
-) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val fg = when {
-        !enabled -> EighthTheme.TextTertiary
-        destructive -> EighthTheme.Danger
-        else -> EighthTheme.TextPrimary
-    }
-    val bg by animateColorAsState(if (pressed) EighthTheme.GlassPressed else Color.Transparent, tween(120), label = "menuItem")
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .height(44.dp)
-            .clip(RoundedCornerShape(EighthTheme.RadiusS))
-            .background(bg)
-            .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            icon,
-            contentDescription = null,
-            tint = if (enabled && !destructive) EighthTheme.TextSecondary else fg,
-            modifier = Modifier.size(20.dp),
-        )
-        Spacer(Modifier.width(14.dp))
-        Text(label, color = fg, fontSize = 15.sp, fontWeight = FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
+fun Modifier.glassPopup(shape: Shape = RoundedCornerShape(EighthTheme.RadiusXL)): Modifier {
+    val aura = animatedAura()
+    return this
+        .shadow(24.dp, shape, spotColor = Color.Black.copy(alpha = 0.6f), ambientColor = Color.Transparent)
+        .clip(shape)
+        .background(EighthTheme.popupSurface(aura))
+        .drawBehind {
+            drawRect(
+                Brush.radialGradient(
+                    listOf(EighthTheme.accent(aura).copy(alpha = 0.12f), Color.Transparent),
+                    center = Offset(size.width * 0.2f, 0f),
+                    radius = size.width.coerceAtLeast(1f),
+                ),
+            )
+        }
 }
 
 /**
  * Botón de texto en cápsula. [primary]: relleno claro con tinta oscura; con
- * [color] (rojo para borrar) pasa a un tinte de ese color. Si no, cristal
- * como el resto de controles. Todo plano: sin degradado, brillo ni sombra.
+ * [color] (rojo para borrar) pasa a un tinte de ese color. Si no, el relleno
+ * común. Mide de alto lo mismo que los botones redondos.
  */
 @Composable
 fun PillButton(
@@ -264,8 +157,9 @@ fun PillButton(
                     Modifier.glass()
                 },
             )
+            .heightIn(min = EighthTheme.ButtonSize)
             // 14 dp: en pantallas de ~360 dp "Reproducir" no cabía con 18.
-            .padding(horizontal = 14.dp, vertical = 11.dp),
+            .padding(horizontal = 14.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -314,7 +208,7 @@ fun Modifier.pressClickable(
 }
 
 // ---------------------------------------------------------------------------
-// Botón de icono redondo de cristal, el mismo en toda la app.
+// Botón de icono redondo, el mismo en toda la app.
 // ---------------------------------------------------------------------------
 
 @Composable
@@ -323,13 +217,15 @@ fun GlassIconButton(
     contentDescription: String?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    size: Dp = EighthTheme.IconButtonS,
+    size: Dp = EighthTheme.ButtonSize,
     iconSize: Dp = size * 0.5f,
     active: Boolean = false,
     enabled: Boolean = true,
     tint: Color = EighthTheme.TextPrimary.copy(alpha = 0.9f),
     // Sin círculo de cristal: para acciones secundarias dentro de una fila.
     plain: Boolean = false,
+    /** Sustituye al icono (p. ej. un progreso). */
+    content: (@Composable () -> Unit)? = null,
 ) {
     val accent = EighthTheme.accent(auraIf(active))
     val iconColor by animateColorAsState(
@@ -348,7 +244,7 @@ fun GlassIconButton(
             .then(if (plain) Modifier else Modifier.glass(accent = if (active) accent else null)),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
+        if (content != null) content() else Icon(
             icon,
             contentDescription = contentDescription,
             tint = iconColor,
@@ -569,12 +465,6 @@ fun GlassNotification(
             }
         }
     }
-}
-
-/** Último cierre de un menú desplegable (ver [GlassDropdownMenu]). */
-internal object MenuGuard {
-    const val GUARD_MS = 300L
-    var lastDismissAt = 0L
 }
 
 /**

@@ -5,10 +5,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -55,7 +53,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextStyle
@@ -178,7 +175,7 @@ private fun EditTagsSheet(vm: MainViewModel, target: EditTarget, onDismiss: () -
     }
     val canSave = changes != null && (changes.isNotEmpty() || cover != CoverChange.Keep)
 
-    GlassBottomSheet(onDismiss = onDismiss, heightFraction = 1f) {
+    GlassBottomSheet(onDismiss, art = preview, color = rememberCoverColor(preview)) {
         Column(Modifier.weight(1f).imePadding()) {
             Text(
                 if (target.isAlbum) "Editar álbum" else "Editar canción",
@@ -257,14 +254,13 @@ private fun EditTagsSheet(vm: MainViewModel, target: EditTarget, onDismiss: () -
     }
 
     if (coverMenu) {
-        ActionSheet(onDismiss = { coverMenu = false }) {
+        ActionSheet(onDismiss = { coverMenu = false }, art = preview) {
             ActionSheetHeader(title = "Portada", subtitle = target.name)
             ActionGroup {
                 ActionRow(Icons.Rounded.PhotoLibrary, "Elegir foto", {
                     coverMenu = false
                     photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 })
-                ActionDivider()
                 ActionRow(Icons.Rounded.Album, "Usar la de otro álbum", {
                     coverMenu = false
                     pickingAlbumCover = true
@@ -306,7 +302,7 @@ private fun CoverEditor(art: ByteArray?, supported: Boolean, changed: Boolean, o
             Modifier
                 .size(132.dp)
                 .clip(RoundedCornerShape(EighthTheme.RadiusL))
-                .background(Color.White.copy(alpha = 0.06f))
+                .background(EighthTheme.Fill)
                 .then(if (supported) Modifier.clickable(onClick = onClick) else Modifier),
             contentAlignment = Alignment.Center,
         ) {
@@ -374,8 +370,7 @@ private fun TagTextField(
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(EighthTheme.RadiusM))
-                        .background(Color.White.copy(alpha = 0.07f))
-                        .border(BorderStroke(0.7.dp, Color.White.copy(alpha = 0.08f)), RoundedCornerShape(EighthTheme.RadiusM))
+                        .background(EighthTheme.Fill)
                         .padding(horizontal = 14.dp),
                     contentAlignment = Alignment.CenterStart,
                 ) {
@@ -405,7 +400,7 @@ private fun CoverPickerSheet(
         val q = query.trim().lowercase()
         if (q.isEmpty()) albums else albums.filter { it.first.lowercase().contains(q) }
     }
-    GlassBottomSheet(onDismiss = onDismiss, heightFraction = 1f) {
+    GlassBottomSheet(onDismiss) {
         Text(
             "Usar la de otro álbum",
             fontSize = 20.sp,
@@ -444,7 +439,7 @@ private fun CoverPickerSheet(
                             .fillMaxWidth()
                             .aspectRatio(1f)
                             .clip(RoundedCornerShape(EighthTheme.RadiusM))
-                            .background(Color.White.copy(alpha = 0.06f)),
+                            .background(EighthTheme.Fill),
                     ) {
                         if (bitmap != null) {
                             Image(bitmap, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())

@@ -1,5 +1,8 @@
 package com.xly.u_8th.ui.components
 
+import com.xly.u_8th.ui.theme.animatedAura
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -34,92 +37,62 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.xly.u_8th.ui.theme.AuraPalette
 import com.xly.u_8th.ui.theme.EighthTheme
 
 /**
- * Hoja modal con el estilo de la app (cristal oscuro, tirador propio, sin
- * estado parcial). El alto va en el CONTENIDO ([heightFraction]) y no en
- * el modifier del sheet: ahí el anclaje de la animación se calcula mal y
- * la hoja se pinta arriba en vez de entrar desde abajo.
+ * Hoja modal de la app: el negro de la biblioteca con la portada difuminada
+ * y su halo detrás ([art], [color]; sin ellos, los de lo que suena).
+ * Todas son iguales, a pantalla completa ([fullScreen]) o tan altas como su
+ * contenido (menús), sin marcos ni grises.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GlassBottomSheet(
     onDismiss: () -> Unit,
-    heightFraction: Float,
-    /**
-     * Fondo a pantalla completa detrás de TODA la hoja, tirador incluido
-     * (solo con heightFraction = 1). Pintarlo en el contenido dejaba una
-     * franja lisa bajo el tirador y el color empezaba de golpe.
-     */
-    backdrop: (@Composable () -> Unit)? = null,
+    fullScreen: Boolean = true,
+    art: ByteArray? = null,
+    color: Color? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val fullScreen = heightFraction >= 1f
-    val ownHandle = fullScreen && backdrop != null
+    val nowArt by AuraPalette.art.collectAsStateWithLifecycle()
+    val tint = color ?: animatedAura()
     val flingGuard = remember { FlingToSheetGuard() }
+    val radius = if (fullScreen) EighthTheme.RadiusL else EighthTheme.RadiusXL
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        // A pantalla completa, opaca: con transparencia se intuía la cabecera
-        // de detrás. Las hojas parciales flotan como un panel propio.
-        // Con fondo propio, el negro de la app (como la biblioteca).
-        containerColor = when {
-            ownHandle -> EighthTheme.Background
-            fullScreen -> EighthTheme.GlassSurface
-            else -> Color.Transparent
-        },
+        // Un menú va sobre otra pantalla igual de oscura: algo más de tinte
+        // y de velo lo separan sin necesitar un marco.
+        containerColor = if (fullScreen) EighthTheme.Background else EighthTheme.popupSurface(tint),
         contentColor = EighthTheme.TextPrimary,
-        scrimColor = Color.Black.copy(alpha = 0.32f),
-        shape = RoundedCornerShape(topStart = EighthTheme.RadiusL, topEnd = EighthTheme.RadiusL),
+        scrimColor = Color.Black.copy(alpha = if (fullScreen) 0.32f else 0.55f),
+        shape = RoundedCornerShape(topStart = radius, topEnd = radius),
         tonalElevation = 0.dp,
-        // A pantalla completa la hoja llega hasta arriba: el tirador baja
-        // bajo la barra de estado / notch para no quedar tapado.
-        dragHandle = if (fullScreen && !ownHandle) {
-            { Box(Modifier.windowInsetsPadding(TopSafeInsets)) { SheetHandle() } }
-        } else {
-            null
-        },
+        dragHandle = null,
+        // En un menú el fondo llega hasta abajo, bajo la barra de gestos.
+        contentWindowInsets = { if (fullScreen) BottomSheetDefaults.windowInsets else WindowInsets(0) },
     ) {
-        if (ownHandle) {
-            Box(Modifier.fillMaxHeight()) {
-                backdrop?.invoke()
-                Column(Modifier.fillMaxHeight()) {
-                    Box(
-                        Modifier.fillMaxWidth().windowInsetsPadding(TopSafeInsets),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        SheetHandle(Modifier.padding(bottom = 14.dp))
-                    }
-                    Column(
-                        Modifier
-                            .weight(1f)
-                            .nestedScroll(flingGuard)
-                            .padding(horizontal = 16.dp),
-                        content = content,
-                    )
+        Box(if (fullScreen) Modifier.fillMaxHeight() else Modifier) {
+            // Detrás de TODA la hoja, tirador incluido.
+            Box(Modifier.matchParentSize()) { LibraryBackdrop(art = art ?: nowArt.takeIf { color == null }, aura = { tint }) }
+            Column(if (fullScreen) Modifier.fillMaxHeight() else Modifier.navigationBarsPadding()) {
+                Box(
+                    // A pantalla completa el tirador baja bajo la barra de estado / notch.
+                    Modifier.fillMaxWidth().then(if (fullScreen) Modifier.windowInsetsPadding(TopSafeInsets) else Modifier),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    SheetHandle(Modifier.padding(bottom = 14.dp))
                 }
-            }
-        } else if (fullScreen) {
-            Column(
-                Modifier
-                    .fillMaxHeight()
-                    .nestedScroll(flingGuard)
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                content = content,
-            )
-        } else {
-            Column(
-                Modifier
-                    .padding(start = 8.dp, end = 8.dp, bottom = 8.dp)
-                    // heightFraction <= 0: tan alta como su contenido (hojas de acciones).
-                    .then(if (heightFraction > 0f) Modifier.fillMaxHeight(heightFraction) else Modifier)
-                    .glassPopup(RoundedCornerShape(EighthTheme.RadiusXL + 6.dp))
-                    .nestedScroll(flingGuard)
-                    .padding(start = 14.dp, end = 14.dp, bottom = 10.dp),
-            ) {
-                SheetHandle(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 12.dp))
-                content()
+                Column(
+                    Modifier
+                        .then(if (fullScreen) Modifier.weight(1f) else Modifier)
+                        .nestedScroll(flingGuard)
+                        .padding(horizontal = if (fullScreen) 16.dp else 12.dp),
+                    content = content,
+                )
             }
         }
     }
@@ -180,15 +153,4 @@ fun TintedIconBadge(icon: ImageVector, tint: Color, modifier: Modifier = Modifie
     ) {
         Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
     }
-}
-
-/** Separador fino bajo la cabecera de una hoja. */
-@Composable
-fun SheetDivider(modifier: Modifier = Modifier) {
-    Box(
-        modifier
-            .fillMaxWidth()
-            .height(0.7.dp)
-            .background(EighthTheme.GlassBorder),
-    )
 }

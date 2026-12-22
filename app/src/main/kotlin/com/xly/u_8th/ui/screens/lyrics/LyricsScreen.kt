@@ -54,7 +54,6 @@ import com.xly.u_8th.ui.screens.fullplayer.playerPanDetector
 import com.xly.u_8th.ui.screens.fullplayer.rememberDragDismissState
 import com.xly.u_8th.ui.screens.fullplayer.rememberPlayerConnection
 import com.xly.u_8th.ui.theme.EighthTheme
-import com.xly.u_8th.ui.theme.animatedAura
 import com.xly.u_8th.ui.theme.auraState
 import com.xly.u_8th.util.AppStrings
 import kotlin.math.abs
@@ -102,7 +101,6 @@ fun LyricsScreen(nav: NavController) {
                         Icons.Rounded.KeyboardArrowDown,
                         "Volver al reproductor",
                         onClick = { nav.pop() },
-                        size = EighthTheme.IconButtonM,
                     )
                 },
                 title = {

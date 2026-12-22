@@ -31,7 +31,7 @@ fun rememberFavorite(song: Song): FavoriteState {
 }
 
 @Composable
-fun FavoriteButton(song: Song, size: Dp = EighthTheme.IconButtonL, modifier: Modifier = Modifier, plain: Boolean = false) {
+fun FavoriteButton(song: Song, size: Dp = EighthTheme.ButtonSize, modifier: Modifier = Modifier, plain: Boolean = false) {
     val state = rememberFavorite(song)
     GlassIconButton(
         icon = if (state.isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,

@@ -172,7 +172,7 @@ fun QueueTrackRow(
             SongMenuButton(song = song, onRemoveFromQueue = onRemove, fileActions = false)
             Box(
                 Modifier
-                    .size(EighthTheme.IconButtonS)
+                    .size(EighthTheme.ButtonSizeSmall)
                     .pointerInput(Unit) {
                         detectDragGestures(
                             onDragStart = { startDrag() },

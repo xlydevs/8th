@@ -77,7 +77,6 @@ fun SleepTimerSheet(onDismiss: () -> Unit) {
                 },
             )
             for (minutes in MINUTES) {
-                ActionDivider()
                 ActionRow(
                     Icons.Rounded.Timer,
                     if (minutes == 60) "1 hora" else if (minutes == 90) "1 hora y media" else "$minutes minutos",

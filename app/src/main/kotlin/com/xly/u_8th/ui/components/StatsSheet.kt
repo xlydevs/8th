@@ -144,8 +144,7 @@ fun StatsSheet(
 
     GlassBottomSheet(
         onDismiss = onDismiss,
-        heightFraction = 1f,
-        backdrop = { LibraryBackdrop(art = null, aura = { accent }) },
+        color = accent,
     ) {
         val current = loaded
         LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
@@ -236,7 +235,7 @@ fun StatsSheet(
             DialogButtons(
                 confirmLabel = "Borrar",
                 confirmEnabled = true,
-                confirmColor = Color(0xFFE5484D),
+                confirmColor = EighthTheme.Danger,
                 onConfirm = {
                     history.clear()
                     confirmClear = false
@@ -249,7 +248,7 @@ fun StatsSheet(
 
 @Composable
 private fun StepButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
-    GlassIconButton(icon, label, onClick, size = EighthTheme.IconButtonM, enabled = enabled, iconSize = 24.dp)
+    GlassIconButton(icon, label, onClick, enabled = enabled, iconSize = 24.dp)
 }
 
 @Composable
@@ -282,7 +281,7 @@ private fun Summary(data: Loaded, accent: Color) {
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(EighthTheme.RadiusL))
-            .background(Color.White.copy(alpha = 0.05f))
+            .background(EighthTheme.RowFill)
             .padding(16.dp),
     ) {
         Text(
@@ -409,11 +408,9 @@ private fun Facts(stats: ListeningStats) {
                 Fact(Icons.Rounded.CalendarMonth, "Tu día con más música", it.start.fmt("d MMM yyyy"), listenedLabel(it.listenedMs))
             }
             stats.topHour?.let {
-                ActionDivider()
                 Fact(Icons.Rounded.Schedule, "Tu hora", "De $it a ${(it + 1) % 24} h", null)
             }
             if (stats.longestStreak > 1) {
-                ActionDivider()
                 Fact(Icons.Rounded.LocalFireDepartment, "Tu racha más larga", "${stats.longestStreak} días seguidos", null)
             }
         }

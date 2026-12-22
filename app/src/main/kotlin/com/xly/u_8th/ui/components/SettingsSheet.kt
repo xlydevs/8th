@@ -32,7 +32,7 @@ import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.SwapVert
@@ -46,7 +46,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
@@ -148,7 +147,7 @@ internal fun SettingsSheet(state: MainUiState, actions: SettingsActions, onDismi
                         .background(animatedAura()),
                 )
             },
-            trailing = { GlassIconButton(Icons.Rounded.Info, "Información", { run(actions.onShowInfo) }, plain = true, size = EighthTheme.IconButtonM) },
+            trailing = { GlassIconButton(Icons.Outlined.Info, "Información", { run(actions.onShowInfo) }) },
         )
         // Solo se desplaza en pantallas muy bajas o con letra muy grande.
         val maxHeight = (LocalConfiguration.current.screenHeightDp * 0.78f).dp
@@ -194,7 +193,6 @@ internal fun SettingsSheet(state: MainUiState, actions: SettingsActions, onDismi
                     Icons.Rounded.RocketLaunch, "Al abrir la app", START_OPTIONS, state.startScreen, actions.onSetStartScreen,
                     open = expanded == Setting.START, onToggle = { toggle(Setting.START) },
                 )
-                ActionDivider()
                 ChoiceRow(
                     Icons.AutoMirrored.Rounded.Sort, "Orden de los álbumes", ALBUM_SORT_OPTIONS, state.albumSort, actions.onSetAlbumSort,
                     open = expanded == Setting.SORT, onToggle = { toggle(Setting.SORT) },
@@ -204,12 +202,10 @@ internal fun SettingsSheet(state: MainUiState, actions: SettingsActions, onDismi
                         PillButton("Arrastrar para colocarlos", { run(actions.onToggleReorder) }, icon = Icons.Rounded.SwapVert)
                     }
                 }
-                ActionDivider()
                 ChoiceRow(
                     Icons.Rounded.GridView, "Columnas de álbumes", GRID_COLUMN_OPTIONS, state.gridColumns, actions.onSetGridColumns,
                     open = expanded == Setting.COLUMNS, onToggle = { toggle(Setting.COLUMNS) },
                 )
-                ActionDivider()
                 CrossfadeRow(open = expanded == Setting.CROSSFADE, onToggle = { toggle(Setting.CROSSFADE) })
             }
         }
@@ -219,7 +215,7 @@ internal fun SettingsSheet(state: MainUiState, actions: SettingsActions, onDismi
 /** Fila de herramientas a partes iguales. */
 @Composable
 private fun Tiles(content: @Composable RowScope.() -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), content = content)
+    Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), content = content)
 }
 
 @Composable
@@ -233,27 +229,25 @@ private fun RowScope.Tile(icon: ImageVector, label: String, onClick: () -> Unit,
     Column(
         Modifier
             .weight(1f)
-            .height(84.dp)
-            .pressClickable(enabled = enabled, pressedScale = 0.95f, onClick = onClick)
-            .clip(RoundedCornerShape(EighthTheme.RadiusL))
-            .background(if (active) accent.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.05f))
-            .padding(horizontal = 6.dp, vertical = 10.dp),
+            .pressClickable(enabled = enabled, pressedScale = 0.94f, onClick = onClick)
+            .padding(horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(icon, null, tint = fg, modifier = Modifier.size(22.dp))
-        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-            Text(
-                label,
-                fontSize = 12.5.sp,
-                lineHeight = 15.sp,
-                fontWeight = FontWeight.Medium,
-                letterSpacing = (-0.1).sp,
-                color = fg,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+        Box(Modifier.size(54.dp).glass(accent = if (active) accent else null), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = fg, modifier = Modifier.size(24.dp))
         }
+        Spacer(Modifier.height(7.dp))
+        Text(
+            label,
+            fontSize = 12.5.sp,
+            lineHeight = 15.sp,
+            fontWeight = FontWeight.Medium,
+            letterSpacing = (-0.1).sp,
+            color = fg,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -354,11 +348,11 @@ private fun ChipChoice(options: List<String>, selected: Int, onSelect: (Int) -> 
 
 @Composable
 private fun ChoicePill(label: String, on: Boolean, modifier: Modifier = Modifier, padding: Dp = 0.dp, onClick: () -> Unit) {
-    val bg by animateColorAsState(if (on) EighthTheme.Solid else Color.White.copy(alpha = 0.07f), tween(180), label = "segBg")
+    val bg by animateColorAsState(if (on) EighthTheme.Solid else EighthTheme.Fill, tween(180), label = "segBg")
     val fg by animateColorAsState(if (on) EighthTheme.OnSolid else EighthTheme.TextPrimary, tween(180), label = "segFg")
     Box(
         modifier
-            .height(36.dp)
+            .height(EighthTheme.ButtonSizeSmall)
             .clip(CircleShape)
             .background(bg)
             .semantics { this.selected = on }

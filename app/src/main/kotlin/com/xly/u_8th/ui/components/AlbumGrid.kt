@@ -355,7 +355,7 @@ private fun NormalCell(
             }
             .background(fill, cellShape)
             .border(
-                BorderStroke(if (isSelected || isPlaying) 1.5.dp else EighthTheme.GlassStrokeWidth, borderColor),
+                BorderStroke(if (isSelected || isPlaying) 1.5.dp else 0.6.dp, borderColor),
                 cellShape,
             )
             .semantics {

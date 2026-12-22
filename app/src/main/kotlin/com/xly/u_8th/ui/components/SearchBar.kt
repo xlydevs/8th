@@ -104,12 +104,12 @@ fun SearchBarWidget(
     }
 }
 
-/** Caja de icono 34x34 idéntica a la lupa (sin tap-target de IconButton). */
+/** Botón pequeño dentro de la barra. */
 @Composable
 private fun SearchIconBox(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     description: String,
     onTap: () -> Unit,
 ) {
-    GlassIconButton(icon = icon, contentDescription = description, onClick = onTap)
+    GlassIconButton(icon = icon, contentDescription = description, onClick = onTap, size = EighthTheme.ButtonSizeSmall)
 }

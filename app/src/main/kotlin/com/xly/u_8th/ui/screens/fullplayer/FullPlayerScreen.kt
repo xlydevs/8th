@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -36,7 +35,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.layout.padding
 import com.xly.u_8th.ui.components.pressClickable
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -47,7 +45,6 @@ import androidx.compose.material.icons.rounded.Person
 import com.xly.u_8th.data.Artists
 import com.xly.u_8th.domain.LoopMode
 import com.xly.u_8th.domain.Song
-import com.xly.u_8th.ui.components.ActionDivider
 import com.xly.u_8th.ui.components.ActionGroup
 import com.xly.u_8th.ui.components.ActionRow
 import com.xly.u_8th.ui.components.ActionSheet
@@ -59,6 +56,7 @@ import com.xly.u_8th.ui.components.SleepTimerSheet
 import com.xly.u_8th.ui.components.sleepTimerLabel
 import androidx.compose.material.icons.rounded.Bedtime
 import com.xly.u_8th.ui.components.GlassIconButton
+import com.xly.u_8th.ui.components.PillButton
 import com.xly.u_8th.ui.components.SongCarousel
 import com.xly.u_8th.ui.components.rememberSongCarouselState
 import com.xly.u_8th.ui.nav.LocalPlayerExpansion
@@ -100,7 +98,7 @@ fun FullPlayerScreen(nav: NavController) {
             Column(Modifier.fillMaxSize().statusBarsPadding()) {
                 PlayerTopBar(
                     leading = {
-                        GlassIconButton(Icons.Rounded.KeyboardArrowDown, "Minimizar reproductor", onClick = { nav.pop() }, size = EighthTheme.IconButtonL, iconSize = 28.dp, plain = true)
+                        GlassIconButton(Icons.Rounded.KeyboardArrowDown, "Minimizar reproductor", onClick = { nav.pop() }, iconSize = 26.dp)
                     },
                     title = {
                         Text(
@@ -155,7 +153,7 @@ fun FullPlayerScreen(nav: NavController) {
         ) {
             PlayerTopBar(
                 leading = {
-                    GlassIconButton(Icons.Rounded.KeyboardArrowDown, "Minimizar reproductor", onClick = { nav.pop() }, size = EighthTheme.IconButtonL, iconSize = 28.dp, plain = true)
+                    GlassIconButton(Icons.Rounded.KeyboardArrowDown, "Minimizar reproductor", onClick = { nav.pop() }, iconSize = 26.dp)
                 },
                 title = {
                     Column(
@@ -179,7 +177,7 @@ fun FullPlayerScreen(nav: NavController) {
                     }
                 },
                 trailing = {
-                    GlassIconButton(Icons.Rounded.MoreHoriz, "Más opciones", onClick = { showMenu = true }, size = EighthTheme.IconButtonL, iconSize = 24.dp, plain = true)
+                    GlassIconButton(Icons.Rounded.MoreHoriz, "Más opciones", onClick = { showMenu = true })
                 },
             )
             Column(
@@ -243,13 +241,12 @@ fun FullPlayerScreen(nav: NavController) {
                     ) { connection.launch { cycleLoop() } }
                 }
                 Spacer(Modifier.weight(1f))
-                // Sin fondo, su margen interior los metería hacia dentro: se alinean con el título.
                 Row(
                     Modifier.fillMaxWidth().padding(bottom = 10.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    QuietButton(Icons.Rounded.Lyrics, "Letra", Modifier.offset(x = (-10).dp)) { nav.push(AppScreen.Lyrics) }
-                    QuietButton(Icons.AutoMirrored.Rounded.QueueMusic, "Cola", Modifier.offset(x = 10.dp)) { showQueueSheet = true }
+                    PillButton("Letra", { nav.push(AppScreen.Lyrics) }, icon = Icons.Rounded.Lyrics)
+                    PillButton("Cola", { showQueueSheet = true }, icon = Icons.AutoMirrored.Rounded.QueueMusic)
                 }
             }
         }
@@ -299,7 +296,7 @@ private fun PlayerMenu(
         onDismiss()
         action()
     }
-    ActionSheet(onDismiss) {
+    ActionSheet(onDismiss, art = song.albumArt) {
         SongActionHeader(song)
         ActionGroup {
             ActionRow(Icons.Rounded.Bedtime, "Temporizador", { run(onSleepTimer) }, subtitle = sleepTimerLabel())
@@ -307,7 +304,6 @@ private fun PlayerMenu(
         ActionGroup {
             ActionRow(Icons.Rounded.Album, "Ver el álbum", { run(onAlbum) })
             Artists.primaryArtist(song.artist)?.let { artist ->
-                ActionDivider()
                 ActionRow(Icons.Rounded.Person, "Ver a $artist", { run { onArtist(artist) } })
             }
         }

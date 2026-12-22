@@ -7,7 +7,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.ui.text.style.TextAlign
-import com.xly.u_8th.ui.components.LibraryBackdrop
 import com.xly.u_8th.ui.components.rememberCoverColor
 import com.xly.u_8th.ui.components.rememberWithCatalogArt
 import androidx.compose.foundation.layout.Box
@@ -123,8 +122,8 @@ fun QueueSheetForFullPlayer(onDismiss: () -> Unit) {
 
     GlassBottomSheet(
         onDismiss = onDismiss,
-        heightFraction = 1f,
-        backdrop = { LibraryBackdrop(art = coverArt, aura = { coverColor }) },
+        art = coverArt,
+        color = coverColor,
     ) {
         // Claves precalculadas: queueEntryKey() es O(index) y LazyList pide la
         // clave de cada elemento en cada pasada de layout.

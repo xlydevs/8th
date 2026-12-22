@@ -69,15 +69,11 @@ object EighthTheme {
         return Color(android.graphics.Color.HSVToColor(hsv))
     }
 
-    // --- Un único "cristal" para toda la app -------------------------------
-    // Relleno en degradado vertical (brillo arriba) y filo fino que se
-    // desvanece hacia abajo. Lo usan botones, cápsulas, pastillas y menús.
-    val GlassFillTop = Color.White.copy(alpha = 0.09f)
-    val GlassFillBottom = Color.White.copy(alpha = 0.05f)
-    val GlassStrokeTop = Color.White.copy(alpha = 0.13f)
-    val GlassStrokeBottom = Color.White.copy(alpha = 0.04f)
-    val GlassPressed = Color.White.copy(alpha = 0.14f)
-    val GlassStrokeWidth = 0.6.dp
+    // --- Un único relleno para toda la app ---------------------------------
+    // Blanco translúcido, plano y sin filo: toma el tono de lo que tenga
+    // detrás. Lo usan botones, cápsulas, campos y buscadores.
+    val Fill = Color.White.copy(alpha = 0.09f)
+    val FillPressed = Color.White.copy(alpha = 0.07f)
 
     /** Relleno plano de filas y tarjetas de lista (sin filo). */
     val RowFill = Color.White.copy(alpha = 0.05f)
@@ -94,14 +90,19 @@ object EighthTheme {
     val Solid = TextPrimary
     val OnSolid = Color(0xFF0B0B0D)
 
-    /** Fondo opaco de menús, diálogos y hojas. */
-    val PopupSurface = Color(0xFF202023)
+    /** Base del mini reproductor y de la fila que se arrastra (encima va el tinte). */
+    val PopupSurface = Color(0xFF131316)
 
-    // Tamaños de botón de icono: compacto (filas, letras), estándar
-    // (cabeceras de hojas, cápsula) y grande (reproductor).
-    val IconButtonS = 34.dp
-    val IconButtonM = 40.dp
-    val IconButtonL = 44.dp
+    /**
+     * Fondo opaco de menús, diálogos y hojas: el negro de la app teñido con
+     * el color de la portada, nunca un gris fijo.
+     */
+    fun popupSurface(aura: Color): Color = lerpColor(Background, accent(aura), 0.07f)
+
+    // Un solo alto para todos los botones, redondos o en cápsula, y uno
+    // pequeño para los que van dentro de una barra o una fila.
+    val ButtonSize = 44.dp
+    val ButtonSizeSmall = 36.dp
 
     /** Acento de portadas sin color (blanco y negro, grises): gris claro neutro. */
     val NeutralAccent = Color(0xFFD1D1D6)
@@ -149,6 +150,10 @@ object AuraPalette {
     private val _aura = MutableStateFlow(Color(FALLBACK))
     val aura: StateFlow<Color> = _aura
 
+    /** Portada de lo que suena: fondo de las hojas que no tienen una propia. */
+    private val _art = MutableStateFlow<ByteArray?>(null)
+    val art: StateFlow<ByteArray?> = _art
+
     private val cache = LinkedHashMap<Long, Color>()
 
     private fun cacheGet(hash: Long): Color? = synchronized(cache) {
@@ -194,6 +199,7 @@ object AuraPalette {
 
     /** Called when the current song's art becomes available or changes. */
     suspend fun updateForArt(art: ByteArray?) {
+        _art.value = art?.takeIf { it.isNotEmpty() }
         if (art == null || art.isEmpty()) {
             forget()
             setAuraTarget(Color(FALLBACK))

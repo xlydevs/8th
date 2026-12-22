@@ -260,14 +260,13 @@ fun SongActionSheet(
         onDismiss()
         action()
     }
-    ActionSheet(onDismiss) {
+    ActionSheet(onDismiss, art = song.rememberWithCatalogArt().albumArt) {
         SongActionHeader(song)
         if (onAddToNext != null || onAddToEnd != null) {
             ActionGroup {
                 if (onAddToNext != null) {
                     ActionRow(Icons.AutoMirrored.Rounded.PlaylistPlay, "Reproducir a continuación", { run(onAddToNext) })
                 }
-                if (onAddToNext != null && onAddToEnd != null) ActionDivider()
                 if (onAddToEnd != null) {
                     ActionRow(Icons.Rounded.Queue, "Añadir al final de la cola", { run(onAddToEnd) })
                 }
@@ -281,7 +280,6 @@ fun SongActionSheet(
                 { run(favorite.toggle) },
             )
             if (onAddToPlaylist != null) {
-                ActionDivider()
                 ActionRow(Icons.AutoMirrored.Rounded.PlaylistAdd, "Añadir a playlist", { run(onAddToPlaylist) })
             }
         }
@@ -314,7 +312,6 @@ fun SongActionSheet(
                         { run { edit(EditTarget(listOf(song), song.displayTitle, isAlbum = false)) } },
                     )
                 }
-                if (edit != null && delete != null) ActionDivider()
                 if (delete != null) {
                     ActionRow(
                         Icons.Rounded.DeleteOutline,

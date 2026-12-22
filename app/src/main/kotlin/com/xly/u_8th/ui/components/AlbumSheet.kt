@@ -13,9 +13,7 @@ import com.xly.u_8th.util.fmtMs
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -105,9 +103,8 @@ fun AlbumDetailsSheet(
 
     GlassBottomSheet(
         onDismiss = onDismiss,
-        heightFraction = 1f,
-        // El mismo fondo que la biblioteca, con la portada de este álbum.
-        backdrop = { LibraryBackdrop(art = coverArt, aura = { coverColor }) },
+        art = coverArt,
+        color = coverColor,
     ) {
         // La barra compacta va superpuesta y sin fondo; bajo ella la lista
         // se desvanece con una máscara. Nada cambia de tamaño: redimensionar
@@ -152,7 +149,6 @@ fun AlbumDetailsSheet(
                                 onDismiss()
                                 onPlayAlbumShuffled(albumName, albumSongs)
                             },
-                            size = EighthTheme.IconButtonM,
                         )
                         if (onAddToPlaylist != null) {
                             Spacer(Modifier.width(10.dp))
@@ -160,7 +156,6 @@ fun AlbumDetailsSheet(
                                 icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
                                 contentDescription = "Añadir álbum a playlist",
                                 onClick = { onAddToPlaylist(albumSongs) },
-                                size = EighthTheme.IconButtonM,
                             )
                         }
                         AlbumFileMenu(albumName, albumSongs, coverArt)
@@ -373,7 +368,7 @@ fun ArtistAlbumsSheet(
             ?: looseSongs.firstOrNull { it.albumArt != null }?.albumArt
     }
     val photo = rememberArtBitmap(photoArt, 64.dp)
-    GlassBottomSheet(onDismiss = onDismiss, heightFraction = 1f) {
+    GlassBottomSheet(onDismiss, art = photoArt, color = rememberCoverColor(photoArt)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (photo != null) {
                 Image(
@@ -425,9 +420,7 @@ fun ArtistAlbumsSheet(
                 enabled = artistSongs.isNotEmpty(),
             )
         }
-        Spacer(Modifier.height(12.dp))
-        SheetDivider()
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(18.dp))
         if (albums.isEmpty() && looseSongs.isEmpty()) {
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                 Text(
@@ -495,8 +488,7 @@ private fun AlbumRow(
                 Box(
                     Modifier
                         .size(46.dp)
-                        .background(EighthTheme.GlassSurfaceLight.copy(alpha = 0.9f), RoundedCornerShape(EighthTheme.RadiusS))
-                        .border(BorderStroke(0.7.dp, EighthTheme.GlassBorder), RoundedCornerShape(EighthTheme.RadiusS)),
+                        .background(EighthTheme.GlassSurfaceLight.copy(alpha = 0.9f), RoundedCornerShape(EighthTheme.RadiusS)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(Icons.Rounded.Album, null, tint = EighthTheme.TextSecondary, modifier = Modifier.size(20.dp))
@@ -527,7 +519,7 @@ private fun AlbumRow(
 
 /** "⋯" del álbum: editar sus etiquetas o borrarlo del teléfono. */
 @Composable
-private fun AlbumFileMenu(albumName: String, albumSongs: List<Song>, coverArt: ByteArray?) {
+internal fun AlbumFileMenu(albumName: String, albumSongs: List<Song>, coverArt: ByteArray?) {
     val edit = LocalEditSongs.current
     val delete = LocalDeleteSongs.current
     if (edit == null && delete == null) return
@@ -537,12 +529,11 @@ private fun AlbumFileMenu(albumName: String, albumSongs: List<Song>, coverArt: B
         icon = Icons.Rounded.MoreHoriz,
         contentDescription = "Opciones del álbum",
         onClick = { open = true },
-        size = EighthTheme.IconButtonM,
         active = open,
     )
     if (!open) return
     val thumb = rememberArtBitmap(coverArt, targetSize = 52.dp)
-    ActionSheet(onDismiss = { open = false }) {
+    ActionSheet(onDismiss = { open = false }, art = coverArt) {
         ActionSheetHeader(
             title = albumName,
             subtitle = if (albumSongs.size == 1) "1 canción" else "${albumSongs.size} canciones",
@@ -564,7 +555,6 @@ private fun AlbumFileMenu(albumName: String, albumSongs: List<Song>, coverArt: B
                     edit(EditTarget(albumSongs, albumName, isAlbum = true))
                 })
             }
-            if (edit != null && delete != null) ActionDivider()
             if (delete != null) {
                 ActionRow(Icons.Rounded.DeleteOutline, "Borrar del teléfono", {
                     open = false

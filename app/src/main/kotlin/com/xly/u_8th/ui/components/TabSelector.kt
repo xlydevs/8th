@@ -27,7 +27,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -86,11 +85,11 @@ private fun TabPill(
     val intoView = remember { BringIntoViewRequester() }
     LaunchedEffect(selected) { if (selected) intoView.bringIntoView() }
     val fg = lerp(EighthTheme.TextPrimary, EighthTheme.OnSolid, amount)
-    val bg = lerp(Color.White.copy(alpha = 0.07f), EighthTheme.Solid, amount)
+    val bg = lerp(EighthTheme.Fill, EighthTheme.Solid, amount)
     Box(
         modifier
             .bringIntoViewRequester(intoView)
-            .height(36.dp)
+            .height(EighthTheme.ButtonSizeSmall)
             .clip(CircleShape)
             .background(bg)
             .selectable(

@@ -1,10 +1,6 @@
 package com.xly.u_8th.ui.components
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -90,40 +86,39 @@ fun AppHeader(
                 color = EighthTheme.TextPrimary,
             )
             Spacer(Modifier.weight(1f))
-            if (selectedAlbumCount > 0) {
-                // Acción contextual destacada, fuera de la cápsula.
-                Box(
-                    Modifier
-                        .size(HeaderButtonSize)
-                        .clip(CircleShape)
-                        .background(EighthTheme.Solid)
-                        .pressClickable(pressedScale = 0.88f, onClick = onPlaySelected),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        Icons.Rounded.Shuffle,
-                        contentDescription = "Aleatorio de $selectedAlbumCount álbumes",
-                        tint = EighthTheme.OnSolid,
-                        modifier = Modifier.size(HeaderIconSize),
-                    )
-                }
-                Spacer(Modifier.width(8.dp))
-            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                HeaderButton(
+                GlassIconButton(
                     icon = Icons.Rounded.Search,
                     contentDescription = "Buscar",
                     active = isSearching,
                     enabled = hasSongs,
                     onClick = onSearchToggle,
                 )
-                HeaderButton(
-                    icon = Icons.Rounded.Shuffle,
-                    contentDescription = "Aleatorio todo",
-                    enabled = hasSongs,
-                    onClick = onShuffle,
-                )
-                HeaderButton(
+                // Con álbumes elegidos, el mismo botón mezcla solo esos (en sólido).
+                if (selectedAlbumCount > 0) {
+                    Box(
+                        Modifier
+                            .size(EighthTheme.ButtonSize)
+                            .pressClickable(pressedScale = 0.86f, onClick = onPlaySelected)
+                            .background(EighthTheme.Solid, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Rounded.Shuffle,
+                            contentDescription = "Aleatorio de $selectedAlbumCount álbumes",
+                            tint = EighthTheme.OnSolid,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                } else {
+                    GlassIconButton(
+                        icon = Icons.Rounded.Shuffle,
+                        contentDescription = "Aleatorio todo",
+                        enabled = hasSongs,
+                        onClick = onShuffle,
+                    )
+                }
+                GlassIconButton(
                     icon = Icons.Rounded.MoreHoriz,
                     contentDescription = "Ajustes",
                     active = settingsOpen,
@@ -142,48 +137,6 @@ fun AppHeader(
                     },
                 )
             }
-        }
-    }
-}
-
-private val HeaderButtonSize = 40.dp
-private val HeaderIconSize = 20.dp
-
-/**
- * Botón redondo de cristal de la cabecera, el mismo que los de las fichas
- * (álbum, playlist). Activo (búsqueda abierta, menú abierto) = teñido del
- * acento.
- */
-@Composable
-private fun HeaderButton(
-    icon: ImageVector,
-    contentDescription: String?,
-    onClick: () -> Unit,
-    active: Boolean = false,
-    enabled: Boolean = true,
-    content: (@Composable () -> Unit)? = null,
-) {
-    val accent = EighthTheme.accent(animatedAura())
-    val tint by animateColorAsState(
-        when {
-            !enabled -> EighthTheme.TextTertiary
-            active -> accent
-            else -> EighthTheme.TextPrimary
-        },
-        tween(220), label = "headerTint",
-    )
-    Box(
-        Modifier
-            .size(HeaderButtonSize)
-            .pressClickable(enabled = enabled, pressedScale = 0.86f, onClick = onClick)
-            .graphicsLayer { alpha = if (enabled) 1f else 0.6f }
-            .glass(accent = if (active) accent else null),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (content != null) {
-            content()
-        } else {
-            Icon(icon, contentDescription = contentDescription, tint = tint, modifier = Modifier.size(HeaderIconSize))
         }
     }
 }

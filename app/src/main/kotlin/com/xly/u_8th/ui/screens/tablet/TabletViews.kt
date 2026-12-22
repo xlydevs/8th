@@ -1,5 +1,7 @@
 package com.xly.u_8th.ui.screens.tablet
 
+import com.xly.u_8th.ui.components.PlaylistMenu
+import com.xly.u_8th.ui.components.AlbumFileMenu
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,16 +25,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.HideImage
-import androidx.compose.material.icons.rounded.Image
-import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -53,13 +49,6 @@ import com.xly.u_8th.ui.components.isFavorites
 import com.xly.u_8th.domain.Song
 import com.xly.u_8th.ui.LibrarySearch
 import com.xly.u_8th.ui.SearchResults
-import com.xly.u_8th.ui.components.DeleteTarget
-import com.xly.u_8th.ui.components.EditTarget
-import com.xly.u_8th.ui.components.LocalEditSongs
-import com.xly.u_8th.ui.components.GlassDropdownMenu
-import com.xly.u_8th.ui.components.LocalDeleteSongs
-import com.xly.u_8th.ui.components.GlassIconButton
-import com.xly.u_8th.ui.components.GlassMenuItem
 import com.xly.u_8th.ui.components.PillButton
 import com.xly.u_8th.ui.components.resolve
 import com.xly.u_8th.ui.screens.lyrics.LyricsView
@@ -282,7 +271,7 @@ internal fun AlbumView(key: String, lib: TabletLibrary, nav: TabletNav, actions:
                 actions = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         PlayButtons(songs.isNotEmpty(), { actions.play(key, songs) }, { actions.shuffle(key, songs) })
-                        AlbumMenu(key, songs)
+                        AlbumFileMenu(key, songs, lib.coverOf(key))
                     }
                 },
             )
@@ -358,7 +347,16 @@ internal fun PlaylistView(id: String, lib: TabletLibrary, nav: TabletNav, action
                         )
                         if (!playlist.isAutomatic) {
                             Spacer(Modifier.width(8.dp))
-                            PlaylistMenu(playlist, hasCustomCover = lib.playlistCovers.containsKey(playlist.id), actions)
+                            PlaylistMenu(
+                                playlist = playlist,
+                                songs = songs,
+                                customCover = lib.playlistCovers[playlist.id],
+                                onChangeCover = { actions.changeCover(playlist) },
+                                onRemoveCover = { actions.removeCover(playlist) },
+                                onRename = if (playlist.isFavorites) null else ({ actions.rename(playlist) }),
+                                onDelete = if (playlist.isFavorites) null else ({ actions.delete(playlist) }),
+                                onAddSongs = { actions.addSongsTo(playlist) },
+                            )
                         }
                     }
                 },
@@ -382,56 +380,6 @@ internal fun PlaylistView(id: String, lib: TabletLibrary, nav: TabletNav, action
             }
         } else {
             trackRows("p", songs, playlist.name, lib, nav, actions, wide, playlist = playlist.takeIf { !it.isAutomatic })
-        }
-    }
-}
-
-/** "⋯" del álbum: editar sus etiquetas o borrarlo del teléfono. */
-@Composable
-private fun AlbumMenu(key: String, songs: List<Song>) {
-    val edit = LocalEditSongs.current
-    val delete = LocalDeleteSongs.current
-    if (edit == null && delete == null) return
-    var open by remember { mutableStateOf(false) }
-    Spacer(Modifier.width(8.dp))
-    Box {
-        GlassIconButton(Icons.Rounded.MoreHoriz, "Opciones del álbum", { open = true }, size = 38.dp, active = open)
-        GlassDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            if (edit != null) {
-                GlassMenuItem("Editar álbum", Icons.Rounded.Edit, {
-                    open = false
-                    edit(EditTarget(songs, key, isAlbum = true))
-                })
-            }
-            if (delete != null) {
-                GlassMenuItem("Borrar del teléfono", Icons.Rounded.DeleteOutline, {
-                    open = false
-                    delete(DeleteTarget(songs, key, isAlbum = true))
-                }, destructive = true)
-            }
-        }
-    }
-}
-
-@Composable
-private fun PlaylistMenu(playlist: Playlist, hasCustomCover: Boolean, actions: TabletActions) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        GlassIconButton(Icons.Rounded.MoreHoriz, "Opciones de la playlist", { open = true }, size = 38.dp, active = open)
-        GlassDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            fun run(action: () -> Unit) {
-                open = false
-                action()
-            }
-            GlassMenuItem("Añadir canciones", Icons.AutoMirrored.Rounded.PlaylistAdd, { run { actions.addSongsTo(playlist) } })
-            GlassMenuItem("Cambiar portada", Icons.Rounded.Image, { run { actions.changeCover(playlist) } })
-            if (hasCustomCover) {
-                GlassMenuItem("Quitar portada", Icons.Rounded.HideImage, { run { actions.removeCover(playlist) } })
-            }
-            if (!playlist.isFavorites) {
-                GlassMenuItem("Renombrar", Icons.Rounded.Edit, { run { actions.rename(playlist) } })
-                GlassMenuItem("Borrar playlist", Icons.Rounded.DeleteOutline, { run { actions.delete(playlist) } }, destructive = true)
-            }
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.xly.u_8th.ui.screens.lyrics
 
+import com.xly.u_8th.ui.components.PillButton
 import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
@@ -12,7 +13,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.graphics.TransformOrigin
-import com.xly.u_8th.ui.components.GlassPill
 import kotlin.math.abs
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.runtime.key
@@ -221,9 +221,9 @@ internal fun SyncedLyricsList(
             exit = fadeOut(tween(150)) + slideOutVertically(tween(200)) { it },
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp),
         ) {
-            GlassPill(
-                Icons.Rounded.MyLocation,
+            PillButton(
                 "Volver a la línea actual",
+                icon = Icons.Rounded.MyLocation,
                 onClick = {
                     userScrolled = false
                     returnToCurrent++

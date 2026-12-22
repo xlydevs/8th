@@ -165,7 +165,7 @@ internal fun TabletSidebar(
 private fun SearchField(query: String, onChange: (String) -> Unit) {
     val focus = LocalFocusManager.current
     Row(
-        Modifier.fillMaxWidth().height(40.dp).glass(CircleShape).padding(start = 12.dp, end = 6.dp),
+        Modifier.fillMaxWidth().height(EighthTheme.ButtonSize).glass(CircleShape).padding(start = 12.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Rounded.Search, null, tint = EighthTheme.TextSecondary, modifier = Modifier.size(18.dp))
@@ -375,7 +375,7 @@ private fun BarButton(
         else -> EighthTheme.TextSecondary
     }
     Box(
-        Modifier.size(40.dp).clip(CircleShape).pressClickable(enabled = enabled, pressedScale = 0.88f, onClick = onClick),
+        Modifier.size(EighthTheme.ButtonSize).clip(CircleShape).pressClickable(enabled = enabled, pressedScale = 0.88f, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, description, tint = tint, modifier = Modifier.size(iconSize))
