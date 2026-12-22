@@ -128,7 +128,7 @@ private class FlingToSheetGuard : NestedScrollConnection {
 }
 
 @Composable
-private fun SheetHandle(modifier: Modifier = Modifier) {
+internal fun SheetHandle(modifier: Modifier = Modifier) {
     Box(
         modifier
             .padding(top = 8.dp)
@@ -139,7 +139,7 @@ private fun SheetHandle(modifier: Modifier = Modifier) {
 }
 
 /** Barra de estado + recorte de pantalla (notch), solo el lado superior. */
-private val TopSafeInsets: WindowInsets
+internal val TopSafeInsets: WindowInsets
     @Composable get() = WindowInsets.statusBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Top)
 
 /** Icono sobre un cuadrado tintado (cabeceras de hojas). */

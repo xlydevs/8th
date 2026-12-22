@@ -130,7 +130,7 @@ val SHEET_COVER_TOP = 4.dp
  * que asome por encima de una portada ya recortada.
  */
 @Composable
-fun SheetCoverGlow(collapse: SheetCollapseState, color: Color) {
+fun SheetCoverGlow(collapse: SheetCollapseState, color: Color, visible: () -> Float = { 1f }) {
     BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
         Box(
             Modifier
@@ -138,7 +138,7 @@ fun SheetCoverGlow(collapse: SheetCollapseState, color: Color) {
                 .size(sheetCoverSize(maxWidth))
                 .graphicsLayer {
                     translationY = -collapse.headerOffset.toFloat()
-                    alpha = (1f - collapse.headerProgress * 6f).coerceIn(0f, 1f)
+                    alpha = (1f - collapse.headerProgress * 6f).coerceIn(0f, 1f) * visible()
                     shadowElevation = 28.dp.toPx()
                     shape = RoundedCornerShape(EighthTheme.RadiusL)
                     spotShadowColor = color
@@ -147,6 +147,9 @@ fun SheetCoverGlow(collapse: SheetCollapseState, color: Color) {
         )
     }
 }
+
+/** Lo que se ve de la portada grande según lo que ha subido la cabecera. */
+internal fun heroAlpha(progress: Float): Float = (1f - progress * 1.4f).coerceIn(0f, 1f)
 
 /**
  * Marco de la portada grande de la cabecera: se encoge y se desvanece al
@@ -158,6 +161,7 @@ fun SheetHeroFrame(
     /** 0..1, ver [SheetCollapseState.headerProgress] (lambda: sin recomponer). */
     progress: () -> Float,
     size: Dp,
+    modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(EighthTheme.RadiusL)
@@ -169,9 +173,10 @@ fun SheetHeroFrame(
                 val scale = 1f - 0.22f * p
                 scaleX = scale
                 scaleY = scale
-                alpha = (1f - p * 1.4f).coerceIn(0f, 1f)
+                alpha = heroAlpha(p)
                 transformOrigin = TransformOrigin(0.5f, 1f)
             }
+            .then(modifier)
             .clip(shape)
             .background(EighthTheme.GlassSurfaceLight),
         contentAlignment = Alignment.Center,
@@ -186,9 +191,10 @@ fun SheetHeroCover(
     art: ByteArray?,
     size: Dp,
     fallbackIcon: ImageVector,
+    coverModifier: Modifier = Modifier,
 ) {
     val cover = rememberArtBitmap(art, size)
-    SheetHeroFrame(progress, size) {
+    SheetHeroFrame(progress, size, coverModifier) {
         if (cover != null) {
             Image(cover, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         } else {
@@ -233,6 +239,7 @@ fun CollapsedSheetBar(
     trailing: String? = null,
     /** Hueco a la derecha para un botón superpuesto (··· de la playlist). */
     endPadding: Dp = 0.dp,
+    coverModifier: Modifier = Modifier,
 ) {
     if (reveal <= 0f) return
     Row(
@@ -252,6 +259,7 @@ fun CollapsedSheetBar(
             Box(
                 Modifier
                     .size(32.dp)
+                    .then(coverModifier)
                     .clip(RoundedCornerShape(EighthTheme.RadiusS))
                     .background(EighthTheme.GlassSurfaceLight),
                 contentAlignment = Alignment.Center,
