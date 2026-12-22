@@ -114,7 +114,7 @@ fun AlbumGrid(
     selectedAlbums: Set<String>,
     isReordering: Boolean,
     onToggleAlbum: (String) -> Unit,
-    onOpenDetails: (String, List<Song>) -> Unit,
+    onOpenDetails: (String, List<Song>, CoverOrigin) -> Unit,
     onReorder: (List<String>) -> Unit,
     modifier: Modifier = Modifier,
     /**
@@ -293,11 +293,11 @@ fun AlbumGrid(
                         isPlaying = albumName == playingAlbumKey,
                         cellRadius = cellRadius,
                         artSize = artSize,
-                        onTap = {
+                        onTap = { origin ->
                             if (currentSelected.value.isNotEmpty()) {
                                 currentToggle.value(albumName)
                             } else {
-                                currentOpen.value(albumName, albumSongs)
+                                currentOpen.value(albumName, albumSongs, origin)
                             }
                         },
                         onLongPress = { currentToggle.value(albumName) },
@@ -317,10 +317,11 @@ private fun NormalCell(
     isPlaying: Boolean,
     cellRadius: Dp,
     artSize: Dp,
-    onTap: () -> Unit,
+    onTap: (CoverOrigin) -> Unit,
     onLongPress: () -> Unit,
 ) {
     val aura = auraIf(isSelected || isPlaying)
+    val origin = rememberCoverOrigin(artSize, cellRadius)
     val art = rememberArtBitmap(coverArt, targetSize = artSize)
     val cellShape = RoundedCornerShape(cellRadius)
     val cellClipShape = RoundedCornerShape(cellRadius - 1.dp)
@@ -353,6 +354,7 @@ private fun NormalCell(
                 scaleX = pressScale
                 scaleY = pressScale
             }
+            .coverOrigin(origin)
             .background(fill, cellShape)
             .border(
                 BorderStroke(if (isSelected || isPlaying) 1.5.dp else 0.6.dp, borderColor),
@@ -366,7 +368,7 @@ private fun NormalCell(
                 onLongClickLabel = "Seleccionar álbum",
                 interactionSource = source,
                 indication = null,
-                onClick = onTap,
+                onClick = { onTap(origin) },
                 onLongClick = onLongPress,
             )
             .clip(cellClipShape),

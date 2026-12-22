@@ -117,7 +117,7 @@ private class Loaded(val range: StatsRange, val stats: ListeningStats, val previ
 @Composable
 fun StatsSheet(
     songs: Collection<Song>,
-    onOpenSong: (Song) -> Unit,
+    onOpenSong: (Song, CoverOrigin) -> Unit,
     onOpenArtist: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -217,8 +217,8 @@ fun StatsSheet(
                         // Lo borrado del teléfono sigue contando, pero no abre nada.
                         onClick = when {
                             song == null -> null
-                            ranking == 1 -> ({ onOpenArtist(entry.name) })
-                            else -> ({ onOpenSong(song) })
+                            ranking == 1 -> { _ -> onOpenArtist(entry.name) }
+                            else -> { origin -> onOpenSong(song, origin) }
                         },
                     )
                 }
@@ -448,12 +448,13 @@ private fun RankMove(position: Int, before: Int?, accent: Color) {
 
 /** [before]: puesto en el periodo anterior, ver [RankMove]. */
 @Composable
-private fun EntryRow(position: Int, entry: StatsEntry, before: Int?, accent: Color, song: Song?, round: Boolean, onClick: (() -> Unit)?) {
+private fun EntryRow(position: Int, entry: StatsEntry, before: Int?, accent: Color, song: Song?, round: Boolean, onClick: ((CoverOrigin) -> Unit)?) {
+    val origin = rememberCoverOrigin(46.dp, EighthTheme.RadiusS)
     Row(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(EighthTheme.RadiusM))
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.clickable { onClick(origin) } else Modifier)
             .heightIn(min = 58.dp)
             .padding(horizontal = 4.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -464,7 +465,7 @@ private fun EntryRow(position: Int, entry: StatsEntry, before: Int?, accent: Col
         }
         Spacer(Modifier.width(8.dp))
         val shape = if (round) CircleShape else RoundedCornerShape(EighthTheme.RadiusS)
-        Box(Modifier.size(46.dp).clip(shape).background(EighthTheme.GlassSurfaceLight), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(46.dp).coverOrigin(origin).clip(shape).background(EighthTheme.GlassSurfaceLight), contentAlignment = Alignment.Center) {
             val art = rememberArtBitmap(song?.rememberWithCatalogArt()?.albumArt, 46.dp)
             if (art != null) {
                 Image(art, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())

@@ -181,7 +181,7 @@ internal fun HomeView(lib: TabletLibrary, nav: TabletNav, actions: TabletActions
         songsByPath = lib.songsByPath,
         playingAlbumKey = lib.playingAlbumKey,
         currentSongUri = lib.currentSongUri,
-        onOpenAlbum = { key, _ -> nav.go(TabletRoute.Album(key)) },
+        onOpenAlbum = { key, _, _ -> nav.go(TabletRoute.Album(key)) },
         onPlaySongs = { label, songs, index -> actions.play(label, songs, index) },
         sidePadding = ViewPadding,
         topPadding = 26.dp,

@@ -71,6 +71,9 @@ internal fun TransportIcon(icon: ImageVector, contentDescription: String, onClic
     }
 }
 
+/** Tamaño máximo de la carátula del reproductor. */
+internal val PLAYER_COVER = 360.dp
+
 /** Album art + title + artist as a single animatable block. */
 @Composable
 internal fun SongShowcase(
@@ -81,8 +84,9 @@ internal fun SongShowcase(
     playing: Boolean,
     onArtistTap: (String) -> Unit,
     onTitleTap: () -> Unit,
+    coverModifier: Modifier = Modifier,
 ) {
-    val art = rememberArtBitmap(song.albumArt, targetSize = 360.dp)
+    val art = rememberArtBitmap(song.albumArt, targetSize = PLAYER_COVER)
     val artShape = RoundedCornerShape(EighthTheme.RadiusXL)
     // En pausa la carátula "se retira" un poco, como en Apple Music.
     val artScale by animateFloatAsState(
@@ -91,7 +95,7 @@ internal fun SongShowcase(
         label = "artScale",
     )
     // En pantallas bajas la carátula cede sitio a los controles.
-    val maxCover = minOf(360.dp, (LocalConfiguration.current.screenHeightDp * 0.42f).dp)
+    val maxCover = minOf(PLAYER_COVER, (LocalConfiguration.current.screenHeightDp * 0.42f).dp)
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
         Box(
             Modifier
@@ -102,6 +106,7 @@ internal fun SongShowcase(
                     scaleX = artScale
                     scaleY = artScale
                 }
+                .then(coverModifier)
                 .shadow(if (playing) 24.dp else 10.dp, artShape, clip = false, ambientColor = aura, spotColor = aura)
                 .clip(artShape)
                 .background(EighthTheme.GlassSurface)

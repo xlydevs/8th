@@ -64,6 +64,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.unit.Dp
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -95,6 +96,7 @@ import com.xly.u_8th.ui.components.AlbumGrid
 import com.xly.u_8th.ui.components.AppHeader
 import com.xly.u_8th.ui.components.ArtistAlbumsSheet
 import com.xly.u_8th.ui.components.EMPTY_FAVORITES
+import com.xly.u_8th.ui.components.CoverOrigin
 import com.xly.u_8th.ui.components.HomeTab
 import com.xly.u_8th.ui.components.SleepTimerSheet
 import com.xly.u_8th.ui.components.StatsSheet
@@ -199,7 +201,7 @@ fun MainScreen(nav: NavController) {
     val contentStateHolder = rememberSaveableStateHolder()
 
     // ---- Overlays ----
-    var albumSheet by remember { mutableStateOf<Pair<String, List<Song>>?>(null) }
+    var albumSheet by remember { mutableStateOf<OpenAlbum?>(null) }
     var artistSheet by remember { mutableStateOf<String?>(null) }
     // Artista tocado en la búsqueda con el teclado abierto: el sheet espera
     // a que el IME termine de bajar (si suben a la vez, la animación se
@@ -620,7 +622,7 @@ fun MainScreen(nav: NavController) {
                                         songsByPath = songsByPath,
                                         playingAlbumKey = playingAlbumKey,
                                         currentSongUri = currentSongUri,
-                                        onOpenAlbum = { name, songs -> albumSheet = name to songs },
+                                        onOpenAlbum = { name, songs, origin -> albumSheet = OpenAlbum(name, songs, origin) },
                                         onPlaySongs = { label, songs, index -> vm.playAlbum(label, songs, index) },
                                         bottomContentPadding = contentBottomPadding,
                                     )
@@ -640,7 +642,7 @@ fun MainScreen(nav: NavController) {
                                         selectedAlbums = state.selectedAlbums,
                                         isReordering = state.reordering,
                                         onToggleAlbum = { vm.toggleAlbum(it) },
-                                        onOpenDetails = { name, songs -> albumSheet = name to songs },
+                                        onOpenDetails = { name, songs, origin -> albumSheet = OpenAlbum(name, songs, origin) },
                                         onReorder = { vm.reorderAlbums(it) },
                                         columnsSetting = state.gridColumns,
                                         artVersion = state.artVersion,
@@ -653,7 +655,7 @@ fun MainScreen(nav: NavController) {
                                         songs = looseGroups,
                                         selected = state.selectedAlbums,
                                         onToggle = { vm.toggleAlbum(it) },
-                                        onOpen = { title, songs -> albumSheet = title to songs },
+                                        onOpen = { title, songs, origin -> albumSheet = OpenAlbum(title, songs, origin) },
                                         columnsSetting = state.gridColumns,
                                         artVersion = state.artVersion,
                                         coversReady = state.coversReady,
@@ -724,10 +726,10 @@ fun MainScreen(nav: NavController) {
         if (showStats) {
             StatsSheet(
                 songs = songsByPath.values,
-                onOpenSong = { song ->
+                onOpenSong = { song, origin ->
                     state.grouped.entries.firstOrNull { e -> song in e.value }?.let { (key, songs) ->
                         // De una canción suelta, ella sola: su grupo mezcla las que no tienen álbum.
-                        albumSheet = if (AlbumGrouper.isLooseGroup(key, songs)) song.displayTitle to listOf(song) else key to songs
+                        albumSheet = if (AlbumGrouper.isLooseGroup(key, songs)) OpenAlbum(song.displayTitle, listOf(song), origin) else OpenAlbum(key, songs, origin)
                     }
                 },
                 onOpenArtist = { artistSheet = it },
@@ -736,30 +738,6 @@ fun MainScreen(nav: NavController) {
         }
         if (showSleepTimer) {
             SleepTimerSheet(onDismiss = { showSleepTimer = false })
-        }
-        albumSheet?.let { opened ->
-            // Contra la biblioteca de ahora: editar o borrar se ve sin reabrir la ficha.
-            val live = remember(opened, state.artVersion, System.identityHashCode(state.grouped)) {
-                liveAlbum(opened.first, opened.second, state.grouped)
-            }
-            LaunchedEffect(live) { albumSheet = live }
-            val (albumName, songs) = live ?: return@let
-            AlbumDetailsSheet(
-                albumName = albumName,
-                albumSongs = songs,
-                currentSongPath = currentSongUri,
-                artistName = Artists.albumArtistFor(songs),
-                onArtistTap = { artist ->
-                    albumSheet = null
-                    artistSheet = artist
-                },
-                onPlayAlbum = { name, albumSongs, idx -> playAlbumDelayed(name, albumSongs, idx) },
-                onPlayAlbumShuffled = { name, albumSongs -> playAlbumShuffledDelayed(name, albumSongs) },
-                onAddToNext = { vm.addToQueueNext(it) },
-                onAddToEnd = { vm.addToQueueEnd(it) },
-                onDismiss = { albumSheet = null },
-                onAddToPlaylist = { addToPlaylistSongs = it },
-            )
         }
         playlistSheetId?.let { id ->
             val saved = state.playlists.firstOrNull { it.id == id }
@@ -875,14 +853,46 @@ fun MainScreen(nav: NavController) {
                 artist = displayArtist,
                 albums = albums,
                 looseSongs = looseSongs,
-                onOpenAlbum = { name, songs ->
-                    artistSheet = null
-                    albumSheet = name to songs
-                },
+                onOpenAlbum = { name, songs, origin -> albumSheet = OpenAlbum(name, songs, origin) },
                 onPlayArtist = { name, songs -> playAlbumDelayed(name, songs, 0) },
                 onPlayArtistShuffled = { name, songs -> playAlbumShuffledDelayed(name, songs) },
                 onDismiss = { artistSheet = null },
             )
+        }
+        // Después de la del artista: sale por encima y al cerrarse la portada vuelve a su fila.
+        albumSheet?.let { opened ->
+            // Contra la biblioteca de ahora: editar o borrar se ve sin reabrir la ficha.
+            val live = remember(opened, state.artVersion, System.identityHashCode(state.grouped)) {
+                liveAlbum(opened.name, opened.songs, state.grouped)
+            }
+            LaunchedEffect(live) { albumSheet = live?.let { opened.copy(name = it.first, songs = it.second) } }
+            val (albumName, songs) = live ?: return@let
+            // Una ficha por portada tocada: abrir otra mientras esta se cierra no hereda su vuelo.
+            key(opened.origin) {
+                AlbumDetailsSheet(
+                    albumName = albumName,
+                    albumSongs = songs,
+                    currentSongPath = currentSongUri,
+                    artistName = Artists.albumArtistFor(songs),
+                    onArtistTap = { artist ->
+                        albumSheet = null
+                        artistSheet = artist
+                    },
+                    onPlayAlbum = { name, albumSongs, idx ->
+                        artistSheet = null
+                        playAlbumDelayed(name, albumSongs, idx)
+                    },
+                    onPlayAlbumShuffled = { name, albumSongs ->
+                        artistSheet = null
+                        playAlbumShuffledDelayed(name, albumSongs)
+                    },
+                    onAddToNext = { vm.addToQueueNext(it) },
+                    onAddToEnd = { vm.addToQueueEnd(it) },
+                    onDismiss = { albumSheet = null },
+                    origin = opened.origin,
+                    onAddToPlaylist = { addToPlaylistSongs = it },
+                )
+            }
         }
         if (showSettings) {
             SettingsSheet(
@@ -977,6 +987,9 @@ fun MainScreen(nav: NavController) {
         }
     }
 }
+
+/** Álbum (o canción suelta) con la ficha abierta y la portada de la que salió. */
+private data class OpenAlbum(val name: String, val songs: List<Song>, val origin: CoverOrigin?)
 
 @Composable
 private fun SearchResultsView(

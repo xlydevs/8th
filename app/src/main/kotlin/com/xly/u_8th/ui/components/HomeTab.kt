@@ -54,7 +54,7 @@ fun HomeTab(
     songsByPath: Map<String, Song>,
     playingAlbumKey: String?,
     currentSongUri: String?,
-    onOpenAlbum: (String, List<Song>) -> Unit,
+    onOpenAlbum: (String, List<Song>, CoverOrigin) -> Unit,
     onPlaySongs: (label: String, songs: List<Song>, index: Int) -> Unit,
     modifier: Modifier = Modifier,
     sidePadding: Dp = 16.dp,
@@ -108,7 +108,7 @@ private fun LazyListScope.albums(
     grouped: Map<String, List<Song>>,
     playingAlbumKey: String?,
     sidePadding: Dp,
-    onOpen: (String, List<Song>) -> Unit,
+    onOpen: (String, List<Song>, CoverOrigin) -> Unit,
 ) {
     val present = keys.filter { it in grouped }
     if (present.isEmpty()) return
@@ -121,7 +121,7 @@ private fun LazyListScope.albums(
             ) {
                 items(present, key = { it }) { key ->
                     val songs = grouped[key].orEmpty()
-                    AlbumCard(key, songs, playing = key == playingAlbumKey) { onOpen(key, songs) }
+                    AlbumCard(key, songs, playing = key == playingAlbumKey) { onOpen(key, songs, it) }
                 }
             }
         }
@@ -129,11 +129,12 @@ private fun LazyListScope.albums(
 }
 
 @Composable
-private fun AlbumCard(title: String, songs: List<Song>, playing: Boolean, onClick: () -> Unit) {
+private fun AlbumCard(title: String, songs: List<Song>, playing: Boolean, onClick: (CoverOrigin) -> Unit) {
+    val origin = rememberCoverOrigin(COVER, EighthTheme.RadiusM)
     val accent = EighthTheme.accent(animatedAura())
-    Column(Modifier.width(COVER).pressClickable(pressedScale = 0.96f, onClick = onClick)) {
+    Column(Modifier.width(COVER).pressClickable(pressedScale = 0.96f) { onClick(origin) }) {
         Box(
-            Modifier.size(COVER).clip(RoundedCornerShape(EighthTheme.RadiusM)).background(EighthTheme.GlassSurfaceLight),
+            Modifier.size(COVER).coverOrigin(origin).clip(RoundedCornerShape(EighthTheme.RadiusM)).background(EighthTheme.GlassSurfaceLight),
             contentAlignment = Alignment.Center,
         ) {
             val art = rememberArtBitmap(songs.firstOrNull { it.albumArt != null }?.albumArt, COVER)

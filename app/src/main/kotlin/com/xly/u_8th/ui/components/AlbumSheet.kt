@@ -82,6 +82,8 @@ fun AlbumDetailsSheet(
     onAddToNext: (Song) -> Unit,
     onAddToEnd: (Song) -> Unit,
     onDismiss: () -> Unit,
+    /** Portada tocada para abrir la ficha; null si no hay (la ficha sube desde abajo). */
+    origin: CoverOrigin? = null,
     /** Canciones a añadir a una playlist (una o el álbum entero); null lo oculta. */
     onAddToPlaylist: ((List<Song>) -> Unit)? = null,
 ) {
@@ -101,16 +103,17 @@ fun AlbumDetailsSheet(
     }
     val albumArtistKey = remember(artistName) { artistName?.trim()?.lowercase() }
 
-    GlassBottomSheet(
+    CoverSheet(
+        origin = origin,
         onDismiss = onDismiss,
         art = coverArt,
         color = coverColor,
-    ) {
+    ) { sheet ->
         // La barra compacta va superpuesta y sin fondo; bajo ella la lista
         // se desvanece con una máscara. Nada cambia de tamaño: redimensionar
         // la lista a mitad de un fling hacía saltar el scroll.
         Box(Modifier.weight(1f)) {
-            SheetCoverGlow(collapse, coverColor)
+            SheetCoverGlow(collapse, coverColor, visible = sheet::glowAlpha)
             LazyColumn(
                 state = listState,
                 modifier = Modifier
@@ -126,6 +129,7 @@ fun AlbumDetailsSheet(
                         artistName = artistName,
                         accent = accent,
                         onArtistTap = onArtistTap,
+                        coverModifier = remember(sheet) { sheet.heroCover { heroAlpha(collapse.headerProgress) } },
                     )
                 }
                 item(key = "actions") {
@@ -133,7 +137,7 @@ fun AlbumDetailsSheet(
                         PillButton(
                             label = "Reproducir",
                             onClick = {
-                                onDismiss()
+                                sheet.close()
                                 onPlayAlbum(albumName, albumSongs, 0)
                             },
                             modifier = Modifier.weight(1f),
@@ -146,7 +150,7 @@ fun AlbumDetailsSheet(
                             icon = Icons.Rounded.Shuffle,
                             contentDescription = "Aleatorio",
                             onClick = {
-                                onDismiss()
+                                sheet.close()
                                 onPlayAlbumShuffled(albumName, albumSongs)
                             },
                         )
@@ -177,7 +181,7 @@ fun AlbumDetailsSheet(
                         isCurrent = currentSongPath != null && currentSongPath == song.playUri,
                         accent = accent,
                         onTap = {
-                            onDismiss()
+                            sheet.close()
                             onPlayAlbum(albumName, albumSongs, index)
                         },
                         onAddToNext = { onAddToNext(song) },
@@ -194,6 +198,7 @@ fun AlbumDetailsSheet(
                 title = albumName,
                 coverArt = coverArt,
                 fallbackIcon = Icons.Rounded.Album,
+                coverModifier = remember(sheet) { sheet.barCover { collapse.barReveal } },
             )
         }
     }
@@ -209,6 +214,7 @@ private fun AlbumHeader(
     artistName: String?,
     accent: Color,
     onArtistTap: (String) -> Unit,
+    coverModifier: Modifier,
 ) {
     BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
         val coverSize = sheetCoverSize(maxWidth)
@@ -219,6 +225,7 @@ private fun AlbumHeader(
                 art = coverArt,
                 size = coverSize,
                 fallbackIcon = Icons.Rounded.Album,
+                coverModifier = coverModifier,
             )
             Spacer(Modifier.height(20.dp))
             Text(
@@ -354,7 +361,7 @@ fun ArtistAlbumsSheet(
     albums: List<Pair<String, List<Song>>>,
     /** Canciones del artista que no están en [albums] (ver Artists.looseSongsOf). */
     looseSongs: List<Song>,
-    onOpenAlbum: (String, List<Song>) -> Unit,
+    onOpenAlbum: (String, List<Song>, CoverOrigin) -> Unit,
     /** Reproduce todas las canciones del artista: álbumes y sueltas. */
     onPlayArtist: (String, List<Song>) -> Unit,
     /** Igual que [onPlayArtist] pero en aleatorio. */
@@ -439,7 +446,7 @@ fun ArtistAlbumsSheet(
                     AlbumRow(
                         albumName = albumName,
                         albumSongs = albumSongs,
-                        onClick = { onOpenAlbum(albumName, albumSongs) },
+                        onClick = { onOpenAlbum(albumName, albumSongs, it) },
                     )
                 }
                 if (looseSongs.isNotEmpty()) {
@@ -448,7 +455,7 @@ fun ArtistAlbumsSheet(
                         AlbumRow(
                             albumName = LOOSE_SONGS_TITLE,
                             albumSongs = looseSongs,
-                            onClick = { onOpenAlbum(LOOSE_SONGS_TITLE, looseSongs) },
+                            onClick = { onOpenAlbum(LOOSE_SONGS_TITLE, looseSongs, it) },
                         )
                     }
                 }
@@ -463,14 +470,15 @@ private fun countLabel(n: Int, one: String, many: String): String = if (n == 1) 
 private fun AlbumRow(
     albumName: String,
     albumSongs: List<Song>,
-    onClick: () -> Unit,
+    onClick: (CoverOrigin) -> Unit,
 ) {
+    val origin = rememberCoverOrigin(46.dp, EighthTheme.RadiusS)
     val art = rememberArtBitmap(albumSongs.firstOrNull { it.albumArt != null }?.albumArt, targetSize = 46.dp)
     Box(Modifier.padding(bottom = 6.dp)) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .pressClickable(pressedScale = 0.97f, onClick = onClick)
+                .pressClickable(pressedScale = 0.97f) { onClick(origin) }
                 .glassCard()
                 .padding(8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -482,12 +490,14 @@ private fun AlbumRow(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .size(46.dp)
+                        .coverOrigin(origin)
                         .clip(RoundedCornerShape(EighthTheme.RadiusS)),
                 )
             } else {
                 Box(
                     Modifier
                         .size(46.dp)
+                        .coverOrigin(origin)
                         .background(EighthTheme.GlassSurfaceLight.copy(alpha = 0.9f), RoundedCornerShape(EighthTheme.RadiusS)),
                     contentAlignment = Alignment.Center,
                 ) {

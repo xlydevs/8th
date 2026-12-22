@@ -4,11 +4,13 @@ import androidx.compose.runtime.LaunchedEffect
 import com.xly.u_8th.data.liveAlbum
 import com.xly.u_8th.ui.components.AlbumDetailsSheet
 import com.xly.u_8th.ui.components.ArtistAlbumsSheet
+import com.xly.u_8th.ui.components.CoverOrigin
 import androidx.compose.runtime.mutableStateOf
 import com.xly.u_8th.playback.PlayerBus
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -58,21 +60,27 @@ fun ArtistSheetForFullPlayer(
         if (opened == null || grouped == null) opened else liveAlbum(opened.first, opened.second, grouped)
     }
     LaunchedEffect(album) { openAlbum = album }
-    if (album == null) {
-        ArtistAlbumsSheet(
-            artist = remember(artist) { Artists.displayName(artist) },
-            albums = albums,
-            looseSongs = looseSongs,
-            onOpenAlbum = { albumName, albumSongs -> openAlbum = albumName to albumSongs },
-            onPlayArtist = { name, songs ->
-                connection.launch { playQueue(songs, initialIndex = 0, label = name) }
-            },
-            onPlayArtistShuffled = { name, songs ->
-                connection.launch { playQueue(songs, initialIndex = songs.indices.random(), label = "$name (Aleatorio)", shuffled = true) }
-            },
-            onDismiss = onDismiss,
-        )
-    } else {
+    var origin by remember { mutableStateOf<CoverOrigin?>(null) }
+    // Se ha puesto a sonar algo del álbum: al cerrarse su ficha se va también el panel.
+    var leaving by remember { mutableStateOf(false) }
+    ArtistAlbumsSheet(
+        artist = remember(artist) { Artists.displayName(artist) },
+        albums = albums,
+        looseSongs = looseSongs,
+        onOpenAlbum = { albumName, albumSongs, from ->
+            origin = from
+            openAlbum = albumName to albumSongs
+        },
+        onPlayArtist = { name, songs ->
+            connection.launch { playQueue(songs, initialIndex = 0, label = name) }
+        },
+        onPlayArtistShuffled = { name, songs ->
+            connection.launch { playQueue(songs, initialIndex = songs.indices.random(), label = "$name (Aleatorio)", shuffled = true) }
+        },
+        onDismiss = onDismiss,
+    )
+    // Encima del panel: al cerrarse, la portada vuelve a su fila.
+    if (album != null) key(origin) {
         val (albumName, albumSongs) = album
         AlbumDetailsSheet(
             albumName = albumName,
@@ -81,16 +89,17 @@ fun ArtistSheetForFullPlayer(
             artistName = Artists.albumArtistFor(albumSongs),
             onArtistTap = { openAlbum = null },
             onPlayAlbum = { name, songs, idx ->
-                onDismiss()
+                leaving = true
                 connection.launch { playQueue(songs, initialIndex = idx, label = name) }
             },
             onPlayAlbumShuffled = { name, songs ->
-                onDismiss()
+                leaving = true
                 connection.launch { playQueue(songs, initialIndex = songs.indices.random(), label = "$name (Aleatorio)", shuffled = true) }
             },
             onAddToNext = { song -> connection.launch { addNext(song) } },
             onAddToEnd = { song -> connection.launch { addEnd(song) } },
-            onDismiss = onDismiss,
+            onDismiss = { if (leaving) onDismiss() else openAlbum = null },
+            origin = origin,
         )
     }
 }
@@ -103,6 +112,7 @@ fun ArtistSheetForFullPlayer(
 @Composable
 fun AlbumSheetForFullPlayer(
     song: Song,
+    origin: CoverOrigin,
     onArtistTap: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -121,15 +131,14 @@ fun AlbumSheetForFullPlayer(
         artistName = Artists.albumArtistFor(albumSongs),
         onArtistTap = onArtistTap,
         onPlayAlbum = { name, songs, idx ->
-            onDismiss()
             connection.launch { playQueue(songs, initialIndex = idx, label = name) }
         },
         onPlayAlbumShuffled = { name, songs ->
-            onDismiss()
             connection.launch { playQueue(songs, initialIndex = songs.indices.random(), label = "$name (Aleatorio)", shuffled = true) }
         },
         onAddToNext = { s -> connection.launch { addNext(s) } },
         onAddToEnd = { s -> connection.launch { addEnd(s) } },
         onDismiss = onDismiss,
+        origin = origin,
     )
 }

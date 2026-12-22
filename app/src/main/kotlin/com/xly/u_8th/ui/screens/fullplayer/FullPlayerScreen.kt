@@ -58,6 +58,8 @@ import androidx.compose.material.icons.rounded.Bedtime
 import com.xly.u_8th.ui.components.GlassIconButton
 import com.xly.u_8th.ui.components.PillButton
 import com.xly.u_8th.ui.components.SongCarousel
+import com.xly.u_8th.ui.components.coverOrigin
+import com.xly.u_8th.ui.components.rememberCoverOrigin
 import com.xly.u_8th.ui.components.rememberSongCarouselState
 import com.xly.u_8th.ui.nav.LocalPlayerExpansion
 import com.xly.u_8th.ui.nav.AppScreen
@@ -90,6 +92,8 @@ fun FullPlayerScreen(nav: NavController) {
     var showQueueSheet by remember { mutableStateOf(false) }
     var artistSheetName by remember { mutableStateOf<String?>(null) }
     var showAlbumSheet by remember { mutableStateOf(false) }
+    // La ficha del álbum sale de la carátula.
+    val coverOrigin = rememberCoverOrigin(PLAYER_COVER, EighthTheme.RadiusXL)
     var showSleepTimer by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
 
@@ -201,6 +205,7 @@ fun FullPlayerScreen(nav: NavController) {
                         playing = playing && isCurrent,
                         onArtistTap = { artistSheetName = it },
                         onTitleTap = { showAlbumSheet = true },
+                        coverModifier = if (isCurrent) Modifier.coverOrigin(coverOrigin) else Modifier,
                     )
                 }
                 Spacer(Modifier.height(22.dp))
@@ -270,6 +275,7 @@ fun FullPlayerScreen(nav: NavController) {
     if (showAlbumSheet) {
         AlbumSheetForFullPlayer(
             song = song,
+            origin = coverOrigin,
             onArtistTap = { name ->
                 showAlbumSheet = false
                 artistSheetName = name
