@@ -217,7 +217,7 @@ fun SeekRow(
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 6.dp),
+                .padding(horizontal = 1.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             val shownPos = scrub?.let { (it * durationMs).roundToLong() } ?: positionMs

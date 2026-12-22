@@ -243,9 +243,9 @@ internal fun ModeIcon(icon: ImageVector, contentDescription: String, active: Boo
 
 /** Acción secundaria al pie del reproductor: icono y texto, sin fondo. */
 @Composable
-internal fun QuietButton(icon: ImageVector, label: String, onClick: () -> Unit) {
+internal fun QuietButton(icon: ImageVector, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Row(
-        Modifier
+        modifier
             .clip(CircleShape)
             .pressClickable(pressedScale = 0.94f, onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 12.dp),

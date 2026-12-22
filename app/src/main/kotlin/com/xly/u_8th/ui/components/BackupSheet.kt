@@ -154,7 +154,7 @@ private fun Start(
 ) {
     val context = LocalContext.current
     val bytes by produceState<Long?>(null, songs.size) { value = Backup.musicBytes(context, songs) }
-    Header("Importar y exportar", "Para cambiar de teléfono o reinstalar la app")
+    Header("Importar y exportar", "Para otro teléfono o reinstalar")
     ActionGroup {
         CheckRow(
             "Incluir la música",

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -242,12 +243,13 @@ fun FullPlayerScreen(nav: NavController) {
                     ) { connection.launch { cycleLoop() } }
                 }
                 Spacer(Modifier.weight(1f))
+                // Sin fondo, su margen interior los metería hacia dentro: se alinean con el título.
                 Row(
                     Modifier.fillMaxWidth().padding(bottom = 10.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    QuietButton(Icons.Rounded.Lyrics, "Letra") { nav.push(AppScreen.Lyrics) }
-                    QuietButton(Icons.AutoMirrored.Rounded.QueueMusic, "Cola") { showQueueSheet = true }
+                    QuietButton(Icons.Rounded.Lyrics, "Letra", Modifier.offset(x = (-10).dp)) { nav.push(AppScreen.Lyrics) }
+                    QuietButton(Icons.AutoMirrored.Rounded.QueueMusic, "Cola", Modifier.offset(x = 10.dp)) { showQueueSheet = true }
                 }
             }
         }
