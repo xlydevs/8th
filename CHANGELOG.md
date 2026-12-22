@@ -45,6 +45,9 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Opening an album: its cover flies from where you tapped it (grid, home,
   songs, stats, artist or player) to its place in the album, and back when
   you close it.
+- Pulling an album down, or the back gesture, moves its cover back with your
+  finger instead of sliding the whole page.
+- The mini player's cover grows into the player's, and back.
 - One look for every menu, dialog and button: menus and settings now use the
   cover's colours instead of grey framed panels, and all buttons share the
   same fill and size, on the phone, on tablets and in the browser.
