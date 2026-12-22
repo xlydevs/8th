@@ -36,7 +36,8 @@
 
 **Estadísticas**
 - Minutos, canciones, artistas y álbumes de cualquier semana, mes o año, o de siempre. Puedes verlas cuando quieras y volver a periodos anteriores.
-- Gráfico de barras que se puede tocar, tu top 50, tu día con más música, tu hora habitual y tu racha más larga.
+- Gráfico de barras que se puede tocar, tu top 50 con los puestos que sube o baja cada uno, tu día con más música y tu racha más larga.
+- Mapa de la semana por horas, media diaria, sesión más larga, canciones en bucle, lo que sonó por primera vez, décadas y cuánto de tu biblioteca has escuchado.
 
 **Biblioteca**
 - Vista por álbumes con portadas extraídas de los metadatos, con caché en disco.

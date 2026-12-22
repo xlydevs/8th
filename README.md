@@ -36,7 +36,8 @@
 
 **Stats**
 - Minutes, songs, artists and albums for any week, month or year, or all time. Open them whenever you want and step back to earlier periods.
-- A bar chart you can tap, your top 50, your busiest day, your usual hour and your longest streak.
+- A bar chart you can tap, your top 50 with places gained or lost, your busiest day and your longest streak.
+- A map of the week by hour, daily average, longest session, songs on repeat, first-time listens, decades and how much of your library you've played.
 
 **Library**
 - Album view with covers taken from the metadata, cached on disk.

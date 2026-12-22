@@ -23,6 +23,9 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Listening stats for any week, month or year, or all time: minutes, top
   songs, artists and albums, a chart, busiest day, usual hour and longest
   streak. Open them from the ⋯ menu.
+- More stats: a map of the week by hour, daily average, longest session,
+  songs on repeat, first-time listens, decades, how much of your library
+  you've played, and places gained or lost in the rankings.
 - Favorites, with a heart in the player and in every song's menu.
 - Automatic playlists: most played, recently played and recently added.
 - Sort albums by name, artist, year or date added; the manual order is kept.
