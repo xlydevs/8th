@@ -66,6 +66,8 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Turning off computer access now also cuts the connections a browser kept
   open; before, they kept answering for up to 20 seconds.
+- The glow around the cover is no longer cut off in a straight line, at the
+  top of albums and playlists on the phone and at the left in the browser.
 
 ## [1.2.0] - 2026-12-06
 
