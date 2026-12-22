@@ -5,6 +5,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,7 +29,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -74,12 +74,17 @@ private val COLLAPSED_BAR_HEIGHT = 48.dp
 class SheetCollapseState internal constructor(
     headerProgress: State<Float>,
     barReveal: State<Float>,
+    private val listState: LazyListState,
 ) {
     /** 0..1: cuánto de la cabecera ha salido por arriba. */
     val headerProgress: Float by headerProgress
 
     /** 0..1: la barra compacta, en los últimos 56 dp de cabecera. */
     val barReveal: Float by barReveal
+
+    /** Píxeles que ha subido la cabecera (solo mientras sigue a la vista). */
+    internal val headerOffset: Int
+        get() = if (listState.firstVisibleItemIndex == 0) listState.firstVisibleItemScrollOffset else 0
 }
 
 @Composable
@@ -107,6 +112,38 @@ fun rememberSheetCollapseState(listState: LazyListState): SheetCollapseState {
                     }
                 }
             },
+            listState = listState,
+        )
+    }
+}
+
+/** Lado de la portada grande según el ancho de la hoja. */
+fun sheetCoverSize(width: Dp): Dp = (width * 0.62f).coerceAtMost(260.dp)
+
+/** Aire entre el borde de la lista y la portada. */
+val SHEET_COVER_TOP = 4.dp
+
+/**
+ * Halo de la portada. Va DETRÁS de la lista, no dentro: la lista recorta en
+ * su borde superior y el halo quedaba cortado en línea recta sobre la
+ * portada. Sigue a la portada al desplazar y se apaga enseguida, antes de
+ * que asome por encima de una portada ya recortada.
+ */
+@Composable
+fun SheetCoverGlow(collapse: SheetCollapseState, color: Color) {
+    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+        Box(
+            Modifier
+                .padding(top = SHEET_COVER_TOP)
+                .size(sheetCoverSize(maxWidth))
+                .graphicsLayer {
+                    translationY = -collapse.headerOffset.toFloat()
+                    alpha = (1f - collapse.headerProgress * 6f).coerceIn(0f, 1f)
+                    shadowElevation = 28.dp.toPx()
+                    shape = RoundedCornerShape(EighthTheme.RadiusL)
+                    spotShadowColor = color
+                    ambientShadowColor = color.copy(alpha = 0.4f)
+                },
         )
     }
 }
@@ -120,7 +157,6 @@ fun rememberSheetCollapseState(listState: LazyListState): SheetCollapseState {
 fun SheetHeroFrame(
     /** 0..1, ver [SheetCollapseState.headerProgress] (lambda: sin recomponer). */
     progress: () -> Float,
-    color: Color,
     size: Dp,
     content: @Composable BoxScope.() -> Unit,
 ) {
@@ -136,7 +172,6 @@ fun SheetHeroFrame(
                 alpha = (1f - p * 1.4f).coerceIn(0f, 1f)
                 transformOrigin = TransformOrigin(0.5f, 1f)
             }
-            .shadow(28.dp, shape, spotColor = color, ambientColor = color.copy(alpha = 0.4f))
             .clip(shape)
             .background(EighthTheme.GlassSurfaceLight),
         contentAlignment = Alignment.Center,
@@ -149,12 +184,11 @@ fun SheetHeroFrame(
 fun SheetHeroCover(
     progress: () -> Float,
     art: ByteArray?,
-    color: Color,
     size: Dp,
     fallbackIcon: ImageVector,
 ) {
     val cover = rememberArtBitmap(art, size)
-    SheetHeroFrame(progress, color, size) {
+    SheetHeroFrame(progress, size) {
         if (cover != null) {
             Image(cover, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         } else {

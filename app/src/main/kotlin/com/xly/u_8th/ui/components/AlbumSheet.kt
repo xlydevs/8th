@@ -113,6 +113,7 @@ fun AlbumDetailsSheet(
         // se desvanece con una máscara. Nada cambia de tamaño: redimensionar
         // la lista a mitad de un fling hacía saltar el scroll.
         Box(Modifier.weight(1f)) {
+            SheetCoverGlow(collapse, coverColor)
             LazyColumn(
                 state = listState,
                 modifier = Modifier
@@ -125,7 +126,6 @@ fun AlbumDetailsSheet(
                         albumName = albumName,
                         albumSongs = albumSongs,
                         coverArt = coverArt,
-                        coverColor = coverColor,
                         artistName = artistName,
                         accent = accent,
                         onArtistTap = onArtistTap,
@@ -211,19 +211,17 @@ private fun AlbumHeader(
     albumName: String,
     albumSongs: List<Song>,
     coverArt: ByteArray?,
-    coverColor: Color,
     artistName: String?,
     accent: Color,
     onArtistTap: (String) -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-        val coverSize = (maxWidth * 0.62f).coerceAtMost(260.dp)
+        val coverSize = sheetCoverSize(maxWidth)
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(SHEET_COVER_TOP))
             SheetHeroCover(
                 progress = progress,
                 art = coverArt,
-                color = coverColor,
                 size = coverSize,
                 fallbackIcon = Icons.Rounded.Album,
             )

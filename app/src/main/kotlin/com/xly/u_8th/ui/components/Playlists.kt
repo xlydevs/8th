@@ -424,6 +424,7 @@ fun PlaylistDetailsSheet(
         backdrop = { LibraryBackdrop(art = coverArt, aura = { coverColor }) },
     ) {
         Box(Modifier.weight(1f)) {
+            SheetCoverGlow(collapse, coverColor)
             LazyColumn(
                 state = listState,
                 modifier = Modifier
@@ -436,7 +437,6 @@ fun PlaylistDetailsSheet(
                         playlist = playlist,
                         songs = songs,
                         customCover = customCover,
-                        coverColor = coverColor,
                         accent = accent,
                         onChangeCover = onChangeCover,
                     )
@@ -560,14 +560,13 @@ private fun PlaylistHeader(
     playlist: Playlist,
     songs: List<Song>,
     customCover: ByteArray?,
-    coverColor: Color,
     accent: Color,
     onChangeCover: (() -> Unit)?,
 ) {
     BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-        val coverSize = (maxWidth * 0.62f).coerceAtMost(260.dp)
+        val coverSize = sheetCoverSize(maxWidth)
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(SHEET_COVER_TOP))
             Box(
                 if (onChangeCover != null) {
                     Modifier.pressClickable(pressedScale = 0.97f, onClickLabel = "Cambiar portada", onClick = onChangeCover)
@@ -575,7 +574,7 @@ private fun PlaylistHeader(
                     Modifier
                 },
             ) {
-                SheetHeroFrame(progress = progress, color = coverColor, size = coverSize) {
+                SheetHeroFrame(progress = progress, size = coverSize) {
                     PlaylistArtwork(customCover, songs, coverSize, playlistIcon(playlist.id))
                     // Pista de que la portada se puede cambiar.
                     if (onChangeCover != null) Box(
