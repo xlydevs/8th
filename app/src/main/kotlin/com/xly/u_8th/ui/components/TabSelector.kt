@@ -6,10 +6,12 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -37,9 +39,9 @@ import kotlin.math.abs
 
 /**
  * Pestañas como cápsulas: la activa en sólido (como el botón Reproducir de
- * las fichas), las demás en cristal tenue. Se reparten el ancho si caben y,
- * si no (pantalla estrecha, letra grande), la fila se desplaza sola hasta la
- * activa. El relleno sigue al pager en vivo ([pagerPosition] = página +
+ * las fichas), las demás en cristal tenue. Todas igual de anchas y llenando
+ * la línea; si no caben (pantalla estrecha, letra grande), la fila se
+ * desplaza sola hasta la activa. El relleno sigue al pager en vivo ([pagerPosition] = página +
  * fracción), así acompaña al dedo al deslizar en vez de esperar a que la
  * página se asiente.
  */
@@ -55,11 +57,13 @@ fun TabSelector(
             Modifier
                 .horizontalScroll(rememberScrollState())
                 .widthIn(min = width)
+                // Mínimo para que quepa la etiqueta más larga en todas.
+                .width(IntrinsicSize.Max)
                 .padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             for (tab in ViewTab.entries) {
-                TabPill(tab, pagerPosition, Modifier.padding(end = if (tab == ViewTab.entries.last()) 0.dp else 4.dp)) {
+                TabPill(tab, pagerPosition, Modifier.weight(1f)) {
                     onTabSelected(tab)
                 }
             }
@@ -96,7 +100,7 @@ private fun TabPill(
                 role = Role.Tab,
                 onClick = onClick,
             )
-            .padding(horizontal = 8.5.dp),
+            .padding(horizontal = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
