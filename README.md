@@ -40,7 +40,7 @@
 
 **Library**
 - Album view with covers taken from the metadata, cached on disk.
-- Artists tab, including features (`feat.`, `&`, etc.).
+- Artists, including features (`feat.`, `&`, etc.), from the search or a song.
 - Songs tab with the singles and untagged songs, one cover each like the albums. They don't show up as albums, and tracks from your albums don't repeat there.
 - Adaptive grid: 5 columns on a phone and up to 16 in landscape. Sort it by name, artist, year or date added, or place the covers by hand; the order is saved.
 - Music folder (SAF) or loose files, remembered between sessions.
@@ -59,6 +59,7 @@
 - Editable queue: add next or last, remove, reorder and shuffle without stopping playback. Open it from the button on the mini player.
 - Custom playlists, plus Favorites (the heart in the player or in a song's menu) and three automatic ones: most played, recently played and recently added.
 - Sleep timer: from 15 to 90 minutes, or when the song ends.
+- Import and export (⋯ menu): one `.zip` with stats, playlists, favorites, lyrics and settings, and optionally all your music, for a new phone or a reinstall.
 
 **Lyrics**
 - Synced, with the current line highlighted and automatic scrolling.
@@ -96,17 +97,17 @@ It needs Android 7.0+. Do not install anything else or change other settings.
 
 ## Usage
 
-- **Home**: recent, most played and forgotten music; tap the card with your minutes to open the stats (also in ⋯ → Stats).
+- **Home**: recent, most played and forgotten music. In the ⋯ menu you choose which tab opens first, and find the stats.
 - **Library**: covers from the tags, albums, artists and a grid you can sort from the ⋯ menu.
 - **Search**: songs, artists and albums at once, with accents ignored; it also searches inside downloaded lyrics.
-- **Player**: background playback with the media notification, editable queue, shuffle, favorites, playlists, a sleep timer (the moon button) and synced lyrics you can shift by up to ±60 s or import from `.lrc`.
+- **Player**: background playback with the media notification, editable queue, shuffle, favorites, playlists, a sleep timer (in the ⋯ menu) and synced lyrics you can shift by up to ±60 s or import from `.lrc`.
 - **Android Auto**: albums, songs, playlists and artists with covers, search, queue, shuffle and repeat on the car screen.
 - **Remote**: the phone serves a web player on your WiFi with PIN pairing (in development).
 
 ## Privacy
 
 - Your music does not leave the device. There are no accounts and no analytics of our own.
-- What you listen to is kept in a file on the phone, only for Home, the automatic playlists and the stats. It is left out of Android's cloud backup, and you can delete it from the stats screen.
+- What you listen to is kept in a file on the phone, only for Home, the automatic playlists and the stats. It is left out of Android's cloud backup, and you can delete it from the stats screen. It only leaves the phone if you export a copy yourself; that file is not encrypted.
 - To search lyrics, the app sends artist and title to [lrclib.net](https://lrclib.net), `music.163.com` and [lyrics.ovh](https://lyrics.ovh). You can work without them: lyrics you have saved stay available.
 - On launch, the app asks GitHub for the latest release to tell you when there is a new version. Nothing about you or your library is sent.
 

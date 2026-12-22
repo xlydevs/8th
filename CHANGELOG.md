@@ -19,14 +19,20 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   with the camera) and the browser is paired without typing anything.
 - Home tab, now the first one: recently played albums, most played songs,
   recently added albums and albums you haven't played in a while.
-- Artists tab on the phone, and Home and Artists in the tablet sidebar.
+- Home in the tablet sidebar.
 - Listening stats for any week, month or year, or all time: minutes, top
   songs, artists and albums, a chart, busiest day, usual hour and longest
-  streak. Open them from Home or the ⋯ menu.
+  streak. Open them from the ⋯ menu.
 - Favorites, with a heart in the player and in every song's menu.
 - Automatic playlists: most played, recently played and recently added.
 - Sort albums by name, artist, year or date added; the manual order is kept.
 - Sleep timer: 15 to 90 minutes, or when the song ends.
+- Import and export, from the ⋯ menu: one `.zip` with your stats, playlists,
+  favorites, lyrics and settings and, if you want, all your music, to move
+  to another phone or reinstall the app. Importing adds to what you have,
+  and songs already on the phone are not copied twice.
+- Choose what opens when you start the app: the last tab, home, albums,
+  songs or playlists.
 - A listening history, kept only on the phone, left out of cloud backups
   and erasable from the stats screen. It starts empty: earlier listening
   can't be recovered.
@@ -35,6 +41,11 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - "Play" and "Shuffle" no longer get cut off in the album view: shuffle is
   now an icon.
+- Tag edits show at once everywhere (album, player, queue), with no need to
+  close the album and open it again.
+- Simpler player: the heart is next to the title, lyrics and queue are at the
+  bottom, and the rest is in the ⋯ menu.
+- The ⋯ menu fits on one screen.
 
 ## [1.3.0] - 2026-12-08
 

@@ -40,7 +40,7 @@
 
 **Biblioteca**
 - Vista por álbumes con portadas extraídas de los metadatos, con caché en disco.
-- Pestaña Artistas, incluidas las colaboraciones (`feat.`, `&`, etc.).
+- Artistas, incluidas las colaboraciones (`feat.`, `&`, etc.), desde la búsqueda o una canción.
 - Pestaña Canciones con los singles y las canciones sin etiquetar, una carátula por canción como los álbumes. No salen como álbumes, y las de tus álbumes no se repiten ahí.
 - Rejilla adaptativa: 5 columnas en móvil y hasta 16 en horizontal. Se ordena por nombre, artista, año o fecha en que se añadió, o colocando las portadas a mano; el orden se guarda.
 - Carpeta de música (SAF) o archivos sueltos, recordados entre sesiones.
@@ -59,6 +59,7 @@
 - Cola editable: añadir a continuación o al final, quitar, reordenar y aleatorizar sin cortar la reproducción. Se abre con el botón del mini reproductor.
 - Playlists propias, además de Favoritos (el corazón del reproductor o del menú de una canción) y tres automáticas: más escuchadas, escuchadas hace poco y añadidas hace poco.
 - Temporizador de apagado: de 15 a 90 minutos, o al acabar la canción.
+- Importar y exportar (menú ⋯): un solo `.zip` con estadísticas, listas, favoritos, letras y ajustes y, si quieres, toda tu música, para cambiar de teléfono o reinstalar.
 
 **Letras**
 - Sincronizadas, con resaltado de la línea actual y desplazamiento automático.
@@ -96,17 +97,17 @@ Necesita Android 7.0 o superior. No instales nada más ni cambies otros ajustes.
 
 ## Uso
 
-- **Inicio**: música reciente, la más escuchada y la olvidada; toca la tarjeta con tus minutos para abrir las estadísticas (también en ⋯ → Estadísticas).
+- **Inicio**: música reciente, la más escuchada y la olvidada. En el menú ⋯ eliges qué pestaña se abre al entrar y están las estadísticas.
 - **Biblioteca**: carátulas de las etiquetas, álbumes, artistas y una cuadrícula que se ordena desde el menú ⋯.
 - **Búsqueda**: canciones, artistas y álbumes a la vez, sin importar tildes; también busca dentro de las letras ya descargadas.
-- **Reproductor**: fondo con notificación multimedia, cola editable, aleatorio, favoritos, listas, temporizador (el botón de la luna) y letras sincronizadas que puedes desfasar hasta ±60 s o importar desde `.lrc`.
+- **Reproductor**: fondo con notificación multimedia, cola editable, aleatorio, favoritos, listas, temporizador (en el menú ⋯) y letras sincronizadas que puedes desfasar hasta ±60 s o importar desde `.lrc`.
 - **Android Auto**: álbumes, canciones, playlists y artistas con carátulas, búsqueda, cola, aleatorio y repetir en la pantalla del coche.
 - **Mando**: el teléfono sirve un reproductor web por WiFi con PIN (en desarrollo).
 
 ## Privacidad
 
 - Tu música no sale del dispositivo. No hay cuentas ni analítica propia.
-- Lo que escuchas se guarda en un archivo del teléfono, solo para Inicio, las listas automáticas y las estadísticas. No entra en la copia de seguridad en la nube de Android y se puede borrar desde las estadísticas.
+- Lo que escuchas se guarda en un archivo del teléfono, solo para Inicio, las listas automáticas y las estadísticas. No entra en la copia de seguridad en la nube de Android y se puede borrar desde las estadísticas. Solo sale del teléfono si tú exportas una copia; ese archivo no va cifrado.
 - Para buscar letras, la app envía artista y título a [lrclib.net](https://lrclib.net), `music.163.com` y [lyrics.ovh](https://lyrics.ovh). Puedes trabajar sin ellas: las letras guardadas siguen disponibles.
 - Al abrirse, la app pregunta a GitHub por la última versión publicada para avisarte si hay una nueva. No envía nada sobre ti ni tu biblioteca.
 
