@@ -28,12 +28,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -59,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.xly.u_8th.EighthApplication
+import com.xly.u_8th.domain.LibraryListening
 import com.xly.u_8th.domain.ListeningStats
 import com.xly.u_8th.domain.Song
 import com.xly.u_8th.domain.SongIndex
@@ -76,11 +74,11 @@ import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private val ES = Locale("es")
+internal val ES = Locale("es")
 private val PERIODS = listOf("Semana", "Mes", "Año", "Siempre")
 private val RANKINGS = listOf("Canciones", "Artistas", "Álbumes")
 
-private fun LocalDate.fmt(pattern: String): String = format(DateTimeFormatter.ofPattern(pattern, ES)).replace(".", "")
+internal fun LocalDate.fmt(pattern: String): String = format(DateTimeFormatter.ofPattern(pattern, ES)).replace(".", "")
 
 /** "15 – 21 dic 2026", "Diciembre 2026", "2026" o "Desde el 3 nov 2026". */
 internal fun rangeTitle(range: StatsRange): String = when (range.period) {
@@ -105,7 +103,12 @@ internal fun listenedLabel(ms: Long): String = when {
     else -> formatListLength(ms)
 }
 
-private class Loaded(val range: StatsRange, val stats: ListeningStats, val previousMs: Long)
+/** Puestos que se ven sin desplegar la lista. */
+private const val SHORT_RANKING = 5
+
+private class Loaded(val range: StatsRange, val stats: ListeningStats, val previous: ListeningStats) {
+    val previousMs get() = previous.listenedMs
+}
 
 /**
  * Estadísticas de escucha de cualquier semana, mes o año, o de siempre.
@@ -136,11 +139,15 @@ fun StatsSheet(
             Loaded(
                 range,
                 ListeningStats.of(plays, range),
-                if (period == StatsPeriod.ALL) 0 else ListeningStats.of(plays, range.previous()).listenedMs,
+                if (period == StatsPeriod.ALL) ListeningStats() else ListeningStats.of(plays, range.previous()),
             )
         }
     }
     val index by produceState<SongIndex?>(null, songs) { value = withContext(Dispatchers.Default) { SongIndex(songs) } }
+    val library by produceState<LibraryListening?>(null, plays, range, index) {
+        value = index?.let { withContext(Dispatchers.Default) { LibraryListening.of(ListeningStats.inRange(plays, range), it, songs.size) } }
+    }
+    var wholeRanking by remember(range, ranking) { mutableStateOf(false) }
 
     GlassBottomSheet(
         onDismiss = onDismiss,
@@ -183,7 +190,6 @@ fun StatsSheet(
                 item(key = "empty") { EmptyStats(hasHistory = plays.isNotEmpty()) }
             } else {
                 item(key = "summary") { Summary(current, accent) }
-                item(key = "facts") { Facts(stats) }
                 item(key = "ranking") {
                     SegmentedChoice(RANKINGS, ranking) { ranking = it }
                     Spacer(Modifier.height(8.dp))
@@ -193,11 +199,18 @@ fun StatsSheet(
                     1 -> stats.artists
                     else -> stats.albums
                 }
-                itemsIndexed(entries, key = { i, _ -> "$ranking:$i" }) { i, entry ->
+                val before = when (ranking) {
+                    0 -> current.previous.songs
+                    1 -> current.previous.artists
+                    else -> current.previous.albums
+                }
+                itemsIndexed(if (wholeRanking) entries else entries.take(SHORT_RANKING), key = { i, _ -> "$ranking:$i" }) { i, entry ->
                     val song = remember(index, entry) { index?.find(entry.sample) }
                     EntryRow(
                         position = i + 1,
+                        accent = accent,
                         entry = entry,
+                        before = if (before.isEmpty()) null else before.indexOfFirst { it.key == entry.key } + 1,
                         // De un artista vale la portada de cualquiera de sus canciones.
                         song = song,
                         round = ranking == 1,
@@ -209,6 +222,19 @@ fun StatsSheet(
                         },
                     )
                 }
+                item(key = "more") {
+                    if (entries.size > SHORT_RANKING) {
+                        PillButton(
+                            if (wholeRanking) "Ver menos" else "Ver ${entries.size}",
+                            { wholeRanking = !wholeRanking },
+                            Modifier.fillMaxWidth().padding(top = 6.dp),
+                        )
+                    }
+                    Spacer(Modifier.height(18.dp))
+                }
+                item(key = "week") { WeekMap(stats, range, accent) }
+                item(key = "facts") { StatTiles(stats, library) }
+                item(key = "decades") { library?.let { DecadesCard(it.decades, accent) } }
             }
             if (plays.isNotEmpty()) {
                 item(key = "clear") {
@@ -400,40 +426,29 @@ private fun Kpi(value: Int, label: String, modifier: Modifier = Modifier) {
     }
 }
 
+/** Puestos ganados o perdidos desde el periodo anterior. [before]: 0 si no estaba, null si no hay con qué comparar. */
 @Composable
-private fun Facts(stats: ListeningStats) {
-    Column(Modifier.padding(bottom = 8.dp)) {
-        ActionGroup {
-            stats.bestDay?.let {
-                Fact(Icons.Rounded.CalendarMonth, "Tu día con más música", it.start.fmt("d MMM yyyy"), listenedLabel(it.listenedMs))
-            }
-            stats.topHour?.let {
-                Fact(Icons.Rounded.Schedule, "Tu hora", "De $it a ${(it + 1) % 24} h", null)
-            }
-            if (stats.longestStreak > 1) {
-                Fact(Icons.Rounded.LocalFireDepartment, "Tu racha más larga", "${stats.longestStreak} días seguidos", null)
-            }
-        }
+private fun RankMove(position: Int, before: Int?, accent: Color) {
+    if (before == null || before == position) return
+    val (text, label) = when {
+        before == 0 -> "nuevo" to "Nuevo en la lista"
+        before > position -> "▲ ${before - position}" to "Sube ${before - position}"
+        else -> "▼ ${position - before}" to "Baja ${position - before}"
     }
-}
-
-@Composable
-private fun Fact(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, value: String, detail: String?) {
-    ActionRow(
-        icon,
-        label,
-        onClick = null,
-        trailing = {
-            Column(horizontalAlignment = Alignment.End) {
-                Text(value, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = EighthTheme.TextPrimary, maxLines = 1)
-                if (detail != null) Text(detail, fontSize = 12.sp, color = EighthTheme.TextSecondary, maxLines = 1)
-            }
-        },
+    Text(
+        text,
+        fontSize = 9.5.sp,
+        lineHeight = 12.sp,
+        color = if (before in 1 until position) EighthTheme.TextTertiary else accent,
+        maxLines = 1,
+        softWrap = false,
+        modifier = Modifier.semantics { contentDescription = label },
     )
 }
 
+/** [before]: puesto en el periodo anterior, ver [RankMove]. */
 @Composable
-private fun EntryRow(position: Int, entry: StatsEntry, song: Song?, round: Boolean, onClick: (() -> Unit)?) {
+private fun EntryRow(position: Int, entry: StatsEntry, before: Int?, accent: Color, song: Song?, round: Boolean, onClick: (() -> Unit)?) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -443,14 +458,10 @@ private fun EntryRow(position: Int, entry: StatsEntry, song: Song?, round: Boole
             .padding(horizontal = 4.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            position.toString(),
-            fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = EighthTheme.TextTertiary,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.width(26.dp),
-        )
+        Column(Modifier.width(30.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(position.toString(), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = EighthTheme.TextTertiary)
+            RankMove(position, before, accent)
+        }
         Spacer(Modifier.width(8.dp))
         val shape = if (round) CircleShape else RoundedCornerShape(EighthTheme.RadiusS)
         Box(Modifier.size(46.dp).clip(shape).background(EighthTheme.GlassSurfaceLight), contentAlignment = Alignment.Center) {
