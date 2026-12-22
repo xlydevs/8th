@@ -17,6 +17,24 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Pair the browser with a QR: the login page shows one next to the PIN.
   Scan it from "Use from computer" → "Scan browser QR" in the app (or
   with the camera) and the browser is paired without typing anything.
+- Home tab, now the first one: recently played albums, most played songs,
+  recently added albums and albums you haven't played in a while.
+- Artists tab on the phone, and Home and Artists in the tablet sidebar.
+- Listening stats for any week, month or year, or all time: minutes, top
+  songs, artists and albums, a chart, busiest day, usual hour and longest
+  streak. Open them from Home or the ⋯ menu.
+- Favorites, with a heart in the player and in every song's menu.
+- Automatic playlists: most played, recently played and recently added.
+- Sort albums by name, artist, year or date added; the manual order is kept.
+- Sleep timer: 15 to 90 minutes, or when the song ends.
+- A listening history, kept only on the phone, left out of cloud backups
+  and erasable from the stats screen. It starts empty: earlier listening
+  can't be recovered.
+
+### Changed
+
+- "Play" and "Shuffle" no longer get cut off in the album view: shuffle is
+  now an icon.
 
 ## [1.3.0] - 2026-12-08
 

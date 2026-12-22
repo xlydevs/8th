@@ -30,11 +30,19 @@
 
 ## Características
 
+**Inicio**
+- Sigue donde lo dejaste: los últimos álbumes que has escuchado, lo que más pones, lo que acabas de añadir y los álbumes que ponías mucho y llevan tiempo parados.
+- Se va llenando según escuchas; las secciones vacías no salen.
+
+**Estadísticas**
+- Minutos, canciones, artistas y álbumes de cualquier semana, mes o año, o de siempre. Puedes verlas cuando quieras y volver a periodos anteriores.
+- Gráfico de barras que se puede tocar, tu top 50, tu día con más música, tu hora habitual y tu racha más larga.
+
 **Biblioteca**
 - Vista por álbumes con portadas extraídas de los metadatos, con caché en disco.
-- Artistas, incluidas las colaboraciones (`feat.`, `&`, etc.).
+- Pestaña Artistas, incluidas las colaboraciones (`feat.`, `&`, etc.).
 - Pestaña Canciones con los singles y las canciones sin etiquetar, una carátula por canción como los álbumes. No salen como álbumes, y las de tus álbumes no se repiten ahí.
-- Rejilla adaptativa: 5 columnas en móvil y hasta 16 en horizontal. El orden se guarda.
+- Rejilla adaptativa: 5 columnas en móvil y hasta 16 en horizontal. Se ordena por nombre, artista, año o fecha en que se añadió, o colocando las portadas a mano; el orden se guarda.
 - Carpeta de música (SAF) o archivos sueltos, recordados entre sesiones.
 
 **Búsqueda**
@@ -49,7 +57,8 @@
 **Reproducción y cola**
 - Reproducción en segundo plano con notificación multimedia (Media3 + `MediaSessionService`).
 - Cola editable: añadir a continuación o al final, quitar, reordenar y aleatorizar sin cortar la reproducción. Se abre con el botón del mini reproductor.
-- Playlists propias.
+- Playlists propias, además de Favoritos (el corazón del reproductor o del menú de una canción) y tres automáticas: más escuchadas, escuchadas hace poco y añadidas hace poco.
+- Temporizador de apagado: de 15 a 90 minutos, o al acabar la canción.
 
 **Letras**
 - Sincronizadas, con resaltado de la línea actual y desplazamiento automático.
@@ -87,15 +96,17 @@ Necesita Android 7.0 o superior. No instales nada más ni cambies otros ajustes.
 
 ## Uso
 
-- **Biblioteca**: carátulas de las etiquetas, álbumes, artistas y una cuadrícula cuyo orden puedes cambiar y se guarda.
+- **Inicio**: música reciente, la más escuchada y la olvidada; toca la tarjeta con tus minutos para abrir las estadísticas (también en ⋯ → Estadísticas).
+- **Biblioteca**: carátulas de las etiquetas, álbumes, artistas y una cuadrícula que se ordena desde el menú ⋯.
 - **Búsqueda**: canciones, artistas y álbumes a la vez, sin importar tildes; también busca dentro de las letras ya descargadas.
-- **Reproductor**: fondo con notificación multimedia, cola editable, aleatorio, listas y letras sincronizadas que puedes desfasar hasta ±60 s o importar desde `.lrc`.
+- **Reproductor**: fondo con notificación multimedia, cola editable, aleatorio, favoritos, listas, temporizador (el botón de la luna) y letras sincronizadas que puedes desfasar hasta ±60 s o importar desde `.lrc`.
 - **Android Auto**: álbumes, canciones, playlists y artistas con carátulas, búsqueda, cola, aleatorio y repetir en la pantalla del coche.
 - **Mando**: el teléfono sirve un reproductor web por WiFi con PIN (en desarrollo).
 
 ## Privacidad
 
 - Tu música no sale del dispositivo. No hay cuentas ni analítica propia.
+- Lo que escuchas se guarda en un archivo del teléfono, solo para Inicio, las listas automáticas y las estadísticas. No entra en la copia de seguridad en la nube de Android y se puede borrar desde las estadísticas.
 - Para buscar letras, la app envía artista y título a [lrclib.net](https://lrclib.net), `music.163.com` y [lyrics.ovh](https://lyrics.ovh). Puedes trabajar sin ellas: las letras guardadas siguen disponibles.
 - Al abrirse, la app pregunta a GitHub por la última versión publicada para avisarte si hay una nueva. No envía nada sobre ti ni tu biblioteca.
 
@@ -108,8 +119,10 @@ Necesita Android 7.0 o superior. No instales nada más ni cambies otros ajustes.
 ```
 app/src/main/kotlin/com/xly/u_8th/
 ├── data/        # Biblioteca (MediaStore/SAF), artistas, preferencias,
-│                # caché de portadas, letras (.lrc) y su búsqueda
-├── domain/      # Modelos (Song, Playlist, LoopMode)
+│                # caché de portadas, historial de escuchas,
+│                # letras (.lrc) y su búsqueda
+├── domain/      # Modelos (Song, Playlist, LoopMode), estadísticas
+│                # y listas automáticas
 ├── playback/    # Servicio Media3, cola, conexión del reproductor,
 │                # estado compartido con Android Auto
 ├── auto/        # Android Auto: CarAppService y pantallas de plantillas

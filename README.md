@@ -30,11 +30,19 @@
 
 ## Features
 
+**Home**
+- Pick up where you left off: albums you played recently, what you play the most, what you added lately and albums you used to play and haven't in a while.
+- It fills up as you listen; sections with nothing to show stay hidden.
+
+**Stats**
+- Minutes, songs, artists and albums for any week, month or year, or all time. Open them whenever you want and step back to earlier periods.
+- A bar chart you can tap, your top 50, your busiest day, your usual hour and your longest streak.
+
 **Library**
 - Album view with covers taken from the metadata, cached on disk.
-- Artists, including features (`feat.`, `&`, etc.).
+- Artists tab, including features (`feat.`, `&`, etc.).
 - Songs tab with the singles and untagged songs, one cover each like the albums. They don't show up as albums, and tracks from your albums don't repeat there.
-- Adaptive grid: 5 columns on a phone and up to 16 in landscape. The order is saved.
+- Adaptive grid: 5 columns on a phone and up to 16 in landscape. Sort it by name, artist, year or date added, or place the covers by hand; the order is saved.
 - Music folder (SAF) or loose files, remembered between sessions.
 
 **Search**
@@ -49,7 +57,8 @@
 **Playback and queue**
 - Background playback with a media notification (Media3 + `MediaSessionService`).
 - Editable queue: add next or last, remove, reorder and shuffle without stopping playback. Open it from the button on the mini player.
-- Custom playlists.
+- Custom playlists, plus Favorites (the heart in the player or in a song's menu) and three automatic ones: most played, recently played and recently added.
+- Sleep timer: from 15 to 90 minutes, or when the song ends.
 
 **Lyrics**
 - Synced, with the current line highlighted and automatic scrolling.
@@ -87,15 +96,17 @@ It needs Android 7.0+. Do not install anything else or change other settings.
 
 ## Usage
 
-- **Library**: covers from the tags, albums, artists and a grid whose order you can change and keep.
+- **Home**: recent, most played and forgotten music; tap the card with your minutes to open the stats (also in ⋯ → Stats).
+- **Library**: covers from the tags, albums, artists and a grid you can sort from the ⋯ menu.
 - **Search**: songs, artists and albums at once, with accents ignored; it also searches inside downloaded lyrics.
-- **Player**: background playback with the media notification, editable queue, shuffle, playlists and synced lyrics you can shift by up to ±60 s or import from `.lrc`.
+- **Player**: background playback with the media notification, editable queue, shuffle, favorites, playlists, a sleep timer (the moon button) and synced lyrics you can shift by up to ±60 s or import from `.lrc`.
 - **Android Auto**: albums, songs, playlists and artists with covers, search, queue, shuffle and repeat on the car screen.
 - **Remote**: the phone serves a web player on your WiFi with PIN pairing (in development).
 
 ## Privacy
 
 - Your music does not leave the device. There are no accounts and no analytics of our own.
+- What you listen to is kept in a file on the phone, only for Home, the automatic playlists and the stats. It is left out of Android's cloud backup, and you can delete it from the stats screen.
 - To search lyrics, the app sends artist and title to [lrclib.net](https://lrclib.net), `music.163.com` and [lyrics.ovh](https://lyrics.ovh). You can work without them: lyrics you have saved stay available.
 - On launch, the app asks GitHub for the latest release to tell you when there is a new version. Nothing about you or your library is sent.
 
@@ -108,8 +119,10 @@ It needs Android 7.0+. Do not install anything else or change other settings.
 ```
 app/src/main/kotlin/com/xly/u_8th/
 ├── data/        # Library (MediaStore/SAF), artists, preferences,
-│                # cover cache, lyrics (.lrc) and their search
-├── domain/      # Models (Song, Playlist, LoopMode)
+│                # cover cache, listening history, lyrics (.lrc)
+│                # and their search
+├── domain/      # Models (Song, Playlist, LoopMode), stats and
+│                # automatic playlists
 ├── playback/    # Media3 service, queue, player connection,
 │                # state shared with Android Auto
 ├── auto/        # Android Auto: CarAppService and template screens
